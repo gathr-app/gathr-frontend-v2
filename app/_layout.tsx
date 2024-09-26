@@ -1,0 +1,58 @@
+import React, { useState, useContext, createContext, useEffect } from "react";
+import { StackAnimationTypes } from "react-native-screens";
+import { Stack, useRouter, useNavigationContainerRef } from "expo-router";
+import { StackActions } from "@react-navigation/native";
+import "expo-dev-client";
+import { GlobalContextProps, IsLoggedIn, UserProps } from "@/utils/interfaces";
+
+const GlobalContext = createContext<GlobalContextProps | undefined>(undefined);
+
+export const useGlobalContext: () => GlobalContextProps = () => {
+  const context = useContext(GlobalContext);
+  if (context === undefined) {
+    throw new Error("useGlobalContext must be used within a GlobalContextProvider");
+  }
+  return context;
+};
+
+const RootLayout: React.FC = () => {
+  const [isLoggedIn, setIsLoggedIn] = useState<IsLoggedIn>("unknown");
+  const [user, setUser] = useState<UserProps | null>(null);
+  const [rootLoading, setRootLoading] = useState<boolean>(true);
+  const [navigationAnimation, setNavigationAnimation] = useState<StackAnimationTypes>("none");
+
+  const router = useRouter();
+  const navigationContainerRef = useNavigationContainerRef();
+  
+
+  useEffect(() => {
+    if (isLoggedIn === "unknown") { return; }
+    if (router.canDismiss()) {
+      navigationContainerRef.dispatch(StackActions.popToTop());
+    }
+    router.replace(isLoggedIn === "yes" ? "home" : "auth")
+  }, [isLoggedIn]);
+
+  return (
+    <GlobalContext.Provider
+      value={{
+        isLoggedIn,
+        setIsLoggedIn,
+        user,
+        setUser,
+        rootLoading,
+        setRootLoading,
+        navigationAnimation,
+        setNavigationAnimation
+      }}
+    >
+      <Stack screenOptions={{ animation: navigationAnimation }}>
+        <Stack.Screen name="index" options={{ headerShown: false }} />
+        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen name="auth" options={{ headerShown: false }} />
+      </Stack>
+    </GlobalContext.Provider>
+  );
+}
+
+export default RootLayout;

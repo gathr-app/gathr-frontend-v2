@@ -1,0 +1,17 @@
+/** @type {import("tailwindcss").Config} */
+module.exports = {
+  content: ["./app/**/*.{js,jsx,ts,tsx}", "./components/**/*.{js,jsx,ts,tsx}"],
+  theme: {
+    extend: {
+      colors: {
+        appPrimary: "#FFFFFF", // White
+        appSecondary: "#898FAC", // Cool Gray
+        appForeground: "#1974D0", // Azul
+        appBackground2: "#101113", // Raisin Black
+        appBackground: "#000000", // Black
+      },
+    },
+  },
+  plugins: [],
+}
+
