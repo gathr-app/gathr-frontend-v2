@@ -1,8 +1,9 @@
 {
   "expo": {
     "name": "gathr-v2",
+    "platforms": ["ios", "android"],
     "slug": "gathr-v2",
-    "scheme": "com.marchforth.gathrapp",
+    "scheme": "gathr",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",

@@ -17,3 +17,10 @@ export interface GlobalContextProps {
     navigationAnimation: StackAnimationTypes;
     setNavigationAnimation: React.Dispatch<React.SetStateAction<StackAnimationTypes>>
 }
+
+export interface InstagramOAuthResponse {
+    access_token: string;
+    user_id: string;
+    permissions: string[];
+    error_message: string | undefined;
+}

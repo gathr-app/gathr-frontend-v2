@@ -2,6 +2,7 @@ import React, { useState, useContext, createContext, useEffect } from "react";
 import { StackAnimationTypes } from "react-native-screens";
 import { Stack, useRouter, useNavigationContainerRef } from "expo-router";
 import { StackActions } from "@react-navigation/native";
+import auth from "@react-native-firebase/auth";
 import "expo-dev-client";
 import { GlobalContextProps, IsLoggedIn, UserProps } from "@/utils/interfaces";
 
@@ -23,7 +24,6 @@ const RootLayout: React.FC = () => {
 
   const router = useRouter();
   const navigationContainerRef = useNavigationContainerRef();
-  
 
   useEffect(() => {
     if (isLoggedIn === "unknown") { return; }
@@ -32,6 +32,15 @@ const RootLayout: React.FC = () => {
     }
     router.replace(isLoggedIn === "yes" ? "home" : "auth")
   }, [isLoggedIn]);
+
+  useEffect(() => {
+    const removeAuthListener = auth().onAuthStateChanged((user) => { // used for sign out only, not sign in
+      if (user === null) {
+        setIsLoggedIn("no");
+      }
+    });
+    return () => { removeAuthListener(); }
+  }, []);
 
   return (
     <GlobalContext.Provider

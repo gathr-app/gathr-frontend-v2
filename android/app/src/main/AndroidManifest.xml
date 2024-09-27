@@ -24,7 +24,7 @@
         <action android:name="android.intent.action.VIEW"/>
         <category android:name="android.intent.category.DEFAULT"/>
         <category android:name="android.intent.category.BROWSABLE"/>
-        <data android:scheme="com.marchforth.gathrapp"/>
+        <data android:scheme="gathr"/>
         <data android:scheme="com.marchforth.gathrapp"/>
         <data android:scheme="exp+gathr-v2"/>
       </intent-filter>

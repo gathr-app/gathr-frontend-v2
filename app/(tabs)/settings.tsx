@@ -3,7 +3,7 @@ import React from "react"
 
 const Settings = () => {
   return (
-    <View>
+    <View className="flex-1 items-center justify-center bg-appBackground">
       <Text>Settings</Text>
     </View>
   )

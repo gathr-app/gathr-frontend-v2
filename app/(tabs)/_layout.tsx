@@ -2,9 +2,10 @@ import { StatusBar } from "expo-status-bar";
 import { Redirect, Tabs } from "expo-router";
 import { Image, Text, View } from "react-native";
 
+import "expo-router/entry"
 const tailwindConfig = require("@/tailwind.config")
 
-import Icons from "@/utils/constants";
+import { Icons } from "@/utils/constants";
 
 interface TabIconProps {
   iconStr: string;
@@ -30,7 +31,7 @@ const TabIcon: React.FC<TabIconProps> = ({ iconStr, color, name, focused }) => {
   );
 };
 
-const tabs = ["home", "settings"];
+const tabs = ["home", "create", "settings"];
 
 const TabLayout = () => {
 

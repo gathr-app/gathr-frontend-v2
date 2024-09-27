@@ -27,14 +27,14 @@
       <dict>
         <key>CFBundleURLSchemes</key>
         <array>
-          <string>com.marchforth.gathrapp</string>
+          <string>gathr</string>
           <string>com.marchforth.gathrapp</string>
         </array>
       </dict>
       <dict>
         <key>CFBundleURLSchemes</key>
         <array>
-          <string>com.googleusercontent.apps.652206325222-gcohgae2rlvsmai5n2n45tqd4m8e1lkp</string>
+          <string>com.googleusercontent.apps.134688952295-c12r0a31dgsur86pr4168f6p9nuneu5v</string>
         </array>
       </dict>
       <dict>

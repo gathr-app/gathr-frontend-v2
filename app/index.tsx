@@ -1,19 +1,27 @@
 import { View, Image } from "react-native";
+import auth from '@react-native-firebase/auth';
 
 import { useEffect } from "react";
 import { useGlobalContext } from "./_layout";
+import { IsLoggedIn } from "@/utils/interfaces";
 
 export default function App() {
 
   const { setRootLoading, setIsLoggedIn } = useGlobalContext();
 
   useEffect(() => {
-    const prepareApp = async () => {
-      await new Promise((res) => setTimeout(res, 500));
-      setRootLoading(false);
-      setIsLoggedIn("no");
+    const prepareApp: () => Promise<IsLoggedIn> = async () => {
+      const user = auth().currentUser
+      return user === null ? "no" : "yes";
     };
-    prepareApp();
+    const splashMinDuration = () => new Promise((res) => setTimeout(res, 250));
+    Promise.all([
+      prepareApp(),
+      splashMinDuration()
+    ]).then(([isLoggedIn, _]) => {
+      setRootLoading(false);
+      setIsLoggedIn(isLoggedIn);
+    });
   }, []);
 
   return (

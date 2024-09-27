@@ -1,11 +1,17 @@
 import React from "react";
-import Home from "@/assets/icons/home.svg"
-import Settings from "@/assets/icons/settings.svg"
+import Home from "@/assets/icons/home.svg";
+import Create from "@/assets/icons/create.svg";
+import Settings from "@/assets/icons/settings.svg";
 import { SvgProps } from "react-native-svg";
 
-const Icons: { [key: string]: React.FC<SvgProps> | undefined } = {
+export const Icons: { [key: string]: React.FC<SvgProps> | undefined } = {
     home: Home,
+    create: Create,
     settings: Settings
 };
 
-export default Icons;
+export const instagram = {
+    INSTAGRAM_CLIENT_ID: "1289896682181359",
+    INSTAGRAM_REDIRECT_URI: "https://getgathr.app/oauth",
+    INSTAGRAM_PERMISSIONS: "instagram_business_basic",
+};
