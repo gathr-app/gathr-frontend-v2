@@ -1,6 +1,6 @@
 import React, { useState } from "react"
 
-import { Pressable, Text } from "react-native";
+import { ActivityIndicator, Pressable, Text } from "react-native";
 import { GoogleSignin } from '@react-native-google-signin/google-signin';
 import auth from '@react-native-firebase/auth';
 import { styled } from "nativewind";
@@ -14,7 +14,7 @@ const Button = styled(Pressable);
 GoogleSignin.configure();
 
 
-const onGoogleButtonPress: (setIsLoggedIn: React.Dispatch<React.SetStateAction<IsLoggedIn>>, setUser: React.Dispatch<React.SetStateAction<UserProps | null>>, setNavigationAnimation: React.Dispatch<React.SetStateAction<StackAnimationTypes>>) => Promise<void> = async (setIsLoggedIn, setUser, setNavigationAnimation) => {
+const onGoogleButtonPress: (setIsLoggedIn: React.Dispatch<React.SetStateAction<IsLoggedIn>>, setUser: React.Dispatch<React.SetStateAction<UserProps>>, setNavigationAnimation: React.Dispatch<React.SetStateAction<StackAnimationTypes>>) => Promise<void> = async (setIsLoggedIn, setUser, setNavigationAnimation) => {
     try {
         await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
         const userInfo = await GoogleSignin.signIn();
@@ -25,9 +25,11 @@ const onGoogleButtonPress: (setIsLoggedIn: React.Dispatch<React.SetStateAction<I
         }
         const googleCredential = auth.GoogleAuthProvider.credential(idToken);
         const signInResult = await auth().signInWithCredential(googleCredential);
-        setUser({
-            name: signInResult.user.displayName ?? "Unnamed",
-            idToken: idToken
+        setUser((current) => {
+            return {
+                ...current,
+                name: signInResult.user.displayName ?? "Unnamed",
+            };
         });
         setNavigationAnimation("fade");
         setIsLoggedIn("yes");
@@ -39,16 +41,25 @@ const onGoogleButtonPress: (setIsLoggedIn: React.Dispatch<React.SetStateAction<I
 const GoogleSignIn = () => {
 
     const [isPressed, setIsPressed] = useState(false);
+    const [isLoading, setIsLoading] = useState(false);
     const { setIsLoggedIn, setUser, setNavigationAnimation } = useGlobalContext();
 
     return (
         <Button
-            onPress={() => { onGoogleButtonPress(setIsLoggedIn, setUser, setNavigationAnimation); }}
+            onPress={() => {
+                setIsLoading(true);
+                onGoogleButtonPress(setIsLoggedIn, setUser, setNavigationAnimation).then(() => {
+                    setIsLoading(false);
+                });
+            }}
             onPressIn={() => { setIsPressed(true); }}
             onPressOut={() => { setIsPressed(false); }}
-            className={`w-4/5 bg-appForeground p-4 rounded-md items-center mx-auto ${isPressed ? "opacity-70" : ""}`}
+            className={`w-4/5 bg-appForeground h-12 rounded-md items-center mx-auto ${isPressed ? "opacity-70" : ""}`}
         >
-            <Text className="text-appPrimary">Continue With GatorLink</Text>
+            {isLoading ?
+                <ActivityIndicator className="m-auto" color={"white"} /> :
+                <Text className="text-appPrimary my-auto">Continue With GatorLink</Text>
+            }
         </Button>
     );
 };

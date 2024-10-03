@@ -18,9 +18,15 @@ export const useGlobalContext: () => GlobalContextProps = () => {
 
 const RootLayout: React.FC = () => {
   const [isLoggedIn, setIsLoggedIn] = useState<IsLoggedIn>("unknown");
-  const [user, setUser] = useState<UserProps | null>(null);
+  const [user, setUser] = useState<UserProps>({
+    name: "",
+    igToken: null,
+    igPictureUrl: null,
+    igUsername: null,
+  });
   const [rootLoading, setRootLoading] = useState<boolean>(true);
   const [navigationAnimation, setNavigationAnimation] = useState<StackAnimationTypes>("none");
+  const [isCreateOptionHidden, setIsCreateOptionHidden] = useState<boolean>(false);
 
   const router = useRouter();
   const navigationContainerRef = useNavigationContainerRef();
@@ -52,7 +58,9 @@ const RootLayout: React.FC = () => {
         rootLoading,
         setRootLoading,
         navigationAnimation,
-        setNavigationAnimation
+        setNavigationAnimation,
+        isCreateOptionHidden,
+        setIsCreateOptionHidden,
       }}
     >
       <Stack screenOptions={{ animation: navigationAnimation }}>

@@ -1,21 +1,28 @@
+import { ReactNode } from "react";
+import { ViewStyle } from "react-native";
 import { StackAnimationTypes } from "react-native-screens";
 
 export type IsLoggedIn = "yes" | "no" | "unknown";
 
 export interface UserProps {
     name: string;
-    idToken: string;
+    igUserId: string | null;
+    igUsername: string | null;
+    igPictureUrl: string | null;
+    igToken: string | null;
 }
 
 export interface GlobalContextProps {
     isLoggedIn: IsLoggedIn;
     setIsLoggedIn: React.Dispatch<React.SetStateAction<IsLoggedIn>>;
-    user: UserProps | null;
-    setUser: React.Dispatch<React.SetStateAction<UserProps | null>>;
+    user: UserProps;
+    setUser: React.Dispatch<React.SetStateAction<UserProps>>;
     rootLoading: boolean;
     setRootLoading: React.Dispatch<React.SetStateAction<boolean>>;
     navigationAnimation: StackAnimationTypes;
-    setNavigationAnimation: React.Dispatch<React.SetStateAction<StackAnimationTypes>>
+    setNavigationAnimation: React.Dispatch<React.SetStateAction<StackAnimationTypes>>;
+    isCreateOptionHidden: boolean;
+    setIsCreateOptionHidden: React.Dispatch<React.SetStateAction<boolean>>;
 }
 
 export interface InstagramOAuthResponse {
@@ -23,4 +30,49 @@ export interface InstagramOAuthResponse {
     user_id: string;
     permissions: string[];
     error_message: string | undefined;
+}
+
+export interface InstagramDetails {
+    userId: string;
+    username: string;
+    profilePictureUrl: string | null;
+}
+
+export interface TabIconProps {
+    iconStr: string;
+    color: string;
+    name: string;
+}
+
+export interface HeaderOptionProps {
+    headerName: string;
+}
+
+export interface SpacerProps {
+    horizontal?: boolean;
+    size?: number | "auto";
+}
+
+export interface FixedSafeAreaViewProps {
+    disableBottomSafeArea?: boolean;
+    disableTopSafeArea?: boolean;
+    disableSidesSafeArea?: boolean;
+    children: ReactNode;
+    classes?: string;
+}
+
+export interface IgPostData {
+    igId: string;
+    igCaption: string | null;
+    igMediaProductType: "AD" | "FEED" | "STORY" | "REELS";
+    igMediaType: "CAROUSEL_ALBUM" | "IMAGE" | "VIDEO";
+    igPermalink: string;
+    igThumbnailUrl: string | null;
+}
+
+export interface GathrPostData {
+    eventTitle: string;
+    eventStart: Date;
+    eventEnd: Date | null;
+    rsvpCount: number;
 }
