@@ -1,4 +1,4 @@
-import GoogleSignIn from "@/components/buttons/GoogleSignIn";
+import MicrosoftSignIn from "@/components/buttons/MicrosoftSignIn";
 import React, { useEffect, useRef } from "react";
 import { View, Text, Button, Animated, StyleSheet, Easing, Image } from "react-native";
 
@@ -36,7 +36,7 @@ const Auth: React.FC = () => {
 
       {/* Login Button */}
       <Animated.View className="absolute w-screen bottom-0" style={{ transform: [{ translateY: buttonPosition }] }}>
-        <GoogleSignIn />
+        <MicrosoftSignIn />
       </Animated.View>
     </View>
   );

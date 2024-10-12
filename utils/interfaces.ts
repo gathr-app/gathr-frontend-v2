@@ -6,6 +6,7 @@ export type IsLoggedIn = "yes" | "no" | "unknown";
 
 export interface UserProps {
     name: string;
+    email: string;
     igUserId: string | null;
     igUsername: string | null;
     igPictureUrl: string | null;
@@ -75,4 +76,9 @@ export interface GathrPostData {
     eventStart: Date;
     eventEnd: Date | null;
     rsvpCount: number;
+}
+
+export interface AuthLoadingContextProps {
+    isAuthLoading: boolean;
+    setIsAuthLoading: React.Dispatch<React.SetStateAction<boolean>>;
 }

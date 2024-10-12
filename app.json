@@ -1,5 +1,6 @@
 {
   "expo": {
+    "owner": "gathr-v2",
     "name": "gathr-v2",
     "platforms": ["ios", "android"],
     "slug": "gathr-v2",

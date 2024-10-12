@@ -1,5 +1,5 @@
 import { View, Text, Button, Image } from "react-native"
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { instagram } from "@/utils/constants";
 import * as WebBrowser from "expo-web-browser";
 import { handleInstagramOauth } from "@/utils/oauth";
@@ -13,6 +13,7 @@ import InstagramSignIn from "@/components/buttons/InstagramSignIn";
 import { FixedSafeAreaView } from "@/components/fixedSafeAreaView";
 import { Icons } from "@/utils/constants";
 import { SvgProps } from "react-native-svg";
+import { IgPostLoader } from "@/utils/api/instagram";
 
 const StyledButton = styled(Button);
 const LogoutIcon = Icons["logout"] as React.FC<SvgProps>
@@ -30,10 +31,11 @@ const Create = () => {
     // }, []);
 
     const { setIsCreateOptionHidden, user, setUser } = useGlobalContext();
+    const [isLoading, setIsLoading] = useState(false);
+
+    const igPostLoader = useRef(new IgPostLoader(user.igUserId, user.igToken))
 
     const igPfpImageHeight = 60;
-
-    const [isLoading, setIsLoading] = useState(false);
 
     return (
         <View className="flex-1 items-center justify-start bg-appBackground">
@@ -71,6 +73,9 @@ const Create = () => {
                             <LogoutIcon className="text-appPrimary" />
                         </View>
                     </FixedSafeAreaView>
+                    <Button title="test" onPress={() => {
+                        
+                    }} />
                 </>
             }
         </View>

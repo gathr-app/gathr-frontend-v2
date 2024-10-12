@@ -20,6 +20,8 @@ const RootLayout: React.FC = () => {
   const [isLoggedIn, setIsLoggedIn] = useState<IsLoggedIn>("unknown");
   const [user, setUser] = useState<UserProps>({
     name: "",
+    email: "",
+    igUserId: null,
     igToken: null,
     igPictureUrl: null,
     igUsername: null,
