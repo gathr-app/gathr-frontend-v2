@@ -2,12 +2,12 @@ import { View, Text, Pressable } from "react-native"
 import React, { useState } from "react"
 import { SvgProps } from "react-native-svg";
 import { styled } from "nativewind";
-import { ActivityIndicator } from "react-native";
 
 import { handleInstagramOauth } from "@/utils/oauth";
 import { useGlobalContext } from "@/app/_layout";
 import { Icons } from "@/utils/constants";
 import { retrieveInstagramProfile } from "@/utils/api/instagram";
+import { Spinner } from "../progress";
 
 const Button = styled(Pressable);
 const InstagramIcon = Icons.instagram as React.FC<SvgProps>
@@ -36,6 +36,7 @@ const InstagramSignIn = () => {
               igUsername: igProfileDetails.username,
             }));
           };
+          if (isLoading) { return; }
           handleAsync().then(() => { setIsLoading(false); });
         }}
         onPressIn={() => { setIsPressed(true); }}
@@ -43,7 +44,10 @@ const InstagramSignIn = () => {
         className={`relative flex-row w-4/5 h-12 bg-appForeground rounded-md items-center mx-auto ${isPressed ? "opacity-70" : ""}`}
       >
         {isLoading ?
-          <ActivityIndicator className="mx-auto" color={"white"} /> :
+          <>
+            <Text className="text-appPrimary mx-auto italic">Signing you in... Hang tight!</Text>
+            <Spinner />
+          </> :
           <>
             <InstagramIcon className="absolute left-4 text-appPrimary" />
             <Text className="text-appPrimary mx-auto">Connect Instagram</Text>
@@ -54,4 +58,4 @@ const InstagramSignIn = () => {
   )
 }
 
-export default InstagramSignIn
+export default InstagramSignIn;

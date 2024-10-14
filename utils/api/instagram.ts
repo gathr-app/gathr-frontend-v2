@@ -1,5 +1,5 @@
 import { fetchJson, handleError } from "../helpers";
-import { GathrPostData, IgPostData, InstagramDetails } from "../interfaces";
+import { GathrPostData, IgGathrPostData, IgPostData, InstagramDetails } from "../interfaces";
 
 export const retrieveInstagramProfile: (igTok: string) => Promise<InstagramDetails | null> = async (igTok) => {
     try {
@@ -24,23 +24,32 @@ export class IgPostLoader {
     nextUrl: string | null;
     noMoreLeft: boolean;
     batchSize: number;
-    postData: {igPostData: IgPostData, gathrPostData: GathrPostData | null}[];
+    postData: IgGathrPostData[];
     isLoading: boolean;
-    igUserid: string;
+    igUserId: string;
     igToken: string;
 
-    constructor(igUserId: string, igToken: string) {
+    constructor() {
         this.nextUrl = null;
-        this.batchSize = 3;
+        this.batchSize = 1;
         this.noMoreLeft = false;
         this.postData = [];
         this.isLoading = false;
-        this.igUserid = igUserId;
-        this.igToken = igToken;
+        this.igUserId = "";
+        this.igToken = "";
     };
 
+    isInactive() {
+        return this.igUserId === "" || this.igToken === "";
+    }
+
+    setCredentials(igUserId: string, igToken: string) {
+        this.igUserId = igUserId;
+        this.igToken = igToken;
+    }
+
     paginateMediaUrl() {
-        return `https://graph.instagram.com/v20.0/${this.igUserid}/media?limit=${this.batchSize}&access_token=${this.igToken}`;
+        return `https://graph.instagram.com/v20.0/${this.igUserId}/media?limit=${this.batchSize}&access_token=${this.igToken}`;
     };
 
     getMediaItemUrl(media_id: string) {
@@ -53,28 +62,29 @@ export class IgPostLoader {
             return null; // TODO
         }
 
-        const fetchPostsAsync: (mediaId: string) => Promise<{igPostData: IgPostData, gathrPostData: GathrPostData | null}> = async (mediaId) => {
+        const fetchPostsAsync: (mediaId: string) => Promise<IgGathrPostData> = async (mediaId) => {
             const [igRespJson, gathrPostData] = await Promise.all([
                 fetchJson(this.getMediaItemUrl(mediaId)),
                 fetchGathrPostData(mediaId),
             ]);
             if (igRespJson?.id === undefined) { throw new Error("Failed to retrieve post from Instagram"); }
-            const igPostData = {
+            const igPostData: IgPostData = {
                 igId: mediaId,
                 igCaption: igRespJson.caption ?? null,
                 igMediaType: igRespJson.media_type,
                 igMediaProductType: igRespJson.media_product_type,
                 igPermalink: igRespJson.permalink,
                 igThumbnailUrl: igRespJson.thumbnail_url,
+                igMediaUrl: igRespJson.media_url,
             };
             return { igPostData, gathrPostData };
         };
 
         try {
-            if (this.noMoreLeft) { return; }
+            if (this.noMoreLeft || this.isLoading) { return; }
             this.isLoading = true;
-            const respJson = await fetchJson(this.paginateMediaUrl())
-            const promises: Promise<{igPostData: IgPostData, gathrPostData: GathrPostData | null}>[] = [];
+            const respJson = await fetchJson(this.nextUrl ?? this.paginateMediaUrl())
+            const promises: Promise<IgGathrPostData>[] = [];
             const nextUrl = respJson?.paging?.next ?? null;
             respJson?.data?.forEach(((item: any) => {
                 const mediaId = item?.id;
@@ -83,8 +93,9 @@ export class IgPostLoader {
             }));
             if (promises.length === 0) { throw new Error("Failed to access post IDs"); }
             const postData = await Promise.all(promises);
-            this.postData = this.postData.concat(postData);
-            console.log(this.postData);
+            this.postData = [...this.postData, ...postData];
+            this.nextUrl = nextUrl;
+            this.noMoreLeft = nextUrl === null;
         } catch (error) {
             handleError(error);
         } finally {

@@ -1,12 +1,12 @@
-import { View, Text, Button, Image } from "react-native"
+import { View, Text, Pressable, Image, useWindowDimensions } from "react-native"
 import React, { useEffect, useRef, useState } from "react";
 import { instagram } from "@/utils/constants";
 import * as WebBrowser from "expo-web-browser";
 import { handleInstagramOauth } from "@/utils/oauth";
-import { useGlobalContext } from "../_layout";
+import { useGlobalContext } from "@/app/_layout";
 import { styled } from "nativewind";
 
-import { InstagramDetails } from "@/utils/interfaces";
+import { GathrPostData, IgGathrPostData, IgPostData, InstagramDetails } from "@/utils/interfaces";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { BasicHeader } from "@/components/header";
 import InstagramSignIn from "@/components/buttons/InstagramSignIn";
@@ -14,72 +14,118 @@ import { FixedSafeAreaView } from "@/components/fixedSafeAreaView";
 import { Icons } from "@/utils/constants";
 import { SvgProps } from "react-native-svg";
 import { IgPostLoader } from "@/utils/api/instagram";
+import { Spinner } from "@/components/progress";
+import InstagramPost from "@/components/instagram";
 
-const StyledButton = styled(Button);
-const LogoutIcon = Icons["logout"] as React.FC<SvgProps>
+const StyledButton = styled(Pressable);
+const LogoutIcon = Icons["logout"] as React.FC<SvgProps>;
+const igPfpImageHeight = 60;
+const igPostLoader = new IgPostLoader();
 
 const Create = () => {
 
-    // useEffect(() => {
-    //     setUser({
-    //         name: "temp",
-    //         igToken: "IGQWRQd0xFYm9zd0NaYnRGVkk2QWp1cUFXWEREMmRybVcxbXZATN3lVN1E5VFBtNGpkOXROU2hSRzJLdnNzbTE4djF3V2xUUGc1TExOZA1dVNGFjWW9WVm90eWphQ1ptamFuM1BicG41bFJDZAwZDZD",
-    //         igPictureUrl: "https://picsum.photos/400/400",
-    //         igUsername: "some_user"
+  const { width } = useWindowDimensions();
+  const imgSize = Math.floor((width - 35) / 3);
 
-    //     })
-    // }, []);
+  const { setIsCreateOptionHidden, user } = useGlobalContext();
 
-    const { setIsCreateOptionHidden, user, setUser } = useGlobalContext();
-    const [isLoading, setIsLoading] = useState(false);
+  const [postData, setPostData] = useState<IgGathrPostData[]>([]);
+  const [isIgFetchLoading, setIsIgFetchLoading] = useState(true);
+  const [isLoadMorePressed, setIsLoadMorePressed] = useState(false);
 
-    const igPostLoader = useRef(new IgPostLoader(user.igUserId, user.igToken))
+  const loadIgPosts = () => {
+    if (igPostLoader.isLoading) { return; }
+    setIsIgFetchLoading(true);
+    igPostLoader.getPosts().then(() => {
+      setPostData(igPostLoader.postData);
+      setIsIgFetchLoading(false);
+    });
+  }
 
-    const igPfpImageHeight = 60;
+  useEffect(() => {
+    if (user.igUserId === null || user.igToken === null) { return; }
+    igPostLoader.setCredentials(user.igUserId, user.igToken);
+    loadIgPosts();
+  }, [user.igUserId]);
 
-    return (
-        <View className="flex-1 items-center justify-start bg-appBackground">
-            {(user.igToken === null) ?
-                <>
-                    <BasicHeader headerName="Create Post" />
-                    <View className="my-auto" />
-                    <InstagramSignIn />
-                    <View className="w-screen mt-4">
-                        <Text className="text-xs italic w-4/5 mx-auto text-appSecondary">
-                            Only student organizations with Instagram Business or Creator accounts can post to Gathr.
-                        </Text>
-                        <Text className="text-appSecondary text-xs w-4/5 mx-auto italic mt-1">
-                            Don't represent a student organization?{" "}
-                            <Text className="text-appForeground text-xs" onPress={() => {
-                                setIsCreateOptionHidden(true);
-                            }}>
-                                Hide this tab.{" "}
-                            </Text>
-                            You can undo this in Settings.
-                        </Text>
-                    </View>
-                    <View className="my-auto" />
-                </> :
-                <>
-                    <FixedSafeAreaView classes="z-10 bg-appBackground2" disableBottomSafeArea>
-                        <View className="flex-row items-center justify-center px-4 w-screen pb-3">
-                            {user.igPictureUrl &&
-                                <Image className="rounded-full mr-4" source={{ uri: user.igPictureUrl }} height={igPfpImageHeight} width={igPfpImageHeight} />
-                            }
-                            <View className="flex-1 gap-1">
-                                <Text className="text-appPrimary font-semibold">{user.igUsername}</Text>
-                                <Text className="text-appSecondary font-light">0 upcoming events</Text>
-                            </View>
-                            <LogoutIcon className="text-appPrimary" />
-                        </View>
-                    </FixedSafeAreaView>
-                    <Button title="test" onPress={() => {
-                        
-                    }} />
-                </>
+  return (
+    <View className="flex-1 bg-appBackground">
+      {(user.igToken === null || user.igUserId === null) ?
+        <>
+          <BasicHeader headerName="Create Post" />
+          <View className="my-auto" />
+          <InstagramSignIn />
+          <View className="w-screen mt-4">
+            <Text className="text-xs italic w-4/5 mx-auto text-appSecondary">
+              Only student organizations with Instagram Business or Creator accounts can post to Gathr.
+            </Text>
+            <Text className="text-appSecondary text-xs w-4/5 mx-auto italic mt-1">
+              Don't represent a student organization?{" "}
+              <Text className="text-appForeground text-xs" onPress={() => {
+                setIsCreateOptionHidden(true);
+              }}>
+                Hide this tab.{" "}
+              </Text>
+              You can undo this in Settings.
+            </Text>
+          </View>
+          <View className="my-auto" />
+        </> :
+        <>
+          <FixedSafeAreaView classes="z-10 bg-appBackground2" disableBottomSafeArea>
+            <View className="flex-row items-center justify-center px-4 w-screen pb-3">
+              {user.igPictureUrl &&
+                <Image className="rounded-full mr-4" source={{ uri: user.igPictureUrl }} height={igPfpImageHeight} width={igPfpImageHeight} />
+              }
+              <View className="flex-1 gap-1">
+                <Text className="text-appPrimary font-semibold">{user.igUsername}</Text>
+                <Text className="text-appSecondary font-light">0 upcoming events</Text>
+              </View>
+              <LogoutIcon className="text-appPrimary" />
+            </View>
+          </FixedSafeAreaView>
+          <View className="flex-row flex-wrap py-1 px-2 justify-between">
+            {
+              postData.map((post, idx) => <InstagramPost key={idx} post={post} imgSize={imgSize} />)
             }
-        </View>
-    )
+            {postData.length % 3 === 1 &&
+              <>
+                <View style={{ width: imgSize }} />
+                <View style={{ width: imgSize }} />
+              </>
+            }
+            {postData.length % 3 === 2 &&
+              <>
+                <View style={{ width: imgSize }} />
+              </>
+            }
+          </View>
+          {isIgFetchLoading &&
+            <Spinner styles="mx-auto mt-4" />
+          }
+          {!isIgFetchLoading && !igPostLoader.noMoreLeft &&
+            <View className="px-2">
+              <StyledButton
+                onPressIn={() => { setIsLoadMorePressed(true); }}
+                onPressOut={() => { setIsLoadMorePressed(false); }}
+                onPress={() => { loadIgPosts(); }}
+                className={`w-full h-10 bg-appForeground rounded-md items-center mx-auto ${isLoadMorePressed ? "opacity-70" : ""}`}
+              >
+                <Text className="text-appPrimary m-auto">Load More</Text>
+              </StyledButton>
+            </View>
+          }
+
+
+          {/* <Button title={JSON.stringify(postData)} onPress={() => {
+                        igPostLoader.getPosts().then(() => {
+                            setPostData(igPostLoader.postData);
+                        });
+                    }} /> */}
+        </>
+      }
+    </View>
+  )
 }
 
 export default Create;

@@ -69,6 +69,7 @@ export interface IgPostData {
     igMediaType: "CAROUSEL_ALBUM" | "IMAGE" | "VIDEO";
     igPermalink: string;
     igThumbnailUrl: string | null;
+    igMediaUrl: string;
 }
 
 export interface GathrPostData {
@@ -76,6 +77,11 @@ export interface GathrPostData {
     eventStart: Date;
     eventEnd: Date | null;
     rsvpCount: number;
+}
+
+export interface IgGathrPostData {
+    igPostData: IgPostData;
+    gathrPostData: GathrPostData | null;
 }
 
 export interface AuthLoadingContextProps {

@@ -6,11 +6,11 @@ import { TabIcon } from "@/components/tabs";
 import { useGlobalContext } from "../_layout";
 
 const tailwindConfig = require("@/tailwind.config");
+const { colors } = tailwindConfig.theme.extend;
 const tabs = ["home", "create", "settings"];
 
 const TabLayout = () => {
 
-  const { colors } = tailwindConfig.theme.extend;
   const { isCreateOptionHidden } = useGlobalContext();
 
   return (
