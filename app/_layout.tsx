@@ -69,6 +69,10 @@ const RootLayout: React.FC = () => {
         <Stack.Screen name="index" options={{ headerShown: false }} />
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="auth" options={{ headerShown: false }} />
+        <Stack.Screen name="(modals)/createPostFromIg" options={{
+          headerShown: false,
+          presentation: "modal"
+        }} />
       </Stack>
     </GlobalContext.Provider>
   );

@@ -1,12 +1,14 @@
 import React, { useMemo, useState } from "react"
 
-import { ActivityIndicator, Pressable, Text } from "react-native";
+import { Pressable, Text } from "react-native";
 import auth from "@react-native-firebase/auth";
 import { styled } from "nativewind";
 import { useGlobalContext } from "@/app/_layout";
 import { handleError } from "@/utils/helpers";
-import { IsLoggedIn, UserProps } from "@/utils/interfaces";
+import { InstagramDetails, IsLoggedIn, UserProps } from "@/utils/interfaces";
 import { StackAnimationTypes } from "react-native-screens";
+import { setUserFromAuthUser } from "@/utils/user";
+import { Spinner } from "../progress";
 
 const Button = styled(Pressable);
 
@@ -18,29 +20,14 @@ microsoftProvider.setCustomParameters({
     domain_hint: "ufl.edu",
 });
 
-const onGoogleButtonPress: (setIsLoggedIn: React.Dispatch<React.SetStateAction<IsLoggedIn>>, setUser: React.Dispatch<React.SetStateAction<UserProps>>, setNavigationAnimation: React.Dispatch<React.SetStateAction<StackAnimationTypes>>) => Promise<void> = async (setIsLoggedIn, setUser, setNavigationAnimation) => {
+const onMsftButtonPress: (setIsLoggedIn: React.Dispatch<React.SetStateAction<IsLoggedIn>>, setUser: React.Dispatch<React.SetStateAction<UserProps>>, setNavigationAnimation: React.Dispatch<React.SetStateAction<StackAnimationTypes>>) => Promise<void> = async (setIsLoggedIn, setUser, setNavigationAnimation) => {
     try {
         await auth().signInWithPopup(microsoftProvider);
         const currentUser = auth().currentUser;
-        if (currentUser === undefined) {
+        if (currentUser === null) {
             throw new Error("Failed to retrieve user details");
         }
-        const email = currentUser?.email;
-        const name = currentUser?.displayName;
-        if (!email || !name) {
-            throw new Error("Could not retrieve either name or email");
-        }
-        console.log("DONE")
-        // const name = ""
-        // const email = ""
-        // await new Promise(res => setTimeout(res, 1500))
-        setUser((current) => {
-            return {
-                ...current,
-                name: name,
-                email: email,
-            };
-        });
+        await setUserFromAuthUser(currentUser, setUser);
         setNavigationAnimation("fade");
         setIsLoggedIn("yes");
     } catch (error) {
@@ -61,8 +48,7 @@ const MicrosoftSignIn = () => {
             onPress={() => {
                 if (isAuthLoading) { return; }
                 setIsAuthLoading(true);
-                onGoogleButtonPress(setIsLoggedIn, setUser, setNavigationAnimation).then(() => {
-                    console.log("End")
+                onMsftButtonPress(setIsLoggedIn, setUser, setNavigationAnimation).then(() => {
                     setIsAuthLoading(false);
                 });
             }}
@@ -71,7 +57,7 @@ const MicrosoftSignIn = () => {
             className={`w-4/5 bg-appForeground h-12 rounded-md items-center mx-auto ${isPressed ? "opacity-70" : ""}`}
         >
             {isAuthLoading ?
-                <ActivityIndicator className="m-auto" color={"white"} /> :
+                <Spinner /> :
                 <Text className="text-appPrimary my-auto">Continue With GatorLink</Text>
             }
         </Button>

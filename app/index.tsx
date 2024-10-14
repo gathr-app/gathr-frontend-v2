@@ -4,15 +4,19 @@ import auth from '@react-native-firebase/auth';
 import { useEffect } from "react";
 import { useGlobalContext } from "./_layout";
 import { IsLoggedIn } from "@/utils/interfaces";
+import { setUserFromAuthUser } from "@/utils/user";
 
 export default function App() {
 
-  const { setRootLoading, setIsLoggedIn } = useGlobalContext();
+  const { setRootLoading, setIsLoggedIn, setUser, setNavigationAnimation } = useGlobalContext();
 
   useEffect(() => {
     const prepareApp: () => Promise<IsLoggedIn> = async () => {
       const user = auth().currentUser
-      return user === null ? "no" : "yes";
+      if (user === null) { return "no"; }
+      await setUserFromAuthUser(user, setUser);
+      setNavigationAnimation("fade");
+      return "yes";
     };
     const splashMinDuration = () => new Promise((res) => setTimeout(res, 250));
     Promise.all([
