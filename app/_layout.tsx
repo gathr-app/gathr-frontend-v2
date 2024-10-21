@@ -16,6 +16,8 @@ export const useGlobalContext: () => GlobalContextProps = () => {
   return context;
 };
 
+const tempData = {};
+
 const RootLayout: React.FC = () => {
   const [isLoggedIn, setIsLoggedIn] = useState<IsLoggedIn>("unknown");
   const [user, setUser] = useState<UserProps>({
@@ -63,6 +65,7 @@ const RootLayout: React.FC = () => {
         setNavigationAnimation,
         isCreateOptionHidden,
         setIsCreateOptionHidden,
+        tempData,
       }}
     >
       <Stack screenOptions={{ animation: navigationAnimation }}>

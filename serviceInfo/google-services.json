@@ -1,13 +1,13 @@
 {
   "project_info": {
-    "project_number": "134688952295",
-    "project_id": "gathr-v2",
-    "storage_bucket": "gathr-v2.appspot.com"
+    "project_number": "4680074343",
+    "project_id": "gathr-v2-3afca",
+    "storage_bucket": "gathr-v2-3afca.appspot.com"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:134688952295:android:2675e9017bfc8135217742",
+        "mobilesdk_app_id": "1:4680074343:android:eee4fc4de51745c789c0c2",
         "android_client_info": {
           "package_name": "com.marchforth.gathrapp"
         }
@@ -15,7 +15,7 @@
       "oauth_client": [],
       "api_key": [
         {
-          "current_key": "AIzaSyCRp-SDeCaMlISo7IcfXbs7qChkDXpvpr4"
+          "current_key": "AIzaSyDu6HPJg3KSPyVFXU8fwY_Rpyo1YMxLkKM"
         }
       ],
       "services": {
