@@ -3,23 +3,21 @@
 <plist version="1.0">
 <dict>
 	<key>CLIENT_ID</key>
-	<string>134688952295-c12r0a31dgsur86pr4168f6p9nuneu5v.apps.googleusercontent.com</string>
+	<string>4680074343-6vgjhf6oguse85c5hg431s5j52br9adq.apps.googleusercontent.com</string>
 	<key>REVERSED_CLIENT_ID</key>
-	<string>com.googleusercontent.apps.134688952295-c12r0a31dgsur86pr4168f6p9nuneu5v</string>
-	<key>ANDROID_CLIENT_ID</key>
-	<string>134688952295-h54cnng3g9uvoaq8onjtag86bhjr6mov.apps.googleusercontent.com</string>
+	<string>com.googleusercontent.apps.4680074343-6vgjhf6oguse85c5hg431s5j52br9adq</string>
 	<key>API_KEY</key>
-	<string>AIzaSyC3XgLphftoBb6kQNpFwCBV8sR1fCnrelo</string>
+	<string>AIzaSyBxKvWpyZYpLp0EzFwjpCzvi5IL95gOBVI</string>
 	<key>GCM_SENDER_ID</key>
-	<string>134688952295</string>
+	<string>4680074343</string>
 	<key>PLIST_VERSION</key>
 	<string>1</string>
 	<key>BUNDLE_ID</key>
 	<string>com.marchforth.gathrapp</string>
 	<key>PROJECT_ID</key>
-	<string>gathr-v2</string>
+	<string>gathr-v2-3afca</string>
 	<key>STORAGE_BUCKET</key>
-	<string>gathr-v2.appspot.com</string>
+	<string>gathr-v2-3afca.appspot.com</string>
 	<key>IS_ADS_ENABLED</key>
 	<false></false>
 	<key>IS_ANALYTICS_ENABLED</key>
@@ -31,6 +29,6 @@
 	<key>IS_SIGNIN_ENABLED</key>
 	<true></true>
 	<key>GOOGLE_APP_ID</key>
-	<string>1:134688952295:ios:f79dc0e54e1680e7217742</string>
+	<string>1:4680074343:ios:946c82978aa8222489c0c2</string>
 </dict>
 </plist>

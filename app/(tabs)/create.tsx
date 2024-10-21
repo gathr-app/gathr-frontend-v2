@@ -1,10 +1,11 @@
-import { View, Text, Pressable, Image, useWindowDimensions } from "react-native"
-import React, { useEffect, useRef, useState } from "react";
+import { View, Text, Pressable, Image, useWindowDimensions, TouchableOpacity } from "react-native"
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { instagram } from "@/utils/constants";
 import * as WebBrowser from "expo-web-browser";
-import { handleInstagramOauth } from "@/utils/oauth";
+import { handleInstagramOauth } from "@/utils/api/oauth";
 import { useGlobalContext } from "@/app/_layout";
 import { styled } from "nativewind";
+import auth from "@react-native-firebase/auth";
 
 import { GathrPostData, IgGathrPostData, IgPostData, InstagramDetails } from "@/utils/interfaces";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -13,9 +14,10 @@ import InstagramSignIn from "@/components/buttons/InstagramSignIn";
 import { FixedSafeAreaView } from "@/components/fixedSafeAreaView";
 import { Icons } from "@/utils/constants";
 import { SvgProps } from "react-native-svg";
-import { IgPostLoader } from "@/utils/api/instagram";
+import { IgPostLoader, unlinkInstagram } from "@/utils/api/instagram";
 import { Spinner } from "@/components/progress";
 import InstagramPost from "@/components/instagram";
+import { setUserFromAuthUser } from "@/utils/user";
 
 const StyledButton = styled(Pressable);
 const LogoutIcon = Icons["logout"] as React.FC<SvgProps>;
@@ -25,13 +27,15 @@ const igPostLoader = new IgPostLoader();
 const Create = () => {
 
   const { width } = useWindowDimensions();
-  const imgSize = Math.floor((width - 35) / 3);
+  const imgSize = useMemo(() => Math.floor((width - 35) / 3), [width]);
 
-  const { setIsCreateOptionHidden, user } = useGlobalContext();
+  const { setIsCreateOptionHidden, user, setUser } = useGlobalContext();
 
   const [postData, setPostData] = useState<IgGathrPostData[]>([]);
+  const [igLogoutLoading, setIgLogoutLoading] = useState(false);
   const [isIgFetchLoading, setIsIgFetchLoading] = useState(true);
   const [isLoadMorePressed, setIsLoadMorePressed] = useState(false);
+  const [isIgLoginLoading, setIsIgLoginLoading] = useState(false);
 
   const loadIgPosts = () => {
     if (igPostLoader.isLoading) { return; }
@@ -50,11 +54,15 @@ const Create = () => {
 
   return (
     <View className="flex-1 bg-appBackground">
-      {(user.igToken === null || user.igUserId === null) ?
+      {igLogoutLoading ?
+        <>
+          <BasicHeader headerName="Create Post" />
+          <Spinner />
+        </> : (user.igToken === null || user.igUserId === null) ?
         <>
           <BasicHeader headerName="Create Post" />
           <View className="my-auto" />
-          <InstagramSignIn />
+          <InstagramSignIn isLoading={isIgLoginLoading} setIsLoading={setIsIgLoginLoading} />
           <View className="w-screen mt-4">
             <Text className="text-xs italic w-4/5 mx-auto text-appSecondary">
               Only student organizations with Instagram Business or Creator accounts can post to Gathr.
@@ -62,6 +70,7 @@ const Create = () => {
             <Text className="text-appSecondary text-xs w-4/5 mx-auto italic mt-1">
               Don't represent a student organization?{" "}
               <Text className="text-appForeground text-xs" onPress={() => {
+                if (isIgLoginLoading) { return; }
                 setIsCreateOptionHidden(true);
               }}>
                 Hide this tab.{" "}
@@ -81,7 +90,22 @@ const Create = () => {
                 <Text className="text-appPrimary font-semibold">{user.igUsername}</Text>
                 <Text className="text-appSecondary font-light">0 upcoming events</Text>
               </View>
-              <LogoutIcon className="text-appPrimary" />
+              <TouchableOpacity
+                className="pl-4 pr-1"
+                onPress={() => {
+                  const runAsync = async () => {                    
+                    const authUser = auth().currentUser;
+                    if (authUser === null) { return; }
+                    setIgLogoutLoading(true);
+                    await unlinkInstagram(authUser);
+                    await setUserFromAuthUser(authUser, setUser);
+                    setIgLogoutLoading(false);
+                  };
+                  runAsync();
+                }}
+              >
+                <LogoutIcon className="text-appPrimary" />
+              </TouchableOpacity>
             </View>
           </FixedSafeAreaView>
           <View className="flex-row flex-wrap py-1 px-2 justify-between">
@@ -118,10 +142,10 @@ const Create = () => {
 
 
           {/* <Button title={JSON.stringify(postData)} onPress={() => {
-                        igPostLoader.getPosts().then(() => {
-                            setPostData(igPostLoader.postData);
-                        });
-                    }} /> */}
+                      igPostLoader.getPosts().then(() => {
+                          setPostData(igPostLoader.postData);
+                      });
+                  }} /> */}
         </>
       }
     </View>

@@ -1,0 +1,64 @@
+import React, { useState, useEffect, useRef } from 'react';
+import { Animated, Text, Pressable } from 'react-native';
+import { useRouter } from 'expo-router';
+import { Spinner } from '../progress';
+
+const tailwindConfig = require("@/tailwind.config");
+const { colors } = tailwindConfig.theme.extend;
+
+const CreateFromIgButton: React.FC<{ isDisabled: boolean}> = ({ isDisabled }) => {
+  const [isPostProcessing, setIsPostProcessing] = useState(false);
+  const router = useRouter();
+
+  const animatedOpacity = useRef(new Animated.Value(isDisabled ? 0.8 : 1)).current;
+  const animatedBackgroundColor = useRef(new Animated.Value(isDisabled ? 1 : 0)).current;
+
+  useEffect(() => {
+    Animated.timing(animatedOpacity, {
+      toValue: isDisabled ? 0.8 : 1,
+      duration: 300,
+      useNativeDriver: false,
+    }).start();
+
+    Animated.timing(animatedBackgroundColor, {
+      toValue: isDisabled ? 1 : 0,
+      duration: 300,
+      useNativeDriver: false,
+    }).start();
+  }, [isDisabled]);
+
+  const interpolatedBackgroundColor = animatedBackgroundColor.interpolate({
+    inputRange: [0, 1],
+    outputRange: [colors.appForeground, colors.appSecondary],
+  });
+
+  return (
+    <Animated.View
+      className="my-4 w-4/5 h-12 rounded-md mx-auto items-center justify-center"
+      style={{
+        opacity: animatedOpacity,
+        backgroundColor: interpolatedBackgroundColor,
+      }}
+    >
+      <Pressable
+        onPress={() => {
+          if (isDisabled) return;
+          setIsPostProcessing(true);
+          router.dismiss();
+        }}
+        onPressIn={() => { animatedOpacity.setValue(0.7); }}
+        onPressOut={() => { animatedOpacity.setValue(1); }}
+        disabled={isDisabled}
+        className="flex items-center justify-center w-full h-full"
+      >
+        {isPostProcessing ? (
+          <Spinner />
+        ) : (
+          <Text className="text-appPrimary">Post</Text>
+        )}
+      </Pressable>
+    </Animated.View>
+  );
+};
+
+export default CreateFromIgButton;

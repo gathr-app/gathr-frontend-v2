@@ -13,6 +13,10 @@ import { Spinner } from "../progress";
 const Button = styled(Pressable);
 
 const microsoftProvider: any = new auth.OAuthProvider("microsoft.com");
+microsoftProvider.addScope("openid");
+microsoftProvider.addScope("email");
+microsoftProvider.addScope("profile");
+microsoftProvider.addScope("offline_access");
 microsoftProvider.addScope("User.Read");
 microsoftProvider.addScope("Calendars.ReadWrite.Shared");
 microsoftProvider.setCustomParameters({
@@ -22,7 +26,8 @@ microsoftProvider.setCustomParameters({
 
 const onMsftButtonPress: (setIsLoggedIn: React.Dispatch<React.SetStateAction<IsLoggedIn>>, setUser: React.Dispatch<React.SetStateAction<UserProps>>, setNavigationAnimation: React.Dispatch<React.SetStateAction<StackAnimationTypes>>) => Promise<void> = async (setIsLoggedIn, setUser, setNavigationAnimation) => {
     try {
-        await auth().signInWithPopup(microsoftProvider);
+        const res = await auth().signInWithPopup(microsoftProvider);
+        console.log(JSON.stringify(res));
         const currentUser = auth().currentUser;
         if (currentUser === null) {
             throw new Error("Failed to retrieve user details");

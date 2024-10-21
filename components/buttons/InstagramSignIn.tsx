@@ -2,8 +2,9 @@ import { View, Text, Pressable } from "react-native"
 import React, { useState } from "react"
 import { SvgProps } from "react-native-svg";
 import { styled } from "nativewind";
+import auth from "@react-native-firebase/auth";
 
-import { handleInstagramOauth } from "@/utils/oauth";
+import { handleInstagramOauth } from "@/utils/api/oauth";
 import { useGlobalContext } from "@/app/_layout";
 import { Icons } from "@/utils/constants";
 import { retrieveInstagramProfile } from "@/utils/api/instagram";
@@ -12,11 +13,10 @@ import { Spinner } from "../progress";
 const Button = styled(Pressable);
 const InstagramIcon = Icons.instagram as React.FC<SvgProps>
 
-const InstagramSignIn = () => {
+const InstagramSignIn: React.FC<{isLoading: boolean, setIsLoading: React.Dispatch<React.SetStateAction<boolean>>}> = ({ isLoading, setIsLoading }) => {
 
   const { setUser } = useGlobalContext();
   const [isPressed, setIsPressed] = useState(false);
-  const [isLoading, setIsLoading] = useState(false);
 
   return (
     <View className="w-screen">
@@ -37,7 +37,10 @@ const InstagramSignIn = () => {
             }));
           };
           if (isLoading) { return; }
-          handleAsync().then(() => { setIsLoading(false); });
+          handleAsync().then(() => {
+            setIsLoading(false);
+            auth().currentUser?.getIdTokenResult(true); // force token update for next app load
+          });
         }}
         onPressIn={() => { setIsPressed(true); }}
         onPressOut={() => { setIsPressed(false); }}

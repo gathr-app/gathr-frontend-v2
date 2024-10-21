@@ -24,6 +24,7 @@ export interface GlobalContextProps {
     setNavigationAnimation: React.Dispatch<React.SetStateAction<StackAnimationTypes>>;
     isCreateOptionHidden: boolean;
     setIsCreateOptionHidden: React.Dispatch<React.SetStateAction<boolean>>;
+    tempData: {[key: string]: any};
 }
 
 export interface InstagramOAuthResponse {
