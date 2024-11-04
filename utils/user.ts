@@ -25,6 +25,7 @@ export const setUserFromAuthUser: (authUser: FirebaseAuthTypes.User, setUserStat
       igPictureUrl: igDetails?.profilePictureUrl ?? null,
       igUserId: igDetails?.userId ?? null,
       igUsername: igDetails?.username ?? null,
+      igDisplayName: igDetails?.name ?? null,
     };
   });
 }

@@ -1,15 +1,10 @@
 import { IgGathrPostData } from "@/utils/interfaces";
-import { View, Text, Image, useWindowDimensions, Pressable } from "react-native";
+import { View, Text, Image, Pressable } from "react-native";
 import { useRouter } from "expo-router";
-import * as FileSystem from "expo-file-system";
 
-import { Icons } from "@/utils/constants";
-import { SvgProps } from "react-native-svg";
 import { useEffect, useState } from "react";
 import { getBase64FromUrl } from "@/utils/helpers";
 import { useGlobalContext } from "@/app/_layout";
-const AlertCircleIcon = Icons["alertCircle"] as React.FC<SvgProps>;
-const CheckCircleIcon = Icons["checkCircle"] as React.FC<SvgProps>;
 
 export const InstagramPost: React.FC<{ post: IgGathrPostData, imgSize: number }> = ({ post, imgSize }) => {
 

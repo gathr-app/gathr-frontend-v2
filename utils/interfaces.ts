@@ -8,6 +8,7 @@ export interface UserProps {
     name: string;
     email: string;
     igUserId: string | null;
+    igDisplayName: string | null;
     igUsername: string | null;
     igPictureUrl: string | null;
     igToken: string | null;
@@ -36,12 +37,14 @@ export interface InstagramOAuthResponse {
 
 export interface InstagramDetails {
     userId: string;
+    name: string;
     username: string;
     profilePictureUrl: string | null;
 }
 
 export interface TabIconProps {
     iconStr: string;
+    iconName: string;
     color: string;
     name: string;
 }
@@ -58,8 +61,7 @@ export interface SpacerProps {
 export interface FixedSafeAreaViewProps {
     disableBottomSafeArea?: boolean;
     disableTopSafeArea?: boolean;
-    disableSidesSafeArea?: boolean;
-    children: ReactNode;
+    children?: ReactNode;
     classes?: string;
 }
 

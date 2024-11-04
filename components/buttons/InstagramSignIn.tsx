@@ -1,17 +1,16 @@
 import { View, Text, Pressable } from "react-native"
 import React, { useState } from "react"
 import { SvgProps } from "react-native-svg";
-import { styled } from "nativewind";
 import auth from "@react-native-firebase/auth";
 
 import { handleInstagramOauth } from "@/utils/api/oauth";
 import { useGlobalContext } from "@/app/_layout";
-import { Icons } from "@/utils/constants";
 import { retrieveInstagramProfile } from "@/utils/api/instagram";
 import { Spinner } from "../progress";
+import { Icon } from "@rneui/themed";
 
-const Button = styled(Pressable);
-const InstagramIcon = Icons.instagram as React.FC<SvgProps>
+const tailwindConfig = require("@/tailwind.config");
+const { colors } = tailwindConfig.theme.extend;
 
 const InstagramSignIn: React.FC<{isLoading: boolean, setIsLoading: React.Dispatch<React.SetStateAction<boolean>>}> = ({ isLoading, setIsLoading }) => {
 
@@ -20,7 +19,7 @@ const InstagramSignIn: React.FC<{isLoading: boolean, setIsLoading: React.Dispatc
 
   return (
     <View className="w-screen">
-      <Button
+      <Pressable
         onPress={() => {
           const handleAsync = async () => {
             setIsLoading(true);
@@ -34,6 +33,7 @@ const InstagramSignIn: React.FC<{isLoading: boolean, setIsLoading: React.Dispatc
               igToken: igOauthResponse.access_token,
               igPictureUrl: igProfileDetails.profilePictureUrl,
               igUsername: igProfileDetails.username,
+              igDisplayName: igProfileDetails.name,
             }));
           };
           if (isLoading) { return; }
@@ -52,11 +52,17 @@ const InstagramSignIn: React.FC<{isLoading: boolean, setIsLoading: React.Dispatc
             <Spinner />
           </> :
           <>
-            <InstagramIcon className="absolute left-4 text-appPrimary" />
+            <Icon
+              color={colors.appPrimary}
+              name="instagram"
+              size={25}
+              type="feather"
+              containerStyle={{position: "absolute", left: 15}}
+            />
             <Text className="text-appPrimary mx-auto">Connect Instagram</Text>
           </>
         }
-      </Button>
+      </Pressable>
     </View>
   )
 }

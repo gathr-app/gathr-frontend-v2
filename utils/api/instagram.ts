@@ -5,13 +5,14 @@ import { FirebaseAuthTypes } from "@react-native-firebase/auth";
 
 export const retrieveInstagramProfile: (igTok: string) => Promise<InstagramDetails | null> = async (igTok) => {
   try {
-    const profileUrl = `https://graph.instagram.com/v20.0/me?fields=user_id,username,profile_picture_url&access_token=${igTok}`;
+    const profileUrl = `https://graph.instagram.com/v20.0/me?fields=user_id,username,name,profile_picture_url&access_token=${igTok}`;
     const respJson = await fetchJson(profileUrl);
     if (respJson?.user_id === undefined) {
       throw new Error("Failed to retrieve Instagram profile");
     }
     const instagramDetails: InstagramDetails = {
       userId: respJson.user_id,
+      name: respJson.name ?? respJson.username,
       username: respJson.username,
       profilePictureUrl: respJson.profile_picture_url ?? null
     };

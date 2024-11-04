@@ -1,13 +1,16 @@
-import { StatusBar } from "expo-status-bar";
-import { Redirect, Tabs } from "expo-router";
-import { Image, Text, View } from "react-native";
+import { Tabs } from "expo-router";
 
 import { TabIcon } from "@/components/tabs";
 import { useGlobalContext } from "../_layout";
 
 const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
-const tabs = ["home", "create", "settings"];
+const tabs = [
+  ["home", "home"],
+  ["create", "add"],
+  ["search", "search"],
+  ["settings", "settings"]
+];
 
 const TabLayout = () => {
 
@@ -28,7 +31,7 @@ const TabLayout = () => {
           },
         }}
       >
-        {tabs.map((tab, idx) => {
+        {tabs.map(([tab, iconName], idx) => {
           const capitalizedTab = tab.charAt(0).toUpperCase() + tab.slice(1);
           return (
             <Tabs.Screen
@@ -41,6 +44,7 @@ const TabLayout = () => {
                 tabBarIcon: ({ color }) => (
                   <TabIcon
                     iconStr={tab}
+                    iconName={iconName}
                     color={color}
                     name={capitalizedTab}
                   />

@@ -27,6 +27,7 @@ const RootLayout: React.FC = () => {
     igToken: null,
     igPictureUrl: null,
     igUsername: null,
+    igDisplayName: null,
   });
   const [rootLoading, setRootLoading] = useState<boolean>(true);
   const [navigationAnimation, setNavigationAnimation] = useState<StackAnimationTypes>("none");
@@ -40,7 +41,7 @@ const RootLayout: React.FC = () => {
     if (router.canDismiss()) {
       navigationContainerRef.dispatch(StackActions.popToTop());
     }
-    router.replace(isLoggedIn === "yes" ? "home" : "auth")
+    router.replace(isLoggedIn === "yes" ? "orgOnboarding" : "auth")
   }, [isLoggedIn]);
 
   useEffect(() => {
@@ -72,7 +73,12 @@ const RootLayout: React.FC = () => {
         <Stack.Screen name="index" options={{ headerShown: false }} />
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="auth" options={{ headerShown: false }} />
+        <Stack.Screen name="(onboarding)/userOnboarding" options={{ headerShown: false }} />
         <Stack.Screen name="(modals)/createPostFromIg" options={{
+          headerShown: false,
+          presentation: "modal"
+        }} />
+        <Stack.Screen name="(onboarding)/orgOnboarding" options={{
           headerShown: false,
           presentation: "modal"
         }} />
