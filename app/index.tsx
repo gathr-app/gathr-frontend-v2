@@ -5,6 +5,7 @@ import { useEffect } from "react";
 import { useGlobalContext } from "./_layout";
 import { IsLoggedIn } from "@/utils/interfaces";
 import { setUserFromAuthUser } from "@/utils/user";
+import { refreshAzureToken } from "@/utils/api/azure";
 
 export default function App() {
 
@@ -12,10 +13,14 @@ export default function App() {
 
   useEffect(() => {
     const prepareApp: () => Promise<IsLoggedIn> = async () => {
-      const user = auth().currentUser
+      const user = auth().currentUser;
       if (user === null) { return "no"; }
-      await setUserFromAuthUser(user, setUser);
+      const azureTokenResponse = await refreshAzureToken();
+      await setUserFromAuthUser(user, setUser, azureTokenResponse);
       setNavigationAnimation("fade");
+      if (azureTokenResponse === null) {
+        return "partial";
+      }
       return "yes";
     };
     const splashMinDuration = () => new Promise((res) => setTimeout(res, 250));

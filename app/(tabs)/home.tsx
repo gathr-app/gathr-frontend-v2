@@ -3,14 +3,15 @@ import React, { useCallback, useEffect } from "react"
 import auth from "@react-native-firebase/auth"
 import { useGlobalContext } from "../_layout";
 import { useFocusEffect } from "expo-router";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 
 const Home = () => {
 
-  const { user, setNavigationAnimation } = useGlobalContext();
+  const { user } = useGlobalContext();
 
   useEffect(() => {
     setTimeout(() => {
-      setNavigationAnimation("default");
+      AsyncStorage.setItem("userOnboardingComplete", "false");
     }, 100);
   }, []);
 

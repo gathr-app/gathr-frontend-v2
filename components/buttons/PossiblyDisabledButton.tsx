@@ -1,14 +1,12 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Animated, Text, Pressable } from 'react-native';
-import { useRouter } from 'expo-router';
 import { Spinner } from '../progress';
 
 const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
 
-const CreateFromIgButton: React.FC<{ isDisabled: boolean}> = ({ isDisabled }) => {
-  const [isPostProcessing, setIsPostProcessing] = useState(false);
-  const router = useRouter();
+const PossiblyDisabledButton: React.FC<{ isDisabled: boolean, text: string, action: () => Promise<void> }> = ({ isDisabled, text, action }) => {
+  const [isProcessing, setIsProcessing] = useState(false);
 
   const animatedOpacity = useRef(new Animated.Value(isDisabled ? 0.8 : 1)).current;
   const animatedBackgroundColor = useRef(new Animated.Value(isDisabled ? 1 : 0)).current;
@@ -42,23 +40,23 @@ const CreateFromIgButton: React.FC<{ isDisabled: boolean}> = ({ isDisabled }) =>
     >
       <Pressable
         onPress={() => {
-          if (isDisabled) return;
-          setIsPostProcessing(true);
-          router.dismiss();
+          if (isDisabled || isProcessing) return;
+          setIsProcessing(true);
+          action().then(() => { setIsProcessing(false); });
         }}
         onPressIn={() => { animatedOpacity.setValue(0.7); }}
         onPressOut={() => { animatedOpacity.setValue(1); }}
-        disabled={isDisabled}
+        disabled={isDisabled || isProcessing}
         className="flex items-center justify-center w-full h-full"
       >
-        {isPostProcessing ? (
+        {isProcessing ? (
           <Spinner />
         ) : (
-          <Text className="text-appPrimary">Post</Text>
+          <Text className="text-appPrimary">{text}</Text>
         )}
       </Pressable>
     </Animated.View>
   );
 };
 
-export default CreateFromIgButton;
+export default PossiblyDisabledButton;

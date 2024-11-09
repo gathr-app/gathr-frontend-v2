@@ -12,7 +12,7 @@ import { Icon } from "@rneui/themed";
 const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
 
-const InstagramSignIn: React.FC<{isLoading: boolean, setIsLoading: React.Dispatch<React.SetStateAction<boolean>>}> = ({ isLoading, setIsLoading }) => {
+const InstagramSignIn: React.FC<{ isLoading: boolean, setIsLoading: React.Dispatch<React.SetStateAction<boolean>> }> = ({ isLoading, setIsLoading }) => {
 
   const { setUser } = useGlobalContext();
   const [isPressed, setIsPressed] = useState(false);
@@ -57,7 +57,7 @@ const InstagramSignIn: React.FC<{isLoading: boolean, setIsLoading: React.Dispatc
               name="instagram"
               size={25}
               type="feather"
-              containerStyle={{position: "absolute", left: 15}}
+              containerStyle={{ position: "absolute", left: 15 }}
             />
             <Text className="text-appPrimary mx-auto">Connect Instagram</Text>
           </>

@@ -7,7 +7,7 @@ import { Icon } from "@rneui/themed";
 const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
 
-const Dropdown: React.FC<{defaultText: string, options: string[], selectedIdx: null | number, setSelectedIdx: React.Dispatch<React.SetStateAction<null | number>>, textPrefix?: string}> = ({ defaultText, options, selectedIdx, setSelectedIdx, textPrefix = "" }) => {
+const Dropdown: React.FC<{defaultText: string, options: string[], selectedIdx: null | number, setSelectedIdx: (value: number | null) => void, textPrefix?: string}> = ({ defaultText, options, selectedIdx, setSelectedIdx, textPrefix = "" }) => {
 
   const selectOptions = useMemo(() => options
     .map((major, idx) => ({ title: major, selected: selectedIdx === null ? undefined : idx === selectedIdx })

@@ -2,8 +2,9 @@ import { FirebaseAuthTypes } from "@react-native-firebase/auth";
 import { handleError } from "./helpers";
 import { InstagramDetails, UserProps } from "./interfaces";
 import { retrieveInstagramProfile } from "./api/instagram";
+import { TokenResponse } from "expo-auth-session";
 
-export const setUserFromAuthUser: (authUser: FirebaseAuthTypes.User, setUserState: React.Dispatch<React.SetStateAction<UserProps>>) => Promise<void> = async (authUser, setUserState) => {
+export const setUserFromAuthUser: (authUser: FirebaseAuthTypes.User, setUserState: React.Dispatch<React.SetStateAction<UserProps>>, azureDetails?: TokenResponse | null) => Promise<void> = async (authUser, setUserState, azureDetails = null) => {
   const email = authUser?.email;
   const name = authUser?.displayName;
   if (!email || !name) {
@@ -16,9 +17,13 @@ export const setUserFromAuthUser: (authUser: FirebaseAuthTypes.User, setUserStat
   if (igToken !== undefined) {
     igDetails = await retrieveInstagramProfile(igToken);
   }
+  const azureAccessToken = azureDetails?.accessToken ?? null;
+  const azureRefreshToken = azureDetails?.refreshToken ?? null;
   setUserState((current) => {
     return {
       ...current,
+      azureAccessToken,
+      azureRefreshToken,
       name: name,
       email: email,
       igToken: igToken ?? null,

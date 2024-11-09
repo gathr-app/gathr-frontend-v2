@@ -1,7 +1,12 @@
 export const instagram = {
   INSTAGRAM_CLIENT_ID: "1289896682181359",
-  INSTAGRAM_REDIRECT_URI: "https://getgathr.app/oauth",
+  INSTAGRAM_REDIRECT_URI: "https://getgathr.app/oauth/create",
   INSTAGRAM_PERMISSIONS: "instagram_business_basic",
+};
+
+export const azure = {
+  TENANT_ID: "organizations",
+  CLIENT_ID: "5fa04e46-5c9d-4b98-81c2-c467f81729a6",
 };
 
 export const majors = [

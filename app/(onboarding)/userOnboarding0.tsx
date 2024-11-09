@@ -1,4 +1,5 @@
 import { View, Text, ScrollView, Pressable } from "react-native"
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import React, { useMemo, useState } from "react";
 
 import { FixedSafeAreaView } from "@/components/fixedSafeAreaView";
@@ -11,7 +12,7 @@ import { useRouter } from "expo-router";
 
 const years = Array.from({ length: 6 }, (_, idx) => String(idx + new Date().getFullYear()));
 
-const UserOnboarding = () => {
+const UserOnboarding0 = () => {
 
   const [selectedMajorIdx, setSelectedMajorIdx] = useState<null | number>(null);
   const [selectedYearIdx, setSelectedYearIdx] = useState<null | number>(null);
@@ -20,7 +21,7 @@ const UserOnboarding = () => {
   const [isPressed, setIsPressed] = useState(false);
 
   const { user } = useGlobalContext();
-  const givenName = useMemo(() => user.name.split(",")[1].trim() ?? user.name, []);
+  const givenName = useMemo(() => user.name.split(",")[1]?.trim() ?? user.name, []);
 
   const router = useRouter();
 
@@ -55,7 +56,9 @@ const UserOnboarding = () => {
           if (isLoading) { return; }
           setIsLoading(true);
           // TODO: upload user data
-          router.replace("home")
+          AsyncStorage.setItem("userOnboardingComplete", "true", () => {
+            router.replace("/userOnboarding1?hasConnectedBefore=false");
+          });
         }}
         onPressIn={() => { setIsPressed(true); }}
         onPressOut={() => { setIsPressed(false); }}
@@ -69,4 +72,4 @@ const UserOnboarding = () => {
     </FixedSafeAreaView>
   )
 }
-export default UserOnboarding;
+export default UserOnboarding0;
