@@ -1,26 +1,21 @@
 import { View, Text, Pressable, Image, useWindowDimensions, TouchableOpacity } from "react-native"
-import React, { useEffect, useMemo, useRef, useState } from "react";
-import { instagram } from "@/utils/constants";
-import * as WebBrowser from "expo-web-browser";
-import { handleInstagramOauth } from "@/utils/api/oauth";
+import React, { useEffect, useMemo, useState } from "react";
 import { useGlobalContext } from "@/app/_layout";
-import { styled } from "nativewind";
 import auth from "@react-native-firebase/auth";
 
-import { GathrPostData, IgGathrPostData, IgPostData, InstagramDetails } from "@/utils/interfaces";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { IgGathrPostData } from "@/utils/interfaces";
 import { BasicHeader } from "@/components/header";
 import InstagramSignIn from "@/components/buttons/InstagramSignIn";
 import { FixedSafeAreaView } from "@/components/fixedSafeAreaView";
-import { Icons } from "@/utils/constants";
-import { SvgProps } from "react-native-svg";
 import { IgPostLoader, unlinkInstagram } from "@/utils/api/instagram";
 import { Spinner } from "@/components/progress";
 import InstagramPost from "@/components/instagram";
 import { setUserFromAuthUser } from "@/utils/user";
+import { Icon } from "@rneui/themed";
 
-const StyledButton = styled(Pressable);
-const LogoutIcon = Icons["logout"] as React.FC<SvgProps>;
+const tailwindConfig = require("@/tailwind.config");
+const { colors } = tailwindConfig.theme.extend;
+
 const igPfpImageHeight = 60;
 const igPostLoader = new IgPostLoader();
 
@@ -104,7 +99,12 @@ const Create = () => {
                   runAsync();
                 }}
               >
-                <LogoutIcon className="text-appPrimary" />
+                <Icon
+                  color={colors.appPrimary}
+                  name="logout"
+                  size={25}
+                  type="material"
+                />
               </TouchableOpacity>
             </View>
           </FixedSafeAreaView>
@@ -129,23 +129,16 @@ const Create = () => {
           }
           {!isIgFetchLoading && !igPostLoader.noMoreLeft &&
             <View className="px-2">
-              <StyledButton
+              <Pressable
                 onPressIn={() => { setIsLoadMorePressed(true); }}
                 onPressOut={() => { setIsLoadMorePressed(false); }}
                 onPress={() => { loadIgPosts(); }}
                 className={`w-full h-10 bg-appForeground rounded-md items-center mx-auto ${isLoadMorePressed ? "opacity-70" : ""}`}
               >
                 <Text className="text-appPrimary m-auto">Load More</Text>
-              </StyledButton>
+              </Pressable>
             </View>
           }
-
-
-          {/* <Button title={JSON.stringify(postData)} onPress={() => {
-                      igPostLoader.getPosts().then(() => {
-                          setPostData(igPostLoader.postData);
-                      });
-                  }} /> */}
         </>
       }
     </View>

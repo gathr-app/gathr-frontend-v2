@@ -1,22 +1,24 @@
 import { Text, TextInput, View, Platform, Image, useWindowDimensions, ScrollView } from "react-native"
 import React, { useEffect, useMemo, useRef, useState } from "react"
-import { CustomTextInput } from "@/components/textInput";
 import DateTimePicker, { DateTimePickerEvent } from "@react-native-community/datetimepicker";
-import { useLocalSearchParams } from "expo-router";
+
 import { useGlobalContext } from "../_layout";
 import { TagsPill } from "@/components/interestsPill";
-import CreateFromIgButton from "@/components/buttons/CreateFromIgButton";
+import PossiblyDisabledButton from "@/components/buttons/PossiblyDisabledButton";
 import { FixedSafeAreaView } from "@/components/fixedSafeAreaView";
+import { tags } from "@/utils/constants";
+import { useRouter } from "expo-router";
 
 const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
 
 const now = new Date();
-const tags = ["free food", "film", "dance", "music", "culture", "sports", "games", "outdoors", "party", "meet people"];
 
 const CreatePostFromIg = () => {
 
   //TODO: test date picker functionality on android
+
+  const router = useRouter();
 
   const { height } = useWindowDimensions();
   const scrollHeight = useMemo(() => Math.floor(height / 3), [height]);
@@ -113,7 +115,11 @@ const CreatePostFromIg = () => {
         </ScrollView>
       </View>
       <FixedSafeAreaView classes="w-full" disableTopSafeArea>
-        <CreateFromIgButton isDisabled={isPostButtonDisabled} />
+        <PossiblyDisabledButton
+          isDisabled={isPostButtonDisabled}
+          text="Post"
+          action={async () => { router.dismiss(); }}
+        />
       </FixedSafeAreaView>
     </View>
   )

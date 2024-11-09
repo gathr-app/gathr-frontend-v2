@@ -5,6 +5,8 @@ import { StackActions } from "@react-navigation/native";
 import auth from "@react-native-firebase/auth";
 import "expo-dev-client";
 import { GlobalContextProps, IsLoggedIn, UserProps } from "@/utils/interfaces";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { refreshAzureToken } from "@/utils/api/azure";
 
 const GlobalContext = createContext<GlobalContextProps | undefined>(undefined);
 
@@ -27,6 +29,9 @@ const RootLayout: React.FC = () => {
     igToken: null,
     igPictureUrl: null,
     igUsername: null,
+    igDisplayName: null,
+    azureAccessToken: null,
+    azureRefreshToken: null,
   });
   const [rootLoading, setRootLoading] = useState<boolean>(true);
   const [navigationAnimation, setNavigationAnimation] = useState<StackAnimationTypes>("none");
@@ -40,7 +45,22 @@ const RootLayout: React.FC = () => {
     if (router.canDismiss()) {
       navigationContainerRef.dispatch(StackActions.popToTop());
     }
-    router.replace(isLoggedIn === "yes" ? "home" : "auth")
+    if (isLoggedIn === "partial") {
+      AsyncStorage.getItem("userOnboardingComplete", (_, userOnboardingComplete) => {
+        if (userOnboardingComplete === "true") {
+          router.replace("/userOnboarding1?hasConnectedBefore=true");
+        } else {
+          router.replace("userOnboarding0");
+        }
+      });
+    } else if (isLoggedIn === "yes") {
+      router.replace("home");
+    } else {
+      router.replace("auth");
+    }
+    setTimeout(() => {
+      setNavigationAnimation("default");
+    }, 100);
   }, [isLoggedIn]);
 
   useEffect(() => {
@@ -49,7 +69,18 @@ const RootLayout: React.FC = () => {
         setIsLoggedIn("no");
       }
     });
-    return () => { removeAuthListener(); }
+    return () => { removeAuthListener(); };
+  }, []);
+
+  useEffect(() => {
+    const interval = setInterval(() => {
+      if (isLoggedIn !== "yes") { return; }
+      const tokenResponse = refreshAzureToken();
+      if (tokenResponse === null) {
+        setIsLoggedIn("partial");
+      }
+    }, 1000 * 60 * 5);
+    return () => { clearInterval(interval); };
   }, []);
 
   return (
@@ -72,7 +103,13 @@ const RootLayout: React.FC = () => {
         <Stack.Screen name="index" options={{ headerShown: false }} />
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="auth" options={{ headerShown: false }} />
+        <Stack.Screen name="(onboarding)/userOnboarding0" options={{ headerShown: false }} />
+        <Stack.Screen name="(onboarding)/userOnboarding1" options={{ headerShown: false }} />
         <Stack.Screen name="(modals)/createPostFromIg" options={{
+          headerShown: false,
+          presentation: "modal"
+        }} />
+        <Stack.Screen name="(onboarding)/orgOnboarding" options={{
           headerShown: false,
           presentation: "modal"
         }} />
