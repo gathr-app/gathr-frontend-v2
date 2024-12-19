@@ -7,6 +7,7 @@ import "expo-dev-client";
 import { GlobalContextProps, IsLoggedIn, UserProps } from "@/utils/interfaces";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { refreshAzureToken } from "@/utils/api/azure";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
 
 const GlobalContext = createContext<GlobalContextProps | undefined>(undefined);
 
@@ -84,37 +85,31 @@ const RootLayout: React.FC = () => {
   }, []);
 
   return (
-    <GlobalContext.Provider
-      value={{
-        isLoggedIn,
-        setIsLoggedIn,
-        user,
-        setUser,
-        rootLoading,
-        setRootLoading,
-        navigationAnimation,
-        setNavigationAnimation,
-        isCreateOptionHidden,
-        setIsCreateOptionHidden,
-        tempData,
-      }}
-    >
-      <Stack screenOptions={{ animation: navigationAnimation }}>
-        <Stack.Screen name="index" options={{ headerShown: false }} />
-        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen name="auth" options={{ headerShown: false }} />
-        <Stack.Screen name="(onboarding)/userOnboarding0" options={{ headerShown: false }} />
-        <Stack.Screen name="(onboarding)/userOnboarding1" options={{ headerShown: false }} />
-        <Stack.Screen name="(modals)/createPostFromIg" options={{
+    <GestureHandlerRootView>
+      <GlobalContext.Provider
+        value={{
+          isLoggedIn,
+          setIsLoggedIn,
+          user,
+          setUser,
+          rootLoading,
+          setRootLoading,
+          navigationAnimation,
+          setNavigationAnimation,
+          isCreateOptionHidden,
+          setIsCreateOptionHidden,
+          tempData,
+        }}
+      >
+        <Stack screenOptions={{
           headerShown: false,
-          presentation: "modal"
-        }} />
-        <Stack.Screen name="(onboarding)/orgOnboarding" options={{
-          headerShown: false,
-          presentation: "modal"
-        }} />
-      </Stack>
-    </GlobalContext.Provider>
+          animation: navigationAnimation
+        }}>
+          <Stack.Screen name="(modals)/createPostFromIg" options={{ presentation: "modal" }} />
+          <Stack.Screen name="(onboarding)/orgOnboarding" options={{ presentation: "modal" }} />
+        </Stack>
+      </GlobalContext.Provider>
+    </GestureHandlerRootView>
   );
 }
 

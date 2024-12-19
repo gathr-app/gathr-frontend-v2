@@ -3,6 +3,7 @@ import { ViewStyle } from "react-native";
 import { StackAnimationTypes } from "react-native-screens";
 
 export type IsLoggedIn = "yes" | "no" | "partial" | "unknown";
+export type FeedFilterChoice = "Recommended" | "Subscribed" | "All" | "_org";
 
 export interface UserProps {
   name: string;
@@ -89,7 +90,26 @@ export interface IgGathrPostData {
   gathrPostData: GathrPostData | null;
 }
 
-export interface AuthLoadingContextProps {
-  isAuthLoading: boolean;
-  setIsAuthLoading: React.Dispatch<React.SetStateAction<boolean>>;
+export interface BasePostProps {
+  idx: number;
+  zoomIdx: number | null;
+  setZoomImageData: React.Dispatch<React.SetStateAction<ZoomImageProps | null>>;
+  orgUsername: string;
+  pfpUri: string | null;
+  imageUri: string;
+  description: string;
+  hideProfile: boolean;
+}
+
+export interface ZoomImageProps {
+  idx: number;
+  data: string;
+  startX: number;
+  startY: number;
+  size: number;
+}
+
+export interface OrgProps {
+  username?: string;
+  pfpUrl?: string | null;
 }

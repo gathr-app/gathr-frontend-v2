@@ -6,10 +6,10 @@ import { useGlobalContext } from "../_layout";
 const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
 const tabs = [
-  ["home", "home"],
-  ["create", "add"],
-  ["search", "search"],
-  ["settings", "settings"]
+  ["home", "home", "home"],
+  ["create", "add", "create"],
+  ["search", "search", "search"],
+  ["settings", "settings", "settings"]
 ];
 
 const TabLayout = () => {
@@ -31,8 +31,8 @@ const TabLayout = () => {
           },
         }}
       >
-        {tabs.map(([tab, iconName], idx) => {
-          const capitalizedTab = tab.charAt(0).toUpperCase() + tab.slice(1);
+        {tabs.map(([tab, iconName, tabName], idx) => {
+          const capitalizedTab = tabName.charAt(0).toUpperCase() + tabName.slice(1);
           return (
             <Tabs.Screen
               redirect={tab === "create" && isCreateOptionHidden}

@@ -16,7 +16,6 @@ import { Icon } from "@rneui/themed";
 const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
 
-const igPfpImageHeight = 60;
 const igPostLoader = new IgPostLoader();
 
 const Create = () => {
@@ -77,9 +76,9 @@ const Create = () => {
         </> :
         <>
           <FixedSafeAreaView classes="z-10 bg-appBackground2" disableBottomSafeArea>
-            <View className="flex-row items-center justify-center px-4 w-screen pb-3">
+            <View className="flex-row items-center justify-center px-3 w-screen pb-3">
               {user.igPictureUrl &&
-                <Image className="rounded-full mr-4" source={{ uri: user.igPictureUrl }} height={igPfpImageHeight} width={igPfpImageHeight} />
+                <Image className="rounded-full mr-4" source={{ uri: user.igPictureUrl }} height={60} width={60} />
               }
               <View className="flex-1 gap-1">
                 <Text className="text-appPrimary font-semibold">{user.igUsername}</Text>

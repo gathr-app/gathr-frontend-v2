@@ -43,6 +43,10 @@ const CreatePostFromIg = () => {
       setEndDate(minEndDate);
     }
   }, [endDate]);
+  useEffect(() => () => {
+    delete tempData.igSelectedImageData;
+    delete tempData.igId;
+  }, []);
 
   const setDate = (setShown: React.Dispatch<React.SetStateAction<boolean>>, setDate: React.Dispatch<React.SetStateAction<Date>>, event: DateTimePickerEvent, date: Date | undefined) => {
     setShown(Platform.OS === "ios");

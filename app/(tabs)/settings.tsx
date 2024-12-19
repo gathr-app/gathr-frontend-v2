@@ -1,68 +1,110 @@
-import { View, Button, Alert } from "react-native";
-import React from "react";
+import { View, Button, Alert, Text, TouchableOpacity } from "react-native";
+import React, {useMemo} from "react";
 import { useGlobalContext } from "../_layout";
+import { Avatar, Icon } from "@rneui/themed";
 
-const createCalendar = async (tok: string) => {
-  try {
-    const response = await fetch("https://graph.microsoft.com/v1.0/me/calendars", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${tok}`, // Replace with your access token
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        name: "University Events Calendar", // Customize calendar name as needed
-      }),
-    });
+const tailwindConfig = require("@/tailwind.config");
+const { colors } = tailwindConfig.theme.extend;
 
-    if (response.ok) {
-      const calendarData = await response.json();
-      Alert.alert("Calendar Created", `Calendar ID: ${calendarData.id}`);
-      console.log(calendarData.id);
-    } else {
-      Alert.alert("Error", "Failed to create calendar.");
-    }
-  } catch (error) {
-    Alert.alert("Error", (error as Error).message);
+const getInitals = (fullname) => {
+  const nameParts = fullname.split(' ');
+  let initials = '';
+
+  for (let part of nameParts) {
+    initials += part.charAt(0).toUpperCase();
   }
-};
 
-const shareCalendar = async (tok: string) => {
-  try {
-    const calendarId = "AAMkADNlOTYzNDQxLWQ1NGItNDM2Zi1hNmQ3LTA1Njk4OWY3MzI2MwBGAAAAAADnRCrqk3XwSZgyJs78Dh37BwCKr4hla2GeQKP4m5UBwf_CAAAAAAEGAACKr4hla2GeQKP4m5UBwf_CAAN4FyFpAAA="; // Replace with the created calendar ID from createCalendar
-    const response = await fetch(`https://graph.microsoft.com/beta/me/calendars/${calendarId}/calendarPermissions`, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${tok}`, // Replace with your access token
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        emailAddress: {
-          name: "My Organization",
-        },
-        role: "Editor", // Set permissions as needed
-      }),
-    });
-    console.log(response)
-    if (response.ok) {
-      Alert.alert("Success", "Calendar shared with the organization.");
-    } else {
-      Alert.alert("Error", "Failed to share calendar.");
-    }
-  } catch (error) {
-    Alert.alert("Error", (error as Error).message);
-  }
-};
+  return initials;
+}
 
 const Settings = () => {
 
   const { user } = useGlobalContext();
+  const givenName = useMemo(() => user.name.split(",")[1].trim() ?? user.name, []);
+
+  const initials = getInitals(givenName);
+
   return (
-    <View className="flex-1 items-center justify-center bg-appBackground">
-      <Button title="Create Calendar" onPress={() => {createCalendar(user.azureAccessToken)}} />
-      <Button title="Share Calendar" onPress={() => {shareCalendar(user.azureAccessToken)}} />
+    <View className="flex-1 items-start justify-center bg-appBackground">
+      <View className="flex-row items-center p-4 mt-10">
+        <Avatar
+          size={120}
+          rounded
+          title={initials}
+          containerStyle={{ backgroundColor: colors.appForeground, marginRight: 15 }}
+        />
+        <View>
+          <Text className="text-appPrimary text-4xl">{givenName}</Text>
+          <View className="mt-2 flex-row">
+            <Text className="text-appPrimary text-3xl">Major  |  </Text>
+            <Text className="text-appPrimary text-3xl">Year</Text>
+          </View>
+        </View>
+      </View>
+
+
+      <View className="gap-1 bg-appSecondary w-screen items-center justify-center">
+        <Text className="text-appPrimary font-bold text-2xl text-center">Settings</Text>
+      </View>
+
+      <View className="p-4 flex-1 justify-between">
+
+        <View className="mb-4">
+          <TouchableOpacity className="flex-row mb-4">
+            <Icon
+              size={25}
+              name="edit"
+              color={colors.appPrimary}
+              type="material"
+            />
+            <Text className="text-appPrimary text-xl pl-1">Edit Profile</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity className="flex-row mb-4">
+            <Icon
+              size={25}
+              name="link-off"
+              color={colors.appPrimary}
+              type="material"
+            />
+            <Text className="text-appPrimary text-xl pl-1">Disconnect Instagram</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity className="flex-row mb-4">
+            <Icon
+              size={25}
+              name="link-off"
+              color={colors.appPrimary}
+              type="material"
+            />
+            <Text className="text-appPrimary text-xl pl-1">Disconnect Outlook</Text>
+          </TouchableOpacity>
+        </View>
+
+        <View>
+          <TouchableOpacity className="flex-row mb-4">
+            <Icon
+              size={25}
+              name="logout"
+              color={colors.appPrimary}
+              type="material"
+            />
+            <Text className="text-appPrimary text-xl pl-1">Log Out</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity className="flex-row mb-4">
+            <Icon
+              size={25}
+              name="delete-forever"
+              color="#ff0000"
+              type="material"
+            />
+            <Text className="text-red-500 text-xl pl-1">Delete Account</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
     </View>
-  );
+  )
 };
 
 export default Settings;

@@ -42,7 +42,7 @@ const AzureSignIn = () => {
   const [request, , promptAsync] = useAuthRequest(
     {
       clientId,
-      scopes: ["openid", "profile", "email", "offline_access", "Calendars.ReadWrite.Shared"],
+      scopes: ["openid", "profile", "email", "offline_access", "Calendars.ReadWrite.Shared", "Mail.Send"],
       redirectUri,
       extraParams: {
         domain_hint: "ufl.edu",
