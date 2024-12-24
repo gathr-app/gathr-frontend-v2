@@ -36,6 +36,7 @@ const RootLayout: React.FC = () => {
   });
   const [rootLoading, setRootLoading] = useState<boolean>(true);
   const [navigationAnimation, setNavigationAnimation] = useState<StackAnimationTypes>("none");
+  const [navigationDismissDisabled, setNavigationDismissDisabled] = useState(false);
   const [isCreateOptionHidden, setIsCreateOptionHidden] = useState<boolean>(false);
 
   const router = useRouter();
@@ -96,6 +97,8 @@ const RootLayout: React.FC = () => {
           setRootLoading,
           navigationAnimation,
           setNavigationAnimation,
+          navigationDismissDisabled,
+          setNavigationDismissDisabled,
           isCreateOptionHidden,
           setIsCreateOptionHidden,
           tempData,
@@ -103,7 +106,8 @@ const RootLayout: React.FC = () => {
       >
         <Stack screenOptions={{
           headerShown: false,
-          animation: navigationAnimation
+          animation: navigationAnimation,
+          gestureEnabled: !navigationDismissDisabled,
         }}>
           <Stack.Screen name="(modals)/createPostFromIg" options={{ presentation: "modal" }} />
           <Stack.Screen name="(onboarding)/orgOnboarding" options={{ presentation: "modal" }} />

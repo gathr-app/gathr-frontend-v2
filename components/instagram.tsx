@@ -1,6 +1,7 @@
 import { IgGathrPostData } from "@/utils/interfaces";
-import { View, Text, Image, Pressable } from "react-native";
+import { View, Text, Pressable } from "react-native";
 import { useRouter } from "expo-router";
+import { Image } from "expo-image";
 
 import { useEffect, useState } from "react";
 import { getBase64FromUrl } from "@/utils/helpers";
@@ -23,7 +24,7 @@ export const InstagramPost: React.FC<{ post: IgGathrPostData, imgSize: number }>
       onPress={() => {
         if (imgData === null) { return; }
         tempData.igSelectedImageData = imgData;
-        tempData.igId = post.igPostData.igId;
+        tempData.postData = post;
         router.push("createPostFromIg");
       }}
       style={({ pressed }) => ({opacity: pressed ? 0.7 : 1})}
@@ -31,18 +32,16 @@ export const InstagramPost: React.FC<{ post: IgGathrPostData, imgSize: number }>
       {imgData === null ?
       <View className="bg-appBackground2 opacity-50 rounded-md" style={{width: imgSize, height: imgSize, marginVertical: 5}}/> :
       <Image
-        width={imgSize}
-        height={imgSize}
         className="rounded-md"
         source={{
           uri: imgData,
         }}
-        style={{marginVertical: 5}}
+        style={{marginVertical: 5, width: imgSize, height: imgSize}}
       />
 
       }
       <View className="flex-row absolute top-2 left-1 rounded-full bg-appBackground2 p-1 opacity-70">
-      <Text className="text-appPrimary text-xs">Not Posted</Text>
+      <Text className="text-appPrimary text-xs">{post.gathrPostData === null ? "Not Posted" : "Posted"}</Text>
       </View>
     </Pressable>
   )

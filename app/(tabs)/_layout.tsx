@@ -2,6 +2,7 @@ import { Tabs } from "expo-router";
 
 import { TabIcon } from "@/components/tabs";
 import { useGlobalContext } from "../_layout";
+import React from "react";
 
 const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;

@@ -5,7 +5,7 @@ import { Spinner } from '../progress';
 const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
 
-const PossiblyDisabledButton: React.FC<{ isDisabled: boolean, text: string, action: () => Promise<void> }> = ({ isDisabled, text, action }) => {
+const PossiblyDisabledButton: React.FC<{ isDisabled: boolean, text: string, action: () => Promise<void>, padding?: boolean }> = ({ isDisabled, text, action, padding=true }) => {
   const [isProcessing, setIsProcessing] = useState(false);
 
   const animatedOpacity = useRef(new Animated.Value(isDisabled ? 0.8 : 1)).current;
@@ -32,7 +32,7 @@ const PossiblyDisabledButton: React.FC<{ isDisabled: boolean, text: string, acti
 
   return (
     <Animated.View
-      className="my-4 w-4/5 h-12 rounded-md mx-auto items-center justify-center"
+      className={`my-4 ${padding ? "w-4/5" : "w-full"} h-12 rounded-md mx-auto items-center justify-center`}
       style={{
         opacity: animatedOpacity,
         backgroundColor: interpolatedBackgroundColor,

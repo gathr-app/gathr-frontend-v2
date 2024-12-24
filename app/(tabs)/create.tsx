@@ -1,7 +1,9 @@
-import { View, Text, Pressable, Image, useWindowDimensions, TouchableOpacity } from "react-native"
+import { View, Text, Pressable, useWindowDimensions, TouchableOpacity } from "react-native"
 import React, { useEffect, useMemo, useState } from "react";
 import { useGlobalContext } from "@/app/_layout";
+import { Image } from "expo-image";
 import auth from "@react-native-firebase/auth";
+import { useIsFocused } from "@react-navigation/native";
 
 import { IgGathrPostData } from "@/utils/interfaces";
 import { BasicHeader } from "@/components/header";
@@ -22,8 +24,9 @@ const Create = () => {
 
   const { width } = useWindowDimensions();
   const imgSize = useMemo(() => Math.floor((width - 35) / 3), [width]);
+  const isFocused = useIsFocused();
 
-  const { setIsCreateOptionHidden, user, setUser } = useGlobalContext();
+  const { setIsCreateOptionHidden, user, setUser, tempData } = useGlobalContext();
 
   const [postData, setPostData] = useState<IgGathrPostData[]>([]);
   const [igLogoutLoading, setIgLogoutLoading] = useState(false);
@@ -32,7 +35,7 @@ const Create = () => {
   const [isIgLoginLoading, setIsIgLoginLoading] = useState(false);
 
   const loadIgPosts = () => {
-    if (igPostLoader.isLoading) { return; }
+    if (igPostLoader.isLoading || igPostLoader.noMoreLeft) { return; }
     setIsIgFetchLoading(true);
     igPostLoader.getPosts().then(() => {
       setPostData(igPostLoader.postData);
@@ -45,6 +48,18 @@ const Create = () => {
     igPostLoader.setCredentials(user.igUserId, user.igToken);
     loadIgPosts();
   }, [user.igUserId]);
+  useEffect(() => {
+    if (tempData.writePostFlag) {
+      setPostData(igPostLoader.postData);
+      delete tempData.writePostFlag;
+    }
+  }, [isFocused]);
+  useEffect(() => {
+    tempData.igPostLoader = igPostLoader;
+    return () => {
+      delete tempData.igPostLoader;
+    };
+  });
 
   return (
     <View className="flex-1 bg-appBackground">
@@ -78,7 +93,7 @@ const Create = () => {
           <FixedSafeAreaView classes="z-10 bg-appBackground2" disableBottomSafeArea>
             <View className="flex-row items-center justify-center px-3 w-screen pb-3">
               {user.igPictureUrl &&
-                <Image className="rounded-full mr-4" source={{ uri: user.igPictureUrl }} height={60} width={60} />
+                <Image className="rounded-full mr-4" source={{ uri: user.igPictureUrl }} style={{width: 60, height: 60}} />
               }
               <View className="flex-1 gap-1">
                 <Text className="text-appPrimary font-semibold">{user.igUsername}</Text>

@@ -1,13 +1,16 @@
-import { View, Text, Image, ScrollView, Animated, useWindowDimensions, Pressable, TouchableOpacity, LayoutAnimation, Alert } from "react-native";
+import { View, Text, ScrollView, Animated, useWindowDimensions, Pressable, TouchableOpacity, LayoutAnimation, Alert } from "react-native";
 import React, { useEffect, useRef, useState } from "react";
-import { FixedSafeAreaView } from "@/components/fixedSafeAreaView";
-import { Icon } from "@rneui/themed";
-import BasePost from "@/components/post/basePost";
-import { FeedFilterChoice, OrgProps, ZoomImageProps } from "@/utils/interfaces";
 import { Easing } from "react-native-reanimated";
 import { Zoomable } from "@likashefqet/react-native-image-zoom";
 import ContextMenu from "react-native-context-menu-view";
 import { useRouter } from "expo-router";
+import { Icon } from "@rneui/themed";
+import { Image } from "expo-image";
+
+import { FixedSafeAreaView } from "@/components/fixedSafeAreaView";
+import BasePost from "@/components/post/basePost";
+import { BasePostExternalProps, FeedFilterChoice, OrgProps, ZoomImageProps } from "@/utils/interfaces";
+import { GathrPostLoader } from "@/utils/api/feed";
 
 const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
@@ -19,12 +22,28 @@ const Home: React.FC<OrgProps> = ({ username, pfpUrl }) => {
   const [filterChoice, setFilterChoice] = useState<FeedFilterChoice>("Recommended");
   const [isJoined, setIsJoined] = useState(false); // has subscribed to org
   const [showScreenBlock, setShowScreenBlock] = useState(false); // context menu dismisses and activates pressable in one click. Workaround is to block the screen when menu is active.
+  const [isPostsLoading, setIsPostsLoading] = useState(false);
+  const [postPropsList, setPostPropsList] = useState<BasePostExternalProps[]>([]);
 
   const { height } = useWindowDimensions();
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const positionAnim = useRef(new Animated.ValueXY({ x: 0, y: 0 })).current;
   const sizeAnim = useRef(new Animated.Value(0)).current;
   const router = useRouter();
+  const postLoader = useRef(new GathrPostLoader()).current;
+
+  const loadPosts = () => {
+    if (postLoader.isLoading || postLoader.noMoreLeft) return;
+    setIsPostsLoading(true);
+    postLoader.getPosts().then(() => {
+      setPostPropsList(postLoader.postPropsList);
+      setIsPostsLoading(false);
+    });
+  };
+
+  useEffect(() => {
+    loadPosts();
+  }, [])
 
   useEffect(() => {
     if (zoomImageData === null) return;
@@ -81,27 +100,6 @@ const Home: React.FC<OrgProps> = ({ username, pfpUrl }) => {
     });
   };
 
-  const postData = [
-    {
-      orgUsername: "Planet of Nature",
-      pfpUri: "https://picsum.photos/200",
-      imageUri: "https://picsum.photos/400",
-      description: "Lorem ips dolor sit amet, consectetur adipiscing elit.",
-    },
-    {
-      orgUsername: "Planet of Nature",
-      pfpUri: "https://picsum.photos/200",
-      imageUri: "https://picsum.photos/400",
-      description: "Lorem ips dolor sit amet, consectetur adipiscing elit.",
-    },
-    {
-      orgUsername: "Planet of Nature",
-      pfpUri: "https://picsum.photos/200",
-      imageUri: "https://picsum.photos/400",
-      description: "Lorem ips dolor sit amet, consectetur adipiscing elit.",
-    },
-  ];
-
   return (
     <>
       <FixedSafeAreaView classes="z-10 bg-appBackground2" disableBottomSafeArea>
@@ -142,7 +140,7 @@ const Home: React.FC<OrgProps> = ({ username, pfpUrl }) => {
               />
             </TouchableOpacity>
             {pfpUrl &&
-              <Image className="rounded-full mr-3" source={{ uri: pfpUrl }} height={60} width={60} />
+              <Image className="rounded-full mr-3" source={{ uri: pfpUrl }} style={{width: 60, height: 60}} />
             }
             <View className="flex-1 gap-1">
               <Text className="text-appPrimary font-semibold">{username}</Text>
@@ -178,7 +176,7 @@ const Home: React.FC<OrgProps> = ({ username, pfpUrl }) => {
         }
       </FixedSafeAreaView>
       <ScrollView className="bg-appBackground pt-2" showsVerticalScrollIndicator={false}>
-        {postData.map((post, idx) => (
+        {postPropsList.map((post, idx) => (
           <BasePost
             key={idx}
             {...post}

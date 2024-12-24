@@ -21,7 +21,6 @@ const onGoogleButtonPress: (setIsLoggedIn: React.Dispatch<React.SetStateAction<I
     const userInfo = await GoogleSignin.signIn();
     if (userInfo.type === "cancelled") { return; }
     const idToken = userInfo?.data?.idToken;
-    console.log(userInfo)
     if (!idToken) {
       throw new Error("ID token undefined");
     }

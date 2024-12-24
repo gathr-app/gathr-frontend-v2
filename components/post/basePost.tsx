@@ -1,20 +1,21 @@
-import { View, Text, Image, LayoutAnimation, TouchableOpacity, useWindowDimensions, Pressable } from "react-native";
+import { View, Text, LayoutAnimation, TouchableOpacity, useWindowDimensions, Pressable } from "react-native";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { BasePostProps } from "@/utils/interfaces";
 import { Icon } from "@rneui/themed";
 import { getBase64FromUrl } from "@/utils/helpers";
 import { useRouter } from "expo-router";
+import { Image } from "expo-image";
 
 const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
 
-const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, imageUri, description, setZoomImageData, orgUsername, hideProfile }) => {
+const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, imageUri, description, pfpUri, setZoomImageData, orgUsername, hideProfile }) => {
 
   const [isDescriptionShown, setIsDescriptionShown] = useState(false);
   const [imageData, setImageData] = useState<string | null>(null);
 
   const { width } = useWindowDimensions();
-  const imageRef = useRef<Image | null>(null);
+  const imageRef = useRef<View | null>(null);
   const router = useRouter();
 
   useEffect(() => {
@@ -38,23 +39,22 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, imageUri, description
   return (
     <View className="mb-4">
       <View className="mx-2 overflow-hidden">
-        {imageData === null ?
-          <View className="rounded-md bg-appBackground2" style={{ height: width - 16, width: width - 16 }} /> :
-          <Pressable onPress={() => {
-            if (zoomIdx !== null) return;
-            imageRef.current?.measure((_, __, ___, _____, pageX, pageY) => {
-              setZoomImageData({
-                idx: idx,
-                startX: pageX,
-                startY: pageY,
-                size: width - 16,
-                data: imageData
-              });
+        <Pressable onPress={() => {
+          if (zoomIdx !== null) return;
+          imageRef.current?.measure((_, __, ___, _____, pageX, pageY) => {
+            setZoomImageData({
+              idx: idx,
+              startX: pageX,
+              startY: pageY,
+              size: width - 16,
+              data: imageData ?? ""
             });
-          }}>
-            <Image ref={imageRef} className="rounded-md" height={width - 16} width={width - 16} source={{ uri: imageData }} />
-          </Pressable>
-        }
+          });
+        }}>
+          <View ref={imageRef}>
+            <Image className="rounded-md" style={{ width: width - 16, height: width - 16 }} source={{ uri: imageUri }} />
+          </View>
+        </Pressable>
         {!hideProfile &&
           <TouchableOpacity
             className="absolute top-0 left-0 flex-row ml-1 mt-1 items-center self-start rounded-full p-1 bg-appBackground2/20"
@@ -63,12 +63,14 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, imageUri, description
                 pathname: "home/orgPage",
                 params: {
                   username: orgUsername,
-                  pfpUrl: imageUri
+                  pfpUrl: pfpUri ? encodeURI(pfpUri) : pfpUri,
                 }
               });
             }}
           >
-            <Image className="rounded-full" height={30} width={30} source={{ uri: imageUri }} />
+            {pfpUri !== null &&
+              <Image className="rounded-full" style={{ width: 30, height: 30 }} source={{ uri: pfpUri }} />
+            }
             <Text className="text-appPrimary font-bold mx-1">{orgUsername}</Text>
           </TouchableOpacity>
         }
@@ -82,21 +84,23 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, imageUri, description
             />
           </View>
         </TouchableOpacity>
-        <TouchableOpacity
-          className="absolute flex-row right-0 bottom-0 p-2"
-          onPress={() => {
-            configureAnimation();
-            setIsDescriptionShown(!isDescriptionShown);
-          }}>
-          <View className="p-2 ml-3 mt-3 rounded-full bg-appBackground2/20">
-            <Icon
-              color={colors.appPrimary}
-              name={isDescriptionShown ? "close" : "more-horiz"}
-              size={25}
-              type="material"
-            />
-          </View>
-        </TouchableOpacity>
+        {description &&
+          <TouchableOpacity
+            className="absolute flex-row right-0 bottom-0 p-2"
+            onPress={() => {
+              configureAnimation();
+              setIsDescriptionShown(!isDescriptionShown);
+            }}>
+            <View className="p-2 ml-3 mt-3 rounded-full bg-appBackground2/20">
+              <Icon
+                color={colors.appPrimary}
+                name={isDescriptionShown ? "close" : "more-horiz"}
+                size={25}
+                type="material"
+              />
+            </View>
+          </TouchableOpacity>
+        }
       </View>
       {isDescriptionShown &&
         <View className="bg-appBackground2 rounded-md mx-2 relative pt-2 -mt-2 z-[-1]">

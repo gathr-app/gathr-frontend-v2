@@ -6,14 +6,11 @@ import { TokenResponse } from "expo-auth-session";
 export const refreshAzureToken: () => Promise<TokenResponse | null> = async () => {
 
   try {
-    console.log("A")
     const discovery = await fetchDiscoveryAsync("https://login.microsoftonline.com/common/v2.0");
     const refreshToken = await getItemAsync("azureRefreshToken");
-    console.log(refreshToken)
     if (!refreshToken || !discovery) {
       return null;
     }
-    console.log("b")
     const newTokenResponse = await refreshAsync(
       {
         clientId: azure.CLIENT_ID,
@@ -21,7 +18,6 @@ export const refreshAzureToken: () => Promise<TokenResponse | null> = async () =
       },
       discovery
     );
-    console.log("C")
     if (newTokenResponse.refreshToken && newTokenResponse.accessToken) {
       await setItemAsync("azureRefreshToken", newTokenResponse.refreshToken);
       return newTokenResponse;
@@ -29,7 +25,6 @@ export const refreshAzureToken: () => Promise<TokenResponse | null> = async () =
       return null;
     }
   } catch (error) {
-    console.error(error)
     return null;
   }
 };

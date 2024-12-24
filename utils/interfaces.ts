@@ -1,3 +1,4 @@
+import { FirebaseFirestoreTypes } from "@react-native-firebase/firestore";
 import { ReactNode } from "react";
 import { ViewStyle } from "react-native";
 import { StackAnimationTypes } from "react-native-screens";
@@ -26,6 +27,8 @@ export interface GlobalContextProps {
   setRootLoading: React.Dispatch<React.SetStateAction<boolean>>;
   navigationAnimation: StackAnimationTypes;
   setNavigationAnimation: React.Dispatch<React.SetStateAction<StackAnimationTypes>>;
+  navigationDismissDisabled: boolean;
+  setNavigationDismissDisabled: React.Dispatch<React.SetStateAction<boolean>>;
   isCreateOptionHidden: boolean;
   setIsCreateOptionHidden: React.Dispatch<React.SetStateAction<boolean>>;
   tempData: { [key: string]: any };
@@ -79,10 +82,16 @@ export interface IgPostData {
 }
 
 export interface GathrPostData {
-  eventTitle: string;
-  eventStart: Date;
-  eventEnd: Date | null;
+  igMediaId: string;
+  igUserId: string;
+  title: string;
+  description: string | null;
+  imageUrl: string;
+  startDate: number;
+  endDate: number;
+  tags: string[];
   rsvpCount: number;
+  createdAt?: FirebaseFirestoreTypes.Timestamp;
 }
 
 export interface IgGathrPostData {
@@ -90,16 +99,21 @@ export interface IgGathrPostData {
   gathrPostData: GathrPostData | null;
 }
 
-export interface BasePostProps {
+export interface BasePostInternalProps {
   idx: number;
   zoomIdx: number | null;
   setZoomImageData: React.Dispatch<React.SetStateAction<ZoomImageProps | null>>;
+  hideProfile: boolean;
+}
+
+export interface BasePostExternalProps {
   orgUsername: string;
   pfpUri: string | null;
   imageUri: string;
-  description: string;
-  hideProfile: boolean;
+  description: string | null;
 }
+
+export interface BasePostProps extends BasePostInternalProps, BasePostExternalProps {}
 
 export interface ZoomImageProps {
   idx: number;
@@ -112,4 +126,11 @@ export interface ZoomImageProps {
 export interface OrgProps {
   username?: string;
   pfpUrl?: string | null;
+}
+
+export interface IgProfileCacheItem {
+  username: string;
+  description: string | null;
+  name: string | null;
+  profilePicUrl: string | null;
 }

@@ -1,7 +1,10 @@
 import { getFunctions, httpsCallable } from "@react-native-firebase/functions";
 import { fetchJson, handleError } from "../helpers";
-import { GathrPostData, IgGathrPostData, IgPostData, InstagramDetails, UserProps } from "../interfaces";
+import { BasePostExternalProps, BasePostProps, GathrPostData, IgGathrPostData, IgPostData, IgProfileCacheItem, InstagramDetails, UserProps } from "../interfaces";
 import { FirebaseAuthTypes } from "@react-native-firebase/auth";
+import { FirebaseFirestoreTypes, getFirestore } from "@react-native-firebase/firestore";
+import { FirebaseStorageTypes, getStorage } from "@react-native-firebase/storage";
+import { InstagramProfileCache } from "../cache";
 
 export const retrieveInstagramProfile: (igTok: string) => Promise<InstagramDetails | null> = async (igTok) => {
   try {
@@ -42,15 +45,17 @@ export class IgPostLoader {
   isLoading: boolean;
   igUserId: string;
   igToken: string;
+  firestore: FirebaseFirestoreTypes.Module
 
   constructor() {
     this.nextUrl = null;
-    this.batchSize = 1;
+    this.batchSize = 3;
     this.noMoreLeft = false;
     this.postData = [];
     this.isLoading = false;
     this.igUserId = "";
     this.igToken = "";
+    this.firestore = getFirestore();
   };
 
   isInactive() {
@@ -73,7 +78,9 @@ export class IgPostLoader {
   async getPosts() {
 
     const fetchGathrPostData: (mediaId: string) => Promise<GathrPostData | null> = async (mediaId) => {
-      return null; // TODO
+      const snapshot = await this.firestore.collection("posts").where("igMediaId", "==", mediaId).get();
+      if (snapshot.docs.length !== 1) return null;
+      return snapshot.docs[0].data() as GathrPostData;
     }
 
     const fetchPostsAsync: (mediaId: string) => Promise<IgGathrPostData> = async (mediaId) => {
