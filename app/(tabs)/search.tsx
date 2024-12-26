@@ -54,7 +54,7 @@ const Search = () => {
     },
   ];
   return (
-    <FixedSafeAreaView classes="flex-1 items-left justify-center bg-appBackground">
+    <FixedSafeAreaView className="flex-1 items-left justify-center bg-appBackground">
       <Text className="ml-2 mt-4 font-bold text-3xl text-appPrimary">Search</Text>
       <View>
         <SearchBar

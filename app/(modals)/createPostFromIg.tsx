@@ -13,7 +13,7 @@ import { Icon } from "@rneui/base";
 import ContextMenu from "react-native-context-menu-view";
 import { createOrUpdatePost, deletePost } from "@/utils/api/feed";
 import { IgPostLoader } from "@/utils/api/instagram";
-import { getFirestore } from "@react-native-firebase/firestore";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 
 const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
@@ -26,7 +26,7 @@ const CreatePostFromIg = () => {
 
   const { tempData, navigationDismissDisabled, setNavigationDismissDisabled, user } = useGlobalContext();
   const { igUserId } = user;
-  if (igUserId === null) { throw new Error("IG user ID null"); }
+  if (igUserId === null) { return <></>; }
   const { igSelectedImageData, postData, igPostLoader } = tempData as {
     igSelectedImageData: string | undefined,
     postData: IgGathrPostData,
@@ -34,11 +34,12 @@ const CreatePostFromIg = () => {
   };
   const { igPostData, gathrPostData } = postData
   const { igId, igCaption, igMediaUrl } = igPostData;
-  if (!igSelectedImageData || !igId) { throw new Error("Undefined IG data"); }
+  if (!igSelectedImageData || !igId) { return <></>; }
 
   const router = useRouter();
 
   const [eventTitle, setEventTitle] = useState(gathrPostData?.title ?? "");
+  const [location, setLocation] = useState(gathrPostData?.location ?? "");
   const [startDate, setStartDate] = useState(gathrPostData?.startDate ? new Date(gathrPostData.startDate) : new Date());
   const [endDate, setEndDate] = useState(gathrPostData?.endDate ? new Date(gathrPostData.endDate) : new Date());
   const [tagSelectionState, setTagSelectionState] = useState<boolean[]>((() => {
@@ -50,22 +51,7 @@ const CreatePostFromIg = () => {
   })());
 
   const isPostButtonDisabled = useMemo(() => eventTitle.trim().length === 0, [eventTitle]);
-  const minEndDate = new Date(startDate.getTime() + 15 * 60 * 1000);
-  console.log(startDate)
-  console.log(endDate)
 
-
-  // useEffect(() => {
-  //   if (startDate < now) {
-  //     setStartDate(now);
-  //   }
-  // }, [startDate]);
-  // useEffect(() => {
-  //   console.log(endDate)
-  //   if (endDate < minEndDate) {
-  //     setEndDate(minEndDate);
-  //   }
-  // }, [endDate, minEndDate]);
   useEffect(() => {
     let minEndDate;
     if (startDate < now) {
@@ -78,11 +64,13 @@ const CreatePostFromIg = () => {
       setEndDate(minEndDate);
     }
   }, [startDate, endDate]);
-  // useEffect(() => () => {
-  //   console.log("unmount")
-  //   delete tempData.igSelectedImageData;
-  //   delete tempData.postData;
-  // }, []); // unmount may cause hot reload error
+  useEffect(() => () => {
+    delete tempData.igSelectedImageData;
+    delete tempData.postData;
+  }, []);
+  useEffect(() => {
+    AsyncStorage.setItem("userOnboardingComplete", "false");
+  }) // TODO: remove this
 
   const setDate = (setDate: React.Dispatch<React.SetStateAction<Date>>, event: DateTimePickerEvent, date: Date | undefined) => {
     if (date !== undefined) {
@@ -132,7 +120,7 @@ const CreatePostFromIg = () => {
                         return post;
                       });
                       igPostLoader.postData = newPosts;
-                      tempData.writePostFlag = true;
+                      tempData.writePostFlag = "delete";
                       router.dismiss();
                       setNavigationDismissDisabled(false);
                     });
@@ -171,7 +159,7 @@ const CreatePostFromIg = () => {
           />
         </View>
       </View>
-      <View className=" flex-row items-center justify-between px-4 mb-2">
+      <View className="flex-row items-center justify-between px-4 mb-2">
         <Text className="text-appPrimary text-lg">Start Date:</Text>
         <DateTimePicker
           value={startDate}
@@ -182,7 +170,7 @@ const CreatePostFromIg = () => {
           minimumDate={now}
         />
       </View>
-      <View className=" flex-row items-center justify-between px-4 mb-4">
+      <View className="flex-row items-center justify-between px-4 mb-4">
         <Text className="text-appPrimary text-lg">End Date:</Text>
         <DateTimePicker
           value={endDate}
@@ -194,6 +182,19 @@ const CreatePostFromIg = () => {
           style={{ paddingHorizontal: 20 }} // workaround https://github.com/react-native-datetimepicker/datetimepicker/issues/881
         />
       </View>
+      <View className="flex-row items-center justify-between px-4 mb-4">
+        <Text className="text-appPrimary text-lg mr-3">Location:</Text>
+        <View className="flex-1">
+          <TextInput
+            className="bg-appBackground2 rounded text-appPrimary justify-center p-2"
+            placeholder="Reitz G123"
+            value={location}
+            onChangeText={setLocation}
+            maxLength={100}
+            placeholderTextColor={colors.appSecondary}
+          />
+        </View>
+      </View>
       <View className="px-4 flex-1">
         <Text className="text-appPrimary text-lg mb-2">Interests:</Text>
         <ScrollView>
@@ -202,14 +203,14 @@ const CreatePostFromIg = () => {
           </View>
         </ScrollView>
       </View>
-      <FixedSafeAreaView classes="w-full" disableTopSafeArea>
+      <FixedSafeAreaView className="w-full" disableTopSafeArea>
         <PossiblyDisabledButton
           isDisabled={isPostButtonDisabled || navigationDismissDisabled}
           text={gathrPostData === null ? "Post" : "Update"}
           action={async () => {
             setNavigationDismissDisabled(true);
             const selectedTags = tags.filter((_, idx) => tagSelectionState[idx]);
-            await createOrUpdatePost(gathrPostData === null ? "create" : "update", igId, eventTitle, igCaption, igMediaUrl, startDate.getTime(), endDate.getTime(), selectedTags);
+            await createOrUpdatePost(gathrPostData === null ? "create" : "update", igId, eventTitle, igCaption, igMediaUrl, startDate.getTime(), endDate.getTime(), location, selectedTags);
             const newPosts: IgGathrPostData[] = igPostLoader.postData.map((post) => {
               if (post.igPostData.igId === igId) {
                 return {
@@ -222,6 +223,7 @@ const CreatePostFromIg = () => {
                     imageUrl: igMediaUrl,
                     startDate: startDate.getTime(),
                     endDate: endDate.getTime(),
+                    location: location,
                     tags: selectedTags,
                     rsvpCount: 0, // TODO
                   },
@@ -230,7 +232,7 @@ const CreatePostFromIg = () => {
               return post;
             });
             igPostLoader.postData = newPosts;
-            tempData.writePostFlag = true;
+            tempData.writePostFlag = gathrPostData === null ? "create" : "update";
             router.dismiss();
             setNavigationDismissDisabled(false);
           }}

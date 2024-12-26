@@ -9,6 +9,8 @@ module.exports = {
         appForeground: "#1974D0", // Azul
         appBackground2: "#1B1E23", // Eerie Black //"#101113", // Raisin Black
         appBackground: "#000000", // Black
+        appDanger: "#A80A0A",
+        appSuccess: "#1B7808",
       },
     },
   },

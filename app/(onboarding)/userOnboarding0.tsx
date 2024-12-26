@@ -1,4 +1,4 @@
-import { View, Text, ScrollView, Pressable } from "react-native"
+import { View, Text, ScrollView } from "react-native"
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import React, { useMemo, useState } from "react";
 
@@ -7,8 +7,9 @@ import { tags, majors } from "@/utils/constants";
 import { TagsPill } from "@/components/interestsPill";
 import Dropdown from "@/components/dropdown";
 import { useGlobalContext } from "../_layout";
-import { Spinner } from "@/components/progress";
 import { useRouter } from "expo-router";
+import PossiblyDisabledButton from "@/components/buttons/PossiblyDisabledButton";
+import { onboardUser } from "@/utils/api/user";
 
 const years = Array.from({ length: 6 }, (_, idx) => String(idx + new Date().getFullYear()));
 
@@ -18,7 +19,6 @@ const UserOnboarding0 = () => {
   const [selectedYearIdx, setSelectedYearIdx] = useState<null | number>(null);
   const [tagSelectionState, setTagSelectionState] = useState<boolean[]>(Array(tags.length).fill(false));
   const [isLoading, setIsLoading] = useState(false);
-  const [isPressed, setIsPressed] = useState(false);
 
   const { user } = useGlobalContext();
   const givenName = useMemo(() => user.name.split(",")[1]?.trim() ?? user.name, []);
@@ -26,7 +26,7 @@ const UserOnboarding0 = () => {
   const router = useRouter();
 
   return (
-    <FixedSafeAreaView classes="flex-1 bg-appBackground items-start">
+    <FixedSafeAreaView className="flex-1 bg-appBackground items-start">
       <Text className="font-bold text-2xl text-center text-appPrimary my-4 ml-2">{`Nice to meet you, ${givenName}!`}</Text>
       <View className="mb-3 mx-2 flex-row">
         <Dropdown
@@ -51,24 +51,16 @@ const UserOnboarding0 = () => {
           {tags.map((tag, idx) => <TagsPill key={idx} idx={idx} isSelected={tagSelectionState[idx]} text={tag} setSelection={setTagSelectionState} />)}
         </View>
       </ScrollView>
-      <Pressable
-        onPress={() => {
-          if (isLoading) { return; }
-          setIsLoading(true);
-          // TODO: upload user data
-          AsyncStorage.setItem("userOnboardingComplete", "true", () => {
-            router.replace("/userOnboarding1?hasConnectedBefore=false");
-          });
-        }}
-        onPressIn={() => { setIsPressed(true); }}
-        onPressOut={() => { setIsPressed(false); }}
-        className={`my-4 w-4/5 bg-appForeground h-12 rounded-md items-center mx-auto ${isPressed ? "opacity-70" : ""}`}
-      >
-        {isLoading ?
-          <Spinner /> :
-          <Text className="text-appPrimary my-auto">Continue</Text>
-        }
-      </Pressable>
+      <PossiblyDisabledButton text="Continue" isDisabled={selectedMajorIdx === null || selectedYearIdx === null || isLoading} action={async () => {
+        if (selectedMajorIdx === null || selectedYearIdx === null || isLoading) return;
+        setIsLoading(true);
+        const selectedTags = tags.filter((_, idx) => tagSelectionState[idx]);
+        const isSuccess = await onboardUser(majors[selectedMajorIdx], years[selectedYearIdx], selectedTags);
+        if (!isSuccess) return;
+        AsyncStorage.setItem("userOnboardingComplete", "true", () => {
+          router.replace("/userOnboarding1?hasConnectedBefore=false");
+        });
+      }} />
     </FixedSafeAreaView>
   )
 }

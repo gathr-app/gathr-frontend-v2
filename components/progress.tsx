@@ -1,3 +1,3 @@
-import { ActivityIndicator } from "react-native";
+import { ActivityIndicator, ActivityIndicatorProps } from "react-native";
 
-export const Spinner: React.FC<{ styles?: string | undefined }> = ({ styles = undefined }) => <ActivityIndicator className={styles ?? "m-auto"} color={"white"} />;
+export const Spinner: React.FC<ActivityIndicatorProps> = ({ color="white", ...props }) => <ActivityIndicator className={props.className ?? "m-auto"} color={color} />;

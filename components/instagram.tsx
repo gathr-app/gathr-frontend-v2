@@ -40,8 +40,8 @@ export const InstagramPost: React.FC<{ post: IgGathrPostData, imgSize: number }>
       />
 
       }
-      <View className="flex-row absolute top-2 left-1 rounded-full bg-appBackground2 p-1 opacity-70">
-      <Text className="text-appPrimary text-xs">{post.gathrPostData === null ? "Not Posted" : "Posted"}</Text>
+      <View className={`flex-row absolute top-2 left-1 rounded-full ${post.gathrPostData === null ? "bg-appDanger opacity-60" : "bg-appBackground2 opacity-70"} p-1`}>
+      <Text className={`text-appPrimary text-xs`}>{post.gathrPostData === null ? "Not Posted" : "Posted"}</Text>
       </View>
     </Pressable>
   )

@@ -24,6 +24,13 @@ export class GathrPostLoader {
     this.storage = getStorage();
   };
 
+  reset() {
+    this.lastScore = null;
+    this.noMoreLeft = false;
+    this.postPropsList.length = 0;
+    this.isLoading = false;
+  }
+
   async getPosts() {
 
     try {
@@ -45,7 +52,6 @@ export class GathrPostLoader {
           .get();
       }
       if (snapshot.empty) {
-        console.log("A")
         this.noMoreLeft = true;
         return;
       }
@@ -61,6 +67,9 @@ export class GathrPostLoader {
         pfpUri: postItem.profileCache.profilePicUrl,
         imageUri: postItem.postData.imageUrl,
         description: postItem.postData.description,
+        startDate: new Date(postItem.postData.startDate),
+        endDate: new Date(postItem.postData.endDate),
+        location: postItem.postData.location,
       }));
       this.postPropsList = [...this.postPropsList, ...newPosts];
     } catch (error) {
@@ -71,11 +80,11 @@ export class GathrPostLoader {
   };
 };
 
-export const createOrUpdatePost = async (method: "create" | "update", igId: string, title: string, description: string | null, imageUrl: string, startDate: number, endDate: number, tags: string[]) => {
+export const createOrUpdatePost = async (method: "create" | "update", igId: string, title: string, description: string | null, imageUrl: string, startDate: number, endDate: number, location: string, tags: string[]) => {
   const functions = getFunctions();
   const createUpdatePostFunc = httpsCallable(functions, `${method}Post`);
   try {
-    await createUpdatePostFunc({ igId, title, description, imageUrl, startDate, endDate, tags });
+    await createUpdatePostFunc({ igId, title, description, imageUrl, startDate, endDate, location, tags });
   } catch (error) {
     handleError(error);
   }

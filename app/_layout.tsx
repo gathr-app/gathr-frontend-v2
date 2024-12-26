@@ -8,6 +8,7 @@ import { GlobalContextProps, IsLoggedIn, UserProps } from "@/utils/interfaces";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { refreshAzureToken } from "@/utils/api/azure";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
+import { NotifierWrapper } from "react-native-notifier";
 
 const GlobalContext = createContext<GlobalContextProps | undefined>(undefined);
 
@@ -20,6 +21,7 @@ export const useGlobalContext: () => GlobalContextProps = () => {
 };
 
 const tempData = {};
+global.Buffer = require("buffer").Buffer;
 
 const RootLayout: React.FC = () => {
   const [isLoggedIn, setIsLoggedIn] = useState<IsLoggedIn>("unknown");
@@ -34,10 +36,10 @@ const RootLayout: React.FC = () => {
     azureAccessToken: null,
     azureRefreshToken: null,
   });
-  const [rootLoading, setRootLoading] = useState<boolean>(true);
+  const [rootLoading, setRootLoading] = useState(true);
   const [navigationAnimation, setNavigationAnimation] = useState<StackAnimationTypes>("none");
   const [navigationDismissDisabled, setNavigationDismissDisabled] = useState(false);
-  const [isCreateOptionHidden, setIsCreateOptionHidden] = useState<boolean>(false);
+  const [isCreateOptionHidden, setIsCreateOptionHidden] = useState(false);
 
   const router = useRouter();
   const navigationContainerRef = useNavigationContainerRef();
@@ -62,7 +64,7 @@ const RootLayout: React.FC = () => {
     }
     setTimeout(() => {
       setNavigationAnimation("default");
-    }, 100);
+    }, 200);
   }, [isLoggedIn]);
 
   useEffect(() => {
@@ -87,32 +89,34 @@ const RootLayout: React.FC = () => {
 
   return (
     <GestureHandlerRootView>
-      <GlobalContext.Provider
-        value={{
-          isLoggedIn,
-          setIsLoggedIn,
-          user,
-          setUser,
-          rootLoading,
-          setRootLoading,
-          navigationAnimation,
-          setNavigationAnimation,
-          navigationDismissDisabled,
-          setNavigationDismissDisabled,
-          isCreateOptionHidden,
-          setIsCreateOptionHidden,
-          tempData,
-        }}
-      >
-        <Stack screenOptions={{
-          headerShown: false,
-          animation: navigationAnimation,
-          gestureEnabled: !navigationDismissDisabled,
-        }}>
-          <Stack.Screen name="(modals)/createPostFromIg" options={{ presentation: "modal" }} />
-          <Stack.Screen name="(onboarding)/orgOnboarding" options={{ presentation: "modal" }} />
-        </Stack>
-      </GlobalContext.Provider>
+      <NotifierWrapper useRNScreensOverlay>
+        <GlobalContext.Provider
+          value={{
+            isLoggedIn,
+            setIsLoggedIn,
+            user,
+            setUser,
+            rootLoading,
+            setRootLoading,
+            navigationAnimation,
+            setNavigationAnimation,
+            navigationDismissDisabled,
+            setNavigationDismissDisabled,
+            isCreateOptionHidden,
+            setIsCreateOptionHidden,
+            tempData,
+          }}
+        >
+          <Stack screenOptions={{
+            headerShown: false,
+            animation: navigationAnimation,
+            gestureEnabled: !navigationDismissDisabled,
+          }}>
+            <Stack.Screen name="(modals)/createPostFromIg" options={{ presentation: "modal" }} />
+            <Stack.Screen name="(onboarding)/orgOnboarding" options={{ presentation: "modal" }} />
+          </Stack>
+        </GlobalContext.Provider>
+      </NotifierWrapper>
     </GestureHandlerRootView>
   );
 }

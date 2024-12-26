@@ -1,4 +1,4 @@
-import { View, Text, ScrollView, Animated, useWindowDimensions, Pressable, TouchableOpacity, LayoutAnimation, Alert } from "react-native";
+import { View, Text, ScrollView, RefreshControl, Animated, useWindowDimensions, Pressable, TouchableOpacity, LayoutAnimation, Alert } from "react-native";
 import React, { useEffect, useRef, useState } from "react";
 import { Easing } from "react-native-reanimated";
 import { Zoomable } from "@likashefqet/react-native-image-zoom";
@@ -11,6 +11,7 @@ import { FixedSafeAreaView } from "@/components/fixedSafeAreaView";
 import BasePost from "@/components/post/basePost";
 import { BasePostExternalProps, FeedFilterChoice, OrgProps, ZoomImageProps } from "@/utils/interfaces";
 import { GathrPostLoader } from "@/utils/api/feed";
+import { Spinner } from "@/components/progress";
 
 const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
@@ -39,6 +40,11 @@ const Home: React.FC<OrgProps> = ({ username, pfpUrl }) => {
       setPostPropsList(postLoader.postPropsList);
       setIsPostsLoading(false);
     });
+  };
+
+  const reloadFeed = () => {
+    postLoader.reset();
+    loadPosts();
   };
 
   useEffect(() => {
@@ -102,7 +108,7 @@ const Home: React.FC<OrgProps> = ({ username, pfpUrl }) => {
 
   return (
     <>
-      <FixedSafeAreaView classes="z-10 bg-appBackground2" disableBottomSafeArea>
+      <FixedSafeAreaView className="z-10 bg-appBackground2" disableBottomSafeArea>
         {username === undefined ?
           <View className="flex-row items-center justify-center px-4 h-10 w-screen">
             <Text className="text-appPrimary font-bold text-2xl mr-auto">Gathr</Text>
@@ -175,7 +181,13 @@ const Home: React.FC<OrgProps> = ({ username, pfpUrl }) => {
           </View>
         }
       </FixedSafeAreaView>
-      <ScrollView className="bg-appBackground pt-2" showsVerticalScrollIndicator={false}>
+      <ScrollView
+        className="bg-appBackground pt-2"
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl refreshing={isPostsLoading} onRefresh={reloadFeed} />
+        }
+      >
         {postPropsList.map((post, idx) => (
           <BasePost
             key={idx}

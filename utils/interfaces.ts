@@ -1,6 +1,6 @@
 import { FirebaseFirestoreTypes } from "@react-native-firebase/firestore";
 import { ReactNode } from "react";
-import { ViewStyle } from "react-native";
+import { ViewProps } from "react-native";
 import { StackAnimationTypes } from "react-native-screens";
 
 export type IsLoggedIn = "yes" | "no" | "partial" | "unknown";
@@ -64,11 +64,9 @@ export interface SpacerProps {
   size?: number | "auto";
 }
 
-export interface FixedSafeAreaViewProps {
+export interface FixedSafeAreaViewProps extends ViewProps {
   disableBottomSafeArea?: boolean;
   disableTopSafeArea?: boolean;
-  children?: ReactNode;
-  classes?: string;
 }
 
 export interface IgPostData {
@@ -89,6 +87,7 @@ export interface GathrPostData {
   imageUrl: string;
   startDate: number;
   endDate: number;
+  location: string;
   tags: string[];
   rsvpCount: number;
   createdAt?: FirebaseFirestoreTypes.Timestamp;
@@ -111,6 +110,9 @@ export interface BasePostExternalProps {
   pfpUri: string | null;
   imageUri: string;
   description: string | null;
+  startDate: Date;
+  endDate: Date;
+  location: string;
 }
 
 export interface BasePostProps extends BasePostInternalProps, BasePostExternalProps {}
@@ -133,4 +135,9 @@ export interface IgProfileCacheItem {
   description: string | null;
   name: string | null;
   profilePicUrl: string | null;
+}
+
+export interface IcsParticipant {
+  name: string
+  email: string
 }

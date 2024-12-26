@@ -47,7 +47,7 @@ const UserOnboarding = () => {
   const router = useRouter();
 
   return (
-    <FixedSafeAreaView classes="flex-1 bg-appBackground items-center">
+    <FixedSafeAreaView className="flex-1 bg-appBackground items-center">
       <Text className="font-bold text-2xl text-appPrimary mt-4 mb-2">{`Welcome, ${user.igDisplayName}!`}</Text>
       <Text className="mb-4 mx-2 text-appPrimary">To finish setting up your organization profile, please select up to 5 majors that are most relevant to your organization. We'll use this information to better connect you to students of interest.</Text>
       {selectedMajorIndices.map((selectedMajorIndex, idx) =>

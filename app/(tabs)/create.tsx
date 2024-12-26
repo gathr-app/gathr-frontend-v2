@@ -14,6 +14,7 @@ import { Spinner } from "@/components/progress";
 import InstagramPost from "@/components/instagram";
 import { setUserFromAuthUser } from "@/utils/user";
 import { Icon } from "@rneui/themed";
+import { showAlert } from "@/utils/helpers";
 
 const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
@@ -51,6 +52,15 @@ const Create = () => {
   useEffect(() => {
     if (tempData.writePostFlag) {
       setPostData(igPostLoader.postData);
+      let message;
+      if (tempData.writePostFlag === "delete") {
+        message = "Event successfully canceled";
+      } else if (tempData.writePostFlag === "create") {
+        message = "Event successfully created";
+      } else {
+        message = "Event successfully updated";
+      }
+      showAlert(message, "success");
       delete tempData.writePostFlag;
     }
   }, [isFocused]);
@@ -90,7 +100,7 @@ const Create = () => {
           <View className="my-auto" />
         </> :
         <>
-          <FixedSafeAreaView classes="z-10 bg-appBackground2" disableBottomSafeArea>
+          <FixedSafeAreaView className="z-10 bg-appBackground2" disableBottomSafeArea>
             <View className="flex-row items-center justify-center px-3 w-screen pb-3">
               {user.igPictureUrl &&
                 <Image className="rounded-full mr-4" source={{ uri: user.igPictureUrl }} style={{width: 60, height: 60}} />
@@ -139,7 +149,7 @@ const Create = () => {
             }
           </View>
           {isIgFetchLoading &&
-            <Spinner styles="mx-auto mt-4" />
+            <Spinner className="mx-auto mt-4" />
           }
           {!isIgFetchLoading && !igPostLoader.noMoreLeft &&
             <View className="px-2">
