@@ -1,4 +1,4 @@
-import { View, Text, Pressable, useWindowDimensions, TouchableOpacity } from "react-native"
+import { View, Text, useWindowDimensions, TouchableOpacity } from "react-native"
 import React, { useEffect, useMemo, useState } from "react";
 import { useGlobalContext } from "@/app/_layout";
 import { Image } from "expo-image";
@@ -15,6 +15,7 @@ import InstagramPost from "@/components/instagram";
 import { setUserFromAuthUser } from "@/utils/user";
 import { Icon } from "@rneui/themed";
 import { showAlert } from "@/utils/helpers";
+import { ScrollView } from "react-native-gesture-handler";
 
 const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
@@ -72,7 +73,7 @@ const Create = () => {
   });
 
   return (
-    <View className="flex-1 bg-appBackground">
+    <View className="bg-appBackground flex-1">
       {igLogoutLoading ?
         <>
           <BasicHeader headerName="Create Post" />
@@ -132,37 +133,35 @@ const Create = () => {
               </TouchableOpacity>
             </View>
           </FixedSafeAreaView>
-          <View className="flex-row flex-wrap py-1 px-2 justify-between">
-            {
-              postData.map((post, idx) => <InstagramPost key={idx} post={post} imgSize={imgSize} />)
+          <ScrollView showsVerticalScrollIndicator={false}>
+            <View className="flex-row flex-wrap py-1 px-2 justify-between">
+              {
+                postData.map((post, idx) => <InstagramPost key={idx} post={post} imgSize={imgSize} />)
+              }
+              {postData.length % 3 === 1 &&
+                <>
+                  <View style={{ width: imgSize }} />
+                  <View style={{ width: imgSize }} />
+                </>
+              }
+              {postData.length % 3 === 2 &&
+                <>
+                  <View style={{ width: imgSize }} />
+                </>
+              }
+            </View>
+            {isIgFetchLoading &&
+              <Spinner className="mx-auto mt-4" />
             }
-            {postData.length % 3 === 1 &&
-              <>
-                <View style={{ width: imgSize }} />
-                <View style={{ width: imgSize }} />
-              </>
-            }
-            {postData.length % 3 === 2 &&
-              <>
-                <View style={{ width: imgSize }} />
-              </>
-            }
-          </View>
-          {isIgFetchLoading &&
-            <Spinner className="mx-auto mt-4" />
-          }
-          {!isIgFetchLoading && !igPostLoader.noMoreLeft &&
-            <View className="px-2">
-              <Pressable
-                onPressIn={() => { setIsLoadMorePressed(true); }}
-                onPressOut={() => { setIsLoadMorePressed(false); }}
+            {!isIgFetchLoading && !igPostLoader.noMoreLeft &&
+              <TouchableOpacity
                 onPress={() => { loadIgPosts(); }}
-                className={`w-full h-10 bg-appForeground rounded-md items-center mx-auto ${isLoadMorePressed ? "opacity-70" : ""}`}
+                className="h-10 bg-appForeground rounded-md items-center mx-2 mb-2"
               >
                 <Text className="text-appPrimary m-auto">Load More</Text>
-              </Pressable>
-            </View>
-          }
+              </TouchableOpacity>
+            }
+          </ScrollView>
         </>
       }
     </View>

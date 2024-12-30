@@ -1,29 +1,30 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { Animated, Text, Pressable } from 'react-native';
-import { Spinner } from '../progress';
+import React, { useState, useEffect, useRef } from "react";
+import { Animated, Text, TouchableOpacity } from "react-native";
+import { Spinner } from "../progress";
+import { PossiblyDisabledButtonProps } from "@/utils/interfaces";
 
 const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
 
-const PossiblyDisabledButton: React.FC<{ isDisabled: boolean, text: string, action: () => Promise<void>, padding?: boolean }> = ({ isDisabled, text, action, padding=true }) => {
+const PossiblyDisabledButton: React.FC<PossiblyDisabledButtonProps> = ({ disabled, text, action, className }) => {
   const [isProcessing, setIsProcessing] = useState(false);
 
-  const animatedOpacity = useRef(new Animated.Value(isDisabled ? 0.8 : 1)).current;
-  const animatedBackgroundColor = useRef(new Animated.Value(isDisabled ? 1 : 0)).current;
+  const animatedOpacity = useRef(new Animated.Value(disabled ? 0.8 : 1)).current;
+  const animatedBackgroundColor = useRef(new Animated.Value(disabled ? 1 : 0)).current;
 
   useEffect(() => {
     Animated.timing(animatedOpacity, {
-      toValue: isDisabled ? 0.8 : 1,
+      toValue: disabled ? 0.8 : 1,
       duration: 300,
       useNativeDriver: false,
     }).start();
 
     Animated.timing(animatedBackgroundColor, {
-      toValue: isDisabled ? 1 : 0,
+      toValue: disabled ? 1 : 0,
       duration: 300,
       useNativeDriver: false,
     }).start();
-  }, [isDisabled]);
+  }, [disabled]);
 
   const interpolatedBackgroundColor = animatedBackgroundColor.interpolate({
     inputRange: [0, 1],
@@ -31,31 +32,32 @@ const PossiblyDisabledButton: React.FC<{ isDisabled: boolean, text: string, acti
   });
 
   return (
-    <Animated.View
-      className={`my-4 ${padding ? "w-4/5" : "w-full"} h-12 rounded-md mx-auto items-center justify-center`}
-      style={{
-        opacity: animatedOpacity,
-        backgroundColor: interpolatedBackgroundColor,
+    <TouchableOpacity
+      onPress={() => {
+        if (disabled || isProcessing) return;
+        setIsProcessing(true);
+        action().then(() => {
+          setIsProcessing(false);
+        });
       }}
+      disabled={disabled || isProcessing}
+      className={className ?? "my-4 w-4/5 h-12 mx-auto items-center justify-center"}
     >
-      <Pressable
-        onPress={() => {
-          if (isDisabled || isProcessing) return;
-          setIsProcessing(true);
-          action().then(() => { setIsProcessing(false); });
+      <Animated.View
+        className="flex items-center rounded-md justify-center w-full h-full"
+        style={{
+          opacity: animatedOpacity,
+          backgroundColor: interpolatedBackgroundColor,
         }}
-        onPressIn={() => { animatedOpacity.setValue(0.7); }}
-        onPressOut={() => { animatedOpacity.setValue(1); }}
-        disabled={isDisabled || isProcessing}
-        className="flex items-center justify-center w-full h-full"
       >
         {isProcessing ? (
           <Spinner />
         ) : (
           <Text className="text-appPrimary">{text}</Text>
         )}
-      </Pressable>
-    </Animated.View>
+      </Animated.View>
+    </TouchableOpacity>
+
   );
 };
 

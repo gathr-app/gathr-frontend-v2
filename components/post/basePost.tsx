@@ -1,6 +1,6 @@
-import { View, Text, LayoutAnimation, TouchableOpacity, useWindowDimensions, Pressable } from "react-native";
+import { View, Text, LayoutAnimation, TouchableOpacity, useWindowDimensions, Pressable, Linking } from "react-native";
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { BasePostProps } from "@/utils/interfaces";
+import { BasePostProps, OrgProps } from "@/utils/interfaces";
 import { Icon } from "@rneui/themed";
 import { formatDate, getBase64FromUrl } from "@/utils/helpers";
 import { useRouter } from "expo-router";
@@ -11,7 +11,7 @@ import { useGlobalContext } from "@/app/_layout";
 const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
 
-const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, hideProfile, imageUri, description, pfpUri, orgUsername, startDate, endDate, location }) => {
+const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, title, imageUri, description, profileCache, userId, startDate, endDate, location, tags, permalink, iCalUid, iCalSequence }) => {
 
   const [isDescriptionShown, setIsDescriptionShown] = useState(false);
   const [imageData, setImageData] = useState<string | null>(null);
@@ -40,7 +40,7 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, hid
   }, []);
 
   return (
-    <View className="mb-4">
+    <View className="mb-8">
       <View className="mx-2 overflow-hidden">
         <Pressable onPress={() => {
           if (zoomIdx !== null) return;
@@ -58,29 +58,30 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, hid
             <Image className="rounded-md" style={{ width: width - 16, height: width - 16 }} source={{ uri: imageUri }} />
           </View>
         </Pressable>
-        {!hideProfile &&
-          <TouchableOpacity
-            className="absolute top-0 left-0 flex-row ml-1 mt-1 items-center self-start rounded-full p-1 bg-appBackground2/20"
-            onPress={() => {
-              router.push({
-                pathname: "home/orgPage",
-                params: {
-                  username: orgUsername,
-                  pfpUrl: pfpUri ? encodeURI(pfpUri) : pfpUri,
-                }
-              });
-            }}
-          >
-            {pfpUri !== null &&
-              <Image className="rounded-full" style={{ width: 30, height: 30 }} source={{ uri: pfpUri }} />
-            }
-            <Text className="text-appPrimary font-bold mx-1">{orgUsername}</Text>
-          </TouchableOpacity>
-        }
+        <TouchableOpacity
+          className="absolute top-0 left-0 flex-row ml-1 mt-1 items-center self-start rounded-full p-1 bg-appBackground2/20"
+          onPress={() => {
+            router.push({
+              pathname: "home/orgPage",
+              params: {
+                filterType: "_org",
+                filterKey: userId,
+                username: profileCache.username,
+                description: profileCache.bio,
+                pfpUrl: profileCache.profilePicUrl ? encodeURI(profileCache.profilePicUrl) : profileCache.profilePicUrl,
+              }
+            });
+          }}
+        >
+          {profileCache.profilePicUrl !== null &&
+            <Image className="rounded-full" style={{ width: 30, height: 30 }} source={{ uri: profileCache.profilePicUrl }} />
+          }
+          <Text className="text-appPrimary font-bold mx-1">{profileCache.username}</Text>
+        </TouchableOpacity>
         <TouchableOpacity
           className="absolute bottom-0 left-0 p-2"
           onPress={() => {
-            sendInviteEmail(user.azureAccessToken);
+            sendInviteEmail(user.azureAccessToken, title, description, [{ email: user.email, name: user.name }], startDate, endDate, location, imageUri, iCalUid, iCalSequence, true);
           }}
         >
           <View className="rounded-full p-2 mr-3 mt-3 flex-row items-center bg-appBackground2/20">
@@ -92,25 +93,27 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, hid
             />
           </View>
         </TouchableOpacity>
-        <TouchableOpacity
-          className="absolute flex-row right-0 bottom-0 p-2"
-          onPress={() => {
-            configureAnimation();
-            setIsDescriptionShown(!isDescriptionShown);
-          }}>
-          <View className="p-2 ml-3 mt-3 rounded-full bg-appBackground2/20">
-            <Icon
-              color={colors.appPrimary}
-              name={isDescriptionShown ? "close" : "more-horiz"}
-              size={25}
-              type="material"
-            />
-          </View>
-        </TouchableOpacity>
+        {description !== null &&
+          <TouchableOpacity
+            className="absolute flex-row right-0 bottom-0 p-2"
+            onPress={() => {
+              configureAnimation();
+              setIsDescriptionShown(!isDescriptionShown);
+            }}>
+            <View className="p-2 ml-3 mt-3 rounded-full bg-appBackground2/20">
+              <Icon
+                color={colors.appPrimary}
+                name={isDescriptionShown ? "close" : "more-horiz"}
+                size={25}
+                type="material"
+              />
+            </View>
+          </TouchableOpacity>
+        }
       </View>
       {isDescriptionShown &&
-        <View className="bg-appBackground2 rounded-md mx-2 relative pt-4 -mt-2 z-[-1]">
-          <View className="flex-row mb-1 mx-2 items-end">
+        <View className="bg-appBackground2 rounded-md mx-2 relative pt-2 -mt-2 z-[-1]">
+          {/* <View className="flex-row mb-1 mx-2 items-end">
             <Icon
               color={colors.appSecondary}
               name="calendar-today"
@@ -127,12 +130,36 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, hid
               type="material"
             />
             <Text className="text-appSecondary ml-2">{location}</Text>
-          </View>
+          </View> */}
           {description &&
-            <Text className="text-appPrimary mx-2 mb-2">
+            <Text className="text-appPrimary mx-2 mb-4 mt-4">
               {description}
             </Text>
           }
+          {/* <View className="flex-row flex-wrap mx-2 mb-2">
+            {
+              tags.map((tag, idx) =>
+                <TouchableOpacity
+                  key={idx}
+                  className="rounded-full bg-appForeground/70 p-1 m-[2]"
+                  onPress={() => {
+                    router.push({
+                      pathname: "home/orgPage",
+                      params: {
+                        filterType: "_interest",
+                        filterKey: tags[idx],
+                        username: profileCache.username,
+                        description: profileCache.bio,
+                        pfpUrl: profileCache.profilePicUrl ? encodeURI(profileCache.profilePicUrl) : profileCache.profilePicUrl,
+                      }
+                    });
+                  }}
+                >
+                  <Text className="text-appPrimary font-light">{tag}</Text>
+                </TouchableOpacity>
+              )
+            }
+          </View> */}
         </View>
       }
     </View>

@@ -1,10 +1,10 @@
 import { FirebaseFirestoreTypes } from "@react-native-firebase/firestore";
 import { ReactNode } from "react";
-import { ViewProps } from "react-native";
+import { TouchableOpacityProps, ViewProps } from "react-native";
 import { StackAnimationTypes } from "react-native-screens";
 
 export type IsLoggedIn = "yes" | "no" | "partial" | "unknown";
-export type FeedFilterChoice = "Recommended" | "Subscribed" | "All" | "_org";
+export type FeedFilterChoice = "Your Interests" | "Your Orgs" | "All" | "_org" | "_interest";
 
 export interface UserProps {
   name: string;
@@ -89,8 +89,10 @@ export interface GathrPostData {
   endDate: number;
   location: string;
   tags: string[];
+  permalink: string;
   rsvpCount: number;
   createdAt?: FirebaseFirestoreTypes.Timestamp;
+  iCalSequence: number;
 }
 
 export interface IgGathrPostData {
@@ -102,17 +104,21 @@ export interface BasePostInternalProps {
   idx: number;
   zoomIdx: number | null;
   setZoomImageData: React.Dispatch<React.SetStateAction<ZoomImageProps | null>>;
-  hideProfile: boolean;
 }
 
 export interface BasePostExternalProps {
-  orgUsername: string;
-  pfpUri: string | null;
+  profileCache: IgProfileCacheItem;
+  userId: string;
+  title: string;
   imageUri: string;
   description: string | null;
   startDate: Date;
   endDate: Date;
   location: string;
+  tags: string[];
+  permalink: string;
+  iCalUid: string;
+  iCalSequence: number;
 }
 
 export interface BasePostProps extends BasePostInternalProps, BasePostExternalProps {}
@@ -127,12 +133,16 @@ export interface ZoomImageProps {
 
 export interface OrgProps {
   username?: string;
+  description?: string;
+  memberCount?: string;
   pfpUrl?: string | null;
+  filterType?: FeedFilterChoice;
+  filterKey?: string;
 }
 
 export interface IgProfileCacheItem {
   username: string;
-  description: string | null;
+  bio: string | null;
   name: string | null;
   profilePicUrl: string | null;
 }
@@ -140,4 +150,15 @@ export interface IgProfileCacheItem {
 export interface IcsParticipant {
   name: string
   email: string
+}
+
+export interface FeedFilter {
+  filterType: FeedFilterChoice;
+  filterKey: string;
+}
+
+export interface PossiblyDisabledButtonProps extends ViewProps {
+  text: string;
+  disabled: boolean;
+  action: () => Promise<void>;
 }

@@ -26,8 +26,8 @@ const UserOnboarding0 = () => {
   const router = useRouter();
 
   return (
-    <FixedSafeAreaView className="flex-1 bg-appBackground items-start">
-      <Text className="font-bold text-2xl text-center text-appPrimary my-4 ml-2">{`Nice to meet you, ${givenName}!`}</Text>
+    <FixedSafeAreaView className="flex-1 bg-appBackground items-start w-full">
+      <Text className="font-bold text-2xl text-center text-appPrimary my-6 ml-2">{`Nice to meet you, ${givenName}!`}</Text>
       <View className="mb-3 mx-2 flex-row">
         <Dropdown
           defaultText="What's your major?"
@@ -51,7 +51,7 @@ const UserOnboarding0 = () => {
           {tags.map((tag, idx) => <TagsPill key={idx} idx={idx} isSelected={tagSelectionState[idx]} text={tag} setSelection={setTagSelectionState} />)}
         </View>
       </ScrollView>
-      <PossiblyDisabledButton text="Continue" isDisabled={selectedMajorIdx === null || selectedYearIdx === null || isLoading} action={async () => {
+      <PossiblyDisabledButton text="Continue" disabled={selectedMajorIdx === null || selectedYearIdx === null || isLoading} action={async () => {
         if (selectedMajorIdx === null || selectedYearIdx === null || isLoading) return;
         setIsLoading(true);
         const selectedTags = tags.filter((_, idx) => tagSelectionState[idx]);

@@ -77,34 +77,79 @@ export const formatDate = (startDate: Date, endDate: Date): string => {
   }
 
   const part2 = `to ${part2Formatter.format(endDate)}`;
-  return `${part1} ${part2}`;
+  return `${part1} ${part2}`.replaceAll(" " ," "); // weird whitespace character for some reason
 };
 
-export const createICSFile = (eventTitle: string, start: Date, end: Date, organizer: IcsParticipant, invitees: IcsParticipant[], location: string, icsUid: string, sequence: number = 0) => {
-  const formatDate = (date: Date) => {
-    return date.toISOString().replace(/[-:]/g, "").split(".")[0] + "Z";
-  };
+export const getUniversityDomain = (email: string) => email.split("@")[1];
 
-  const formatDateTimeWithTimeZone = (date: Date, tzid: string) => {
-    return `${tzid}:${date.toISOString().replace(/[-:]/g, "").split(".")[0]}`;
+export const createMimeText = (eventTitle: string, description: string, start: Date, end: Date, organizer: IcsParticipant, invitees: IcsParticipant[], location: string, imageUrl: string, iCalUid: string, iCalSequence: number, autoAccept: boolean) => {
+
+  const foldIcsLines = (icsContent: string) => icsContent
+    .split("\n")
+    .map(line => {
+      if (line.length <= 75) {
+        return line;
+      }
+      let foldedLine = "";
+      while (line.length > 74) {
+        foldedLine += line.slice(0, 74) + "\n ";
+        line = line.slice(74);
+      }
+      foldedLine += line;
+      return foldedLine;
+    })
+    .join("\n"); // https://www.rfc-editor.org/rfc/rfc5545
+
+  const formatUtcDate = (date: Date) => {
+    return date.toISOString().replace(/[-:]/g, "").split(".")[0] + "Z";
   };
 
   const getTimeZone = () => {
     return Intl.DateTimeFormat().resolvedOptions().timeZone;
   };
 
+  const escape = (str: string) => str.replaceAll("\n", "\\n").replaceAll(",", "\\,").replaceAll(";", "\\;").replaceAll("\\", "\\\\");
+
   const timeZone = getTimeZone();
-  const dtStamp = new Date();
-  const formattedStart = formatDateTimeWithTimeZone(start, timeZone);
-  const formattedEnd = formatDateTimeWithTimeZone(end, timeZone);
-  const formattedDtStamp = formatDate(dtStamp);
+  const now = new Date();
+  const formattedInvitees = invitees.map((invitee) =>
+    `ATTENDEE;CUTYPE=INDIVIDUAL;ROLE=REQ-PARTICIPANT;PARTSTAT=${autoAccept ? "ACCEPTED" : "NEEDS-ACTION"};RSVP=${autoAccept ? "FALSE" : "TRUE"};CN=${escape(invitee.name)}:mailto:${invitee.email}`
+  ).join("\n");
+  const formattedRecipients = invitees.map((invitee) => invitee.email).join(", ");
 
-  const formattedInvitees = invitees.map((invitee) => {
-    return `ATTENDEE;CUTYPE=INDIVIDUAL;ROLE=REQ-PARTICIPANT;PARTSTAT=NEEDS-ACTION;RSVP=TRUE;CN=${invitee.name}:mailto:${invitee.email}`;
-  }).join("\n");
+  const icsText = `BEGIN:VCALENDAR
+PRODID:-//Marchforth Corporation//Gathr//EN
+VERSION:2.0
+CALSCALE:GREGORIAN
+METHOD:REQUEST
+BEGIN:VTIMEZONE
+TZID:${timeZone}
+END:VTIMEZONE
+BEGIN:VEVENT
+DTSTART:${formatUtcDate(start)}
+DTEND:${formatUtcDate(end)}
+DTSTAMP:${formatUtcDate(now)}
+ORGANIZER;CN=${escape(organizer.name)}:mailto:${organizer.email}
+UID:${iCalUid}@getgathr.app
+${formattedInvitees}
+CREATED:${formatUtcDate(now)}
+DESCRIPTION:${escape(description)}
+LAST-MODIFIED:${formatUtcDate(now)}
+LOCATION:${escape(location)}
+SEQUENCE:${iCalSequence}
+STATUS:CONFIRMED
+SUMMARY:${escape(eventTitle)}
+TRANSP:OPAQUE
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:This is an event reminder
+TRIGGER:-P0DT0H30M0S
+END:VALARM
+END:VEVENT
+END:VCALENDAR`
 
-  return `From: Rithik Raja <raja.rithik@ufl.edu>
-To: Rithik Raja <raja.rithik@ufl.edu>
+  return `From: ${organizer.email}
+To: ${formattedRecipients}
 Subject: Test Message
 Content-Type: multipart/mixed;
 	boundary="_004_TYZPR04MB698173FD002152D5ADB8FB47C8BCATYZPR04MB6981apcp_"
@@ -115,122 +160,123 @@ Content-Type: multipart/alternative;
 	boundary="_000_TYZPR04MB698173FD002152D5ADB8FB47C8BCATYZPR04MB6981apcp_"
 
 --_000_TYZPR04MB698173FD002152D5ADB8FB47C8BCATYZPR04MB6981apcp_
-Content-Type: text/plain; charset="iso-8859-1"
-Content-Transfer-Encoding: quoted-printable
-
-test text body
-
---_000_TYZPR04MB698173FD002152D5ADB8FB47C8BCATYZPR04MB6981apcp_
 Content-Type: text/html; charset="iso-8859-1"
-Content-Transfer-Encoding: quoted-printable
+Content-Transfer-Encoding: base64
 
-<html>
+${Buffer.from(`<!DOCTYPE html>
+<html lang="en">
 <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <style type="text/css">
+        body,
+        table,
+        td,
+        a {
+            -webkit-text-size-adjust: 100%;
+            -ms-text-size-adjust: 100%;
+        }
+
+        body,
+        html {
+            margin: 0;
+            padding: 0;
+            width: 100% !important;
+        }
+
+        h1,
+        h2,
+        p,
+        a,
+        span {
+            font-family: Arial, sans-serif;
+            line-height: 1.3;
+        }
+
+        img {
+            width: 100%;
+            max-height: 300px;
+            display: block;
+            object-fit: cover;
+        }
+
+        .container {
+            width: 100%;
+            padding: 10px;
+            max-width: 600px;
+            margin: 0 auto;
+        }
+
+        .content {
+            padding: 1em;
+            text-align: left;
+        }
+
+        h1,
+        h2 {
+            font-size: 20px;
+            margin: 0;
+        }
+
+        .footer {
+            border-top: thin solid #000;
+            text-align: center;
+            padding-top: 10px;
+            font-size: 12px;
+            color: #555;
+        }
+
+        .footer a {
+            color: #555;
+            text-decoration: none;
+        }
+    </style>
 </head>
+
 <body>
-test html body
+    <div lang="en" dir="ltr" style="padding:0; margin:0;">
+        <table class="container" role="presentation" cellspacing="0" cellpadding="0" align="center" style="border-collapse:collapse; width:100%; max-width:600px;">
+            <tr>
+                <td>
+                    <table role="presentation" cellspacing="0" cellpadding="0" style="border-collapse:collapse; width:100%;">
+                        <tr>
+                            <td style="width:50%; padding-left:10px; padding-right:10px; vertical-align:middle;">
+                                <img src="${imageUrl}" alt="Example Image" />
+                            </td>
+                            <td style="width:50%; padding:10px; vertical-align:middle;">
+                                <h2>${organizer.name} - ${eventTitle}</h2>
+                                <span style="color: #333;">${formatDate(start, end)}</span>
+                                <div style="height: 10px;"></div>
+                                <span style="color: #555;">Click on <i>Accept</i> or <i>Decline</i> to let them know if you're coming!</span>
+                            </td>
+                        </tr>
+                    </table>
+                </td>
+            </tr>
+            <tr>
+                <td class="content">
+                    <p>${description.replaceAll("\n", "<br>")}</p>
+                </td>
+            </tr>
+            <tr>
+                <td class="footer">
+                    <p>123 Main Street<br />Main City, USA 00000</p>
+                    <p><a href="#">Unsubscribe</a></p>
+                </td>
+            </tr>
+        </table>
+    </div>
 </body>
-</html>
+</html>`).toString("base64")}
 
 --_000_TYZPR04MB698173FD002152D5ADB8FB47C8BCATYZPR04MB6981apcp_
 Content-Type: text/calendar; charset="utf-8"; method=REQUEST
 Content-Transfer-Encoding: base64
 
-QkVHSU46VkNBTEVOREFSClBST0RJRDotLy9Hb29nbGUgSW5jLy9Hb29nbGUgQ2FsZW5kYXIgNzAuOTA1NC8vRU4KVkVSU0lPTjoyLjAKQ0FMU0NBTEU6R1JFR09SSUFOCk1FVEhPRDpSRVFVRVNUCkJFR0lOOlZUSU1FWk9ORQpUWklEOkFtZXJpY2EvTmV3X1lvcmsKWC1MSUMtTE9DQVRJT046QW1lcmljYS9OZXdfWW9yawpCRUdJTjpEQVlMSUdIVApUWk9GRlNFVEZST006LTA1MDAKVFpPRkZTRVRUTzotMDQwMApUWk5BTUU6RURUCkRUU1RBUlQ6MTk3MDAzMDhUMDIwMDAwClJSVUxFOkZSRVE9WUVBUkxZO0JZTU9OVEg9MztCWURBWT0yU1UKRU5EOkRBWUxJR0hUCkJFR0lOOlNUQU5EQVJEClRaT0ZGU0VURlJPTTotMDQwMApUWk9GRlNFVFRPOi0wNTAwClRaTkFNRTpFU1QKRFRTVEFSVDoxOTcwMTEwMVQwMjAwMDAKUlJVTEU6RlJFUT1ZRUFSTFk7QllNT05USD0xMTtCWURBWT0xU1UKRU5EOlNUQU5EQVJECkVORDpWVElNRVpPTkUKQkVHSU46VkVWRU5UCkRUU1RBUlQ7VFpJRD1BbWVyaWNhL05ld19Zb3JrOjIwMjQxMjI2VDE2MDAwMApEVEVORDtUWklEPUFtZXJpY2EvTmV3X1lvcms6MjAyNDEyMjZUMTcwMDAwCkRUU1RBTVA6MjAyNDEyMjZUMjA1MTUxWgpPUkdBTklaRVI7Q049Uml0aGlrUjptYWlsdG86cmFqYXJpdGhpazE3MDNAZ21haWwuY29tClVJRDo3cHRqNmhtbGs3azUzZGUxNnFpdHE1b3MzbUBnb29nbGUuY29tCkFUVEVOREVFO0NVVFlQRT1JTkRJVklEVUFMO1JPTEU9UkVRLVBBUlRJQ0lQQU5UO1BBUlRTVEFUPUFDQ0VQVEVEO1JTVlA9VFJVRQogO0NOPVJpdGhpa1I7WC1OVU0tR1VFU1RTPTA6bWFpbHRvOnJhamFyaXRoaWsxNzAzQGdtYWlsLmNvbQpBVFRFTkRFRTtDVVRZUEU9SU5ESVZJRFVBTDtST0xFPVJFUS1QQVJUSUNJUEFOVDtQQVJUU1RBVD1ORUVEUy1BQ1RJT047UlNWUD0KIFRSVUU7Q049cmFqYS5yaXRoaWtAdWZsLmVkdTtYLU5VTS1HVUVTVFM9MDptYWlsdG86cmFqYS5yaXRoaWtAdWZsLmVkdQpYLUdPT0dMRS1DT05GRVJFTkNFOmh0dHBzOi8vbWVldC5nb29nbGUuY29tL2Fhdi12enp5LWdjegpYLU1JQ1JPU09GVC1DRE8tT1dORVJBUFBUSUQ6LTIwMDM5ODExMDcKQ1JFQVRFRDoyMDI0MTIyNlQyMDUxNTBaCkRFU0NSSVBUSU9OOi06On46fjo6fjp+On46fjp+On46fjp+On46fjp+On46fjp+On46fjp+On46fjp+On46fjp+On46fjp+On46fgogOn46fjp+On46fjp+On46fjo6fjp+OjotXG5Kb2luIHdpdGggR29vZ2xlIE1lZXQ6IGh0dHBzOi8vbWVldC5nb29nbGUuY29tL2FhCiB2LXZ6enktZ2N6XG5cbkxlYXJuIG1vcmUgYWJvdXQgTWVldCBhdDogaHR0cHM6Ly9zdXBwb3J0Lmdvb2dsZS5jb20vYS91c2Vycy8KIGFuc3dlci85MjgyNzIwXG5cblBsZWFzZSBkbyBub3QgZWRpdCB0aGlzIHNlY3Rpb24uXG4tOjp+On46On46fjp+On46fjp+On46fgogOn46fjp+On46fjp+On46fjp+On46fjp+On46fjp+On46fjp+On46fjp+On46fjp+On46fjp+On46On46fjo6LQpMQVNULU1PRElGSUVEOjIwMjQxMjI2VDIwNTE1MFoKTE9DQVRJT046ClNFUVVFTkNFOjAKU1RBVFVTOkNPTkZJUk1FRApTVU1NQVJZOnRlcyBldmVudApUUkFOU1A6T1BBUVVFCkJFR0lOOlZBTEFSTQpBQ1RJT046RElTUExBWQpERVNDUklQVElPTjpUaGlzIGlzIGFuIGV2ZW50IHJlbWluZGVyClRSSUdHRVI6LVAwRFQwSDMwTTBTCkVORDpWQUxBUk0KRU5EOlZFVkVOVApFTkQ6VkNBTEVOREFS
+${Buffer.from(foldIcsLines(icsText)).toString("base64")}
 
 --_000_TYZPR04MB698173FD002152D5ADB8FB47C8BCATYZPR04MB6981apcp_--
-`
 
-  return `BEGIN:VCALENDAR
-PRODID:-//Cratic//_Scheduler//EN
-VERSION:2.0
-CALSCALE:GREGORIAN
-METHOD:REQUEST
-BEGIN:VEVENT
-DTSTART;TZID=America/New_York:20241226T191454
-DTEND;TZID=America/New_York:20241226T192954
-DTSTAMP:20241226T185954Z
-ORGANIZER;CN=rithik:mailto:raja.rithik@ufl.edu
-UID:22hsu98v8a7l79bj5b9cjk15eb@url.com
-ATTENDEE;CUTYPE=INDIVIDUAL;ROLE=REQ-PARTICIPANT;PARTSTAT=NEEDS-ACTION;RSVP=TRUE;CN=raja.rithik@ufl.edu;X-NUM-GUESTS=0:mailto:raja.rithik@ufl.edu
-CREATED:20241226T185954Z
-DESCRIPTION:event body
-LAST-MODIFIED:20241226T185954Z
-LOCATION:somewhere
-SEQUENCE:0
-STATUS:CONFIRMED
-SUMMARY:event summary
-TRANSP:OPAQUE
-END:VEVENT
-END:VCALENDAR`
-
-  return `BEGIN:VCALENDAR
-PRODID:-//Cratic//_Scheduler//EN
-VERSION:2.0
-CALSCALE:GREGORIAN
-METHOD:REQUEST
-BEGIN:VEVENT
-DTSTART:${formattedStart}
-DTEND:${formattedEnd}
-DTSTAMP:${formattedDtStamp}
-ORGANIZER;CN=rithik:mailto:raja.rithik@ufl.edu
-UID:${"22hsu98v8a7l79bj5b9cjk15eb"}@url.com
-ATTENDEE;CUTYPE=INDIVIDUAL;ROLE=REQ-PARTICIPANT;PARTSTAT=NEEDS-ACTION;RSVP=TRUE;CN=raja.rithik@ufl.edu;X-NUM-GUESTS=0:mailto:raja.rithik@ufl.edu
-CREATED:${formattedDtStamp}
-DESCRIPTION:${"event body"}
-LAST-MODIFIED:${formattedDtStamp}
-LOCATION:${location}
-SEQUENCE:${sequence}
-STATUS:CONFIRMED
-SUMMARY:${"event summary"}
-TRANSP:OPAQUE
-END:VEVENT
-END:VCALENDAR`
-
-  return `BEGIN:VCALENDAR\n` +
-    `PRODID:-//YourApp//YourProduct//EN\n` +
-    `VERSION:2.0\n` +
-    `CALSCALE:GREGORIAN\n` +
-    `METHOD:REQUEST\n` +
-    `BEGIN:VTIMEZONE\n` +
-    `TZID:${timeZone}\n` +
-    `X-LIC-LOCATION:${timeZone}\n` +
-    `BEGIN:DAYLIGHT\n` +
-    `TZOFFSETFROM:-0500\n` +
-    `TZOFFSETTO:-0400\n` +
-    `TZNAME:EDT\n` +
-    `DTSTART:19700308T020000\n` +
-    `RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=2SU\n` +
-    `END:DAYLIGHT\n` +
-    `BEGIN:STANDARD\n` +
-    `TZOFFSETFROM:-0400\n` +
-    `TZOFFSETTO:-0500\n` +
-    `TZNAME:EST\n` +
-    `DTSTART:19701101T020000\n` +
-    `RRULE:FREQ=YEARLY;BYMONTH=11;BYDAY=1SU\n` +
-    `END:STANDARD\n` +
-    `END:VTIMEZONE\n` +
-    `BEGIN:VEVENT\n` +
-    `DTSTART;TZID=${formattedStart}\n` +
-    `DTEND;TZID=${formattedEnd}\n` +
-    `DTSTAMP:${formattedDtStamp}\n` +
-    `ORGANIZER;CN=rithik:mailto:raja.rithik@ufl.edu\n` +
-    `UID:${icsUid}\n` +
-    `${formattedInvitees}\n` +
-    `X-MICROSOFT-CDO-OWNERAPPTID:-894970623\n` +
-    `CREATED:${formattedDtStamp}\n` +
-    `DESCRIPTION:some description\n` +
-    `LAST-MODIFIED:${formattedDtStamp}\n` +
-    `LOCATION:${location}\n` +
-    `SEQUENCE:${sequence}\n` +
-    `STATUS:CONFIRMED\n` +
-    `SUMMARY:${eventTitle}\n` +
-    `TRANSP:OPAQUE\n` +
-    `BEGIN:VALARM\n` +
-    `ACTION:DISPLAY\n` +
-    `DESCRIPTION:This is an event reminder\n` +
-    `TRIGGER:-P0DT0H30M0S\n` +
-    `END:VALARM\n` +
-    `END:VEVENT\n` +
-    `END:VCALENDAR`;
-}
+--_004_TYZPR04MB698173FD002152D5ADB8FB47C8BCATYZPR04MB6981apcp_--
+`;
+};

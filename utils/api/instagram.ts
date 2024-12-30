@@ -49,7 +49,7 @@ export class IgPostLoader {
 
   constructor() {
     this.nextUrl = null;
-    this.batchSize = 3;
+    this.batchSize = 9;
     this.noMoreLeft = false;
     this.postData = [];
     this.isLoading = false;

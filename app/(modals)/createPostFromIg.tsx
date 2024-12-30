@@ -14,16 +14,16 @@ import ContextMenu from "react-native-context-menu-view";
 import { createOrUpdatePost, deletePost } from "@/utils/api/feed";
 import { IgPostLoader } from "@/utils/api/instagram";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { getUniversityDomain } from "@/utils/helpers";
 
 const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
-
-const now = new Date();
 
 const CreatePostFromIg = () => {
 
   //TODO: test date picker functionality on android
 
+  const now = useRef(new Date()).current;
   const { tempData, navigationDismissDisabled, setNavigationDismissDisabled, user } = useGlobalContext();
   const { igUserId } = user;
   if (igUserId === null) { return <></>; }
@@ -33,7 +33,7 @@ const CreatePostFromIg = () => {
     igPostLoader: IgPostLoader,
   };
   const { igPostData, gathrPostData } = postData
-  const { igId, igCaption, igMediaUrl } = igPostData;
+  const { igId, igCaption, igMediaUrl, igPermalink } = igPostData;
   if (!igSelectedImageData || !igId) { return <></>; }
 
   const router = useRouter();
@@ -50,7 +50,7 @@ const CreatePostFromIg = () => {
     return Array(tags.length).fill(false);
   })());
 
-  const isPostButtonDisabled = useMemo(() => eventTitle.trim().length === 0, [eventTitle]);
+  const isPostButtonDisabled = useMemo(() => eventTitle.trim().length === 0 || location.trim().length === 0, [eventTitle, location]);
 
   useEffect(() => {
     let minEndDate;
@@ -205,12 +205,12 @@ const CreatePostFromIg = () => {
       </View>
       <FixedSafeAreaView className="w-full" disableTopSafeArea>
         <PossiblyDisabledButton
-          isDisabled={isPostButtonDisabled || navigationDismissDisabled}
+          disabled={isPostButtonDisabled || navigationDismissDisabled}
           text={gathrPostData === null ? "Post" : "Update"}
           action={async () => {
             setNavigationDismissDisabled(true);
             const selectedTags = tags.filter((_, idx) => tagSelectionState[idx]);
-            await createOrUpdatePost(gathrPostData === null ? "create" : "update", igId, eventTitle, igCaption, igMediaUrl, startDate.getTime(), endDate.getTime(), location, selectedTags);
+            await createOrUpdatePost(gathrPostData === null ? "create" : "update", igId, eventTitle, igCaption, igMediaUrl, startDate.getTime(), endDate.getTime(), location, selectedTags, igPermalink);
             const newPosts: IgGathrPostData[] = igPostLoader.postData.map((post) => {
               if (post.igPostData.igId === igId) {
                 return {
@@ -225,7 +225,9 @@ const CreatePostFromIg = () => {
                     endDate: endDate.getTime(),
                     location: location,
                     tags: selectedTags,
-                    rsvpCount: 0, // TODO
+                    permalink: igPermalink,
+                    rsvpCount: 0, // fake value to silence ts, since never accessed on create page
+                    iCalSequence: 0, // fake value
                   },
                 }
               }

@@ -24,7 +24,7 @@ const AzureSignIn = () => {
   const [isLoading, setIsLoading] = useState(false);
   const [isPressed, setIsPressed] = useState(false);
   const router = useRouter();
-  const { setUser, setIsLoggedIn } = useGlobalContext();
+  const { setUser } = useGlobalContext();
 
   const discovery = useAutoDiscovery(
     `https://login.microsoftonline.com/${azure.TENANT_ID}/v2.0`,
@@ -82,8 +82,8 @@ const AzureSignIn = () => {
                 azureAccessToken,
                 azureRefreshToken,
               }));
-              setIsLoggedIn("yes");
               await setItemAsync("azureRefreshToken", azureRefreshToken);
+              router.push("userOnboarding2");
             } else {
               throw new Error(codeResponse.type);
             }

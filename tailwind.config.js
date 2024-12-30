@@ -12,6 +12,15 @@ module.exports = {
         appDanger: "#A80A0A",
         appSuccess: "#1B7808",
       },
+      // colors: {
+      //   appPrimary: "#000000", // White
+      //   appSecondary: "#898FAC", // Cool Gray
+      //   appForeground: "#1974D0", // Azul
+      //   appBackground2: "#E7EAE5", // Eerie Black //"#101113", // Raisin Black
+      //   appBackground: "#FFFFFF", // Black
+      //   appDanger: "#A80A0A",
+      //   appSuccess: "#1B7808",
+      // },
     },
   },
   plugins: [],

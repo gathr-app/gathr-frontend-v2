@@ -83,7 +83,7 @@ const UserOnboarding = () => {
         }
       </View>
       <PossiblyDisabledButton
-        isDisabled={isDisabled}
+        disabled={isDisabled}
         text="Continue"
         action={async () => {}}
       />
