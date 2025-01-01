@@ -9,12 +9,11 @@ import { FixedSafeAreaView } from "@/components/fixedSafeAreaView";
 import { tags } from "@/utils/constants";
 import { useRouter } from "expo-router";
 import { IgGathrPostData } from "@/utils/interfaces";
-import { Icon } from "@rneui/base";
+import { Icon } from "@rneui/themed";
 import ContextMenu from "react-native-context-menu-view";
 import { createOrUpdatePost, deletePost } from "@/utils/api/feed";
 import { IgPostLoader } from "@/utils/api/instagram";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { getUniversityDomain } from "@/utils/helpers";
 
 const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
@@ -27,14 +26,13 @@ const CreatePostFromIg = () => {
   const { tempData, navigationDismissDisabled, setNavigationDismissDisabled, user } = useGlobalContext();
   const { igUserId } = user;
   if (igUserId === null) { return <></>; }
-  const { igSelectedImageData, postData, igPostLoader } = tempData as {
-    igSelectedImageData: string | undefined,
+  const { postData, igPostLoader } = tempData as {
     postData: IgGathrPostData,
     igPostLoader: IgPostLoader,
   };
   const { igPostData, gathrPostData } = postData
   const { igId, igCaption, igMediaUrl, igPermalink } = igPostData;
-  if (!igSelectedImageData || !igId) { return <></>; }
+  if (!igId) { return <></>; }
 
   const router = useRouter();
 
@@ -65,7 +63,6 @@ const CreatePostFromIg = () => {
     }
   }, [startDate, endDate]);
   useEffect(() => () => {
-    delete tempData.igSelectedImageData;
     delete tempData.postData;
   }, []);
   useEffect(() => {
@@ -140,12 +137,11 @@ const CreatePostFromIg = () => {
       </View>
       <View className="flex-row items-end p-4">
         <Image
-          width={70}
-          height={70}
           className="rounded-md mr-4"
           source={{
-            uri: igSelectedImageData,
+            uri: igMediaUrl,
           }}
+          style={{ width: 70, height: 70 }}
         />
         <View className="flex-1">
           <Text className="text-appPrimary text-xl font-bold my-1">Event Title:</Text>

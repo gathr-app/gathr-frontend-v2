@@ -33,7 +33,6 @@ const Create = () => {
   const [postData, setPostData] = useState<IgGathrPostData[]>([]);
   const [igLogoutLoading, setIgLogoutLoading] = useState(false);
   const [isIgFetchLoading, setIsIgFetchLoading] = useState(true);
-  const [isLoadMorePressed, setIsLoadMorePressed] = useState(false);
   const [isIgLoginLoading, setIsIgLoginLoading] = useState(false);
 
   const loadIgPosts = () => {
@@ -70,7 +69,7 @@ const Create = () => {
     return () => {
       delete tempData.igPostLoader;
     };
-  });
+  }, []);
 
   return (
     <View className="bg-appBackground flex-1">
@@ -145,9 +144,7 @@ const Create = () => {
                 </>
               }
               {postData.length % 3 === 2 &&
-                <>
-                  <View style={{ width: imgSize }} />
-                </>
+                <View style={{ width: imgSize }} />
               }
             </View>
             {isIgFetchLoading &&

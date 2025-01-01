@@ -1,10 +1,11 @@
 import { View, Text, LayoutAnimation, TouchableOpacity, useWindowDimensions, Pressable, Linking } from "react-native";
-import React, { useEffect, useMemo, useRef, useState } from "react";
-import { BasePostProps, OrgProps } from "@/utils/interfaces";
+import React, { useMemo, useRef, useState } from "react";
 import { Icon } from "@rneui/themed";
-import { formatDate, getBase64FromUrl } from "@/utils/helpers";
 import { useRouter } from "expo-router";
-import { Image } from "expo-image";
+import { Image, useImage } from "expo-image";
+import { cssInterop } from "nativewind";
+
+import { BasePostProps, OrgProps } from "@/utils/interfaces";
 import { sendInviteEmail } from "@/utils/api/azure";
 import { useGlobalContext } from "@/app/_layout";
 
@@ -14,18 +15,12 @@ const { colors } = tailwindConfig.theme.extend;
 const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, title, imageUri, description, profileCache, userId, startDate, endDate, location, tags, permalink, iCalUid, iCalSequence }) => {
 
   const [isDescriptionShown, setIsDescriptionShown] = useState(false);
-  const [imageData, setImageData] = useState<string | null>(null);
 
   const { width } = useWindowDimensions();
   const imageRef = useRef<View | null>(null);
   const router = useRouter();
   const { user } = useGlobalContext();
-
-  useEffect(() => {
-    getBase64FromUrl(imageUri).then((base64) => {
-      setImageData(base64);
-    });
-  }, []);
+  const imageSource = useImage(imageUri);
 
   const configureAnimation = useMemo(() => {
     return () => {
@@ -43,14 +38,14 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, tit
     <View className="mb-8">
       <View className="mx-2 overflow-hidden">
         <Pressable onPress={() => {
-          if (zoomIdx !== null) return;
+          if (zoomIdx !== null || imageSource === null) return;
           imageRef.current?.measure((_, __, ___, _____, pageX, pageY) => {
             setZoomImageData({
               idx: idx,
               startX: pageX,
               startY: pageY,
               size: width - 16,
-              data: imageData ?? ""
+              imageSource: imageSource,
             });
           });
         }}>

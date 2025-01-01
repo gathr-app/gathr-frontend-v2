@@ -78,7 +78,7 @@ const Search = () => {
 
       <FlatList
         data={data}
-        keyExtractor={(item) => item.id}
+        keyExtractor={(item) => item.id.toString()}
         renderItem={({ item }) => (
           <View className="flex-1 m-2 justify-between border rounded-2xl h-28 flex-row" style={{ backgroundColor: item.color }}>
             <Text className="font-bold text-xl text-left p-2 text-appPrimary">{item.title}</Text>
@@ -87,7 +87,6 @@ const Search = () => {
               name={item.icon}
               size={70}
               type="material"
-              className="h-20 absolute overflow-hidden right-0"
             />
           </View>
         )}

@@ -6,14 +6,13 @@ import { Icon } from "@rneui/themed";
 
 export const TabIcon: React.FC<TabIconProps> = ({ iconStr, iconName, color, name }) => {
   return (
-    <View className="flex items-center justify-center gap-1">
+    <View className="flex-1 w-full items-center justify-center">
       {Icon !== undefined &&
         <Icon
           color={color}
           name={iconName}
           size={30}
           type="material"
-          className="h-20 absolute overflow-hidden right-0"
         />
       }
       <Text

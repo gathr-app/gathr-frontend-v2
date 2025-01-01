@@ -9,6 +9,9 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { refreshAzureToken } from "@/utils/api/azure";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { NotifierWrapper } from "react-native-notifier";
+import "@/utils/interopCssHelper";
+
+import "../global.css";
 
 const GlobalContext = createContext<GlobalContextProps | undefined>(undefined);
 

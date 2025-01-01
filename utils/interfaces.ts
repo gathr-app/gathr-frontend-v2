@@ -1,4 +1,5 @@
 import { FirebaseFirestoreTypes } from "@react-native-firebase/firestore";
+import { ImageSource } from "expo-image";
 import { ReactNode } from "react";
 import { TouchableOpacityProps, ViewProps } from "react-native";
 import { StackAnimationTypes } from "react-native-screens";
@@ -125,7 +126,7 @@ export interface BasePostProps extends BasePostInternalProps, BasePostExternalPr
 
 export interface ZoomImageProps {
   idx: number;
-  data: string;
+  imageSource: ImageSource | null;
   startX: number;
   startY: number;
   size: number;

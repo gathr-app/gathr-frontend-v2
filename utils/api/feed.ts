@@ -39,8 +39,7 @@ export class GathrPostLoader {
   }
 
   async getPosts() {
-    console.log("load")
-    await new Promise((res) => setTimeout(res, 5000));
+    //await new Promise((res) => setTimeout(res, 5000));
 
     try {
       if (this.noMoreLeft || this.isLoading) { return; }

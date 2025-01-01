@@ -30,6 +30,9 @@ const TabLayout = () => {
             borderTopWidth: 0,
             height: 85,
           },
+          tabBarIconStyle: {
+            width: "100%"
+          }
         }}
       >
         {tabs.map(([tab, iconName, tabName], idx) => {

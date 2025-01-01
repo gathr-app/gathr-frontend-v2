@@ -22,7 +22,6 @@ const filterOptions: FeedFilterChoice[] = ["Your Interests", "Your Orgs", "All"]
 
 const Home: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", username, pfpUrl, description }) => {
   const [zoomImageData, setZoomImageData] = useState<ZoomImageProps | null>(null);
-  const [isCurrentlyZoomedIn, setIsCurrentlyZoomedIn] = useState(false);
   const [filterChoice, setFilterChoice] = useState<FeedFilterChoice>(filterType);
   const [isJoined, setIsJoined] = useState(false); // has subscribed to org
   const [showScreenBlock, setShowScreenBlock] = useState(false); // context menu dismisses and activates pressable in one click. Workaround is to block the screen when menu is active.
@@ -84,15 +83,12 @@ const Home: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", username
         easing: Easing.in(Easing.quad),
         useNativeDriver: false,
       }),
-    ]).start(() => {
-      setIsCurrentlyZoomedIn(true);
-    });
+    ]).start();
   }, [zoomImageData]);
 
-  const handlePressClose = () => {
+  const handleZoomDismiss = () => {
     if (!zoomImageData) return;
 
-    setIsCurrentlyZoomedIn(false);
     Animated.parallel([
       Animated.timing(positionAnim, {
         toValue: { x: zoomImageData.startX, y: zoomImageData.startY },
@@ -117,7 +113,7 @@ const Home: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", username
 
   return (
     <>
-      <FixedSafeAreaView className="z-10 bg-appBackground2" disableBottomSafeArea>
+      <FixedSafeAreaView className="bg-appBackground2" disableBottomSafeArea>
         {filterChoice === "_org" ?
           <View>
             <View className="flex-row items-center justify-center pr-3 w-screen pb-3">
@@ -193,7 +189,7 @@ const Home: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", username
               <Text className="text-appPrimary font-bold text-2xl mr-auto">Gathr</Text>
               <ContextMenu
                 dropdownMenuMode
-                disabled={isCurrentlyZoomedIn}
+                disabled={zoomImageData !== null}
                 actions={filterOptions.map((option) => ({ title: option, selected: option === filterChoice }))}
                 onPress={((e) => {
                   setShowScreenBlock(false);
@@ -214,7 +210,7 @@ const Home: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", username
         }
       </FixedSafeAreaView>
       <FlatList
-        className="bg-appBackground pt-6"
+        className="bg-appBackground pt-8"
         showsVerticalScrollIndicator={false}
         data={postPropsList}
         keyExtractor={(item, index) => index.toString()} // Ensure unique keys for items
@@ -247,17 +243,17 @@ const Home: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", username
       {zoomImageData && (
         <>
           <Animated.View
-            className="absolute z-20 bg-appBackground w-screen h-screen"
+            className="absolute bg-appBackground w-screen h-screen"
             style={{
               backgroundColor: "rgba(0, 0, 0, 0.9)",
               opacity: fadeAnim
             }}
           >
-            <Pressable className="w-full h-full" onPress={handlePressClose} />
+            <Pressable className="w-full h-full" onPress={handleZoomDismiss} />
           </Animated.View>
-          <Pressable className="absolute z-20" onPress={handlePressClose}>
+          <Pressable className="absolute" onPress={handleZoomDismiss}>
             <Zoomable>
-              <Animated.Image
+              <Animated.View
                 style={{
                   position: "absolute",
                   opacity: fadeAnim,
@@ -266,8 +262,9 @@ const Home: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", username
                   width: sizeAnim,
                   height: sizeAnim,
                 }}
-                source={{ uri: zoomImageData.data }}
-              />
+              >
+                <Image source={zoomImageData.imageSource} style={{width: "100%", height: "100%"}} />
+              </Animated.View>
             </Zoomable>
           </Pressable>
         </>

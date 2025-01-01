@@ -1,6 +1,5 @@
 import { View, Text, Pressable } from "react-native"
 import React, { useState } from "react"
-import { SvgProps } from "react-native-svg";
 import auth from "@react-native-firebase/auth";
 
 import { handleInstagramOauth } from "@/utils/api/oauth";
