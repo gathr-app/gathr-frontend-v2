@@ -1,19 +1,20 @@
-import { Text, TextInput, View, Platform, Image, useWindowDimensions, ScrollView, TouchableOpacity, Alert } from "react-native"
+import { Text, TextInput, View, ScrollView, TouchableOpacity, Alert } from "react-native"
 import React, { useEffect, useMemo, useRef, useState } from "react"
 import DateTimePicker, { DateTimePickerEvent } from "@react-native-community/datetimepicker";
+import { Image } from "expo-image";
+import { useRouter } from "expo-router";
+import { Icon } from "@rneui/themed";
+import ContextMenu from "react-native-context-menu-view";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 
 import { useGlobalContext } from "../_layout";
 import { TagsPill } from "@/components/interestsPill";
 import PossiblyDisabledButton from "@/components/buttons/PossiblyDisabledButton";
 import { FixedSafeAreaView } from "@/components/fixedSafeAreaView";
 import { tags } from "@/utils/constants";
-import { useRouter } from "expo-router";
 import { IgGathrPostData } from "@/utils/interfaces";
-import { Icon } from "@rneui/themed";
-import ContextMenu from "react-native-context-menu-view";
 import { createOrUpdatePost, deletePost } from "@/utils/api/feed";
 import { IgPostLoader } from "@/utils/api/instagram";
-import AsyncStorage from "@react-native-async-storage/async-storage";
 
 const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
@@ -31,7 +32,7 @@ const CreatePostFromIg = () => {
     igPostLoader: IgPostLoader,
   };
   const { igPostData, gathrPostData } = postData
-  const { igId, igCaption, igMediaUrl, igPermalink } = igPostData;
+  const { igId, igCaption, igMediaUrls, igPermalink } = igPostData;
   if (!igId) { return <></>; }
 
   const router = useRouter();
@@ -139,7 +140,7 @@ const CreatePostFromIg = () => {
         <Image
           className="rounded-md mr-4"
           source={{
-            uri: igMediaUrl,
+            uri: igMediaUrls[0],
           }}
           style={{ width: 70, height: 70 }}
         />
@@ -206,7 +207,7 @@ const CreatePostFromIg = () => {
           action={async () => {
             setNavigationDismissDisabled(true);
             const selectedTags = tags.filter((_, idx) => tagSelectionState[idx]);
-            await createOrUpdatePost(gathrPostData === null ? "create" : "update", igId, eventTitle, igCaption, igMediaUrl, startDate.getTime(), endDate.getTime(), location, selectedTags, igPermalink);
+            await createOrUpdatePost(gathrPostData === null ? "create" : "update", igId, eventTitle, igCaption, igMediaUrls, startDate.getTime(), endDate.getTime(), location, selectedTags, igPermalink);
             const newPosts: IgGathrPostData[] = igPostLoader.postData.map((post) => {
               if (post.igPostData.igId === igId) {
                 return {
@@ -216,7 +217,7 @@ const CreatePostFromIg = () => {
                     igUserId: igUserId,
                     title: eventTitle,
                     description: igCaption,
-                    imageUrl: igMediaUrl,
+                    imageUrls: igMediaUrls,
                     startDate: startDate.getTime(),
                     endDate: endDate.getTime(),
                     location: location,

@@ -1,4 +1,4 @@
-import { View, Text, FlatList, RefreshControl, Animated, useWindowDimensions, Pressable, TouchableOpacity, LayoutAnimation, Alert, Linking } from "react-native";
+import { View, Text, RefreshControl, Animated, useWindowDimensions, Pressable, TouchableOpacity, LayoutAnimation, Alert, Linking } from "react-native";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Easing } from "react-native-reanimated";
 import { Zoomable } from "@likashefqet/react-native-image-zoom";
@@ -7,6 +7,7 @@ import { Link, useRouter } from "expo-router";
 import { Icon } from "@rneui/themed";
 import { Image } from "expo-image";
 import { ViewToken } from "react-native";
+import { FlatList } from "react-native-gesture-handler";
 
 import { FixedSafeAreaView } from "@/components/fixedSafeAreaView";
 import BasePost from "@/components/post/basePost";
@@ -19,6 +20,7 @@ import { getUniversityDomain } from "@/utils/helpers";
 const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
 const filterOptions: FeedFilterChoice[] = ["Your Interests", "Your Orgs", "All"];
+const animationDuration = 300;
 
 const Home: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", username, pfpUrl, description }) => {
   const [zoomImageData, setZoomImageData] = useState<ZoomImageProps | null>(null);
@@ -33,7 +35,8 @@ const Home: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", username
   const { user } = useGlobalContext();
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const positionAnim = useRef(new Animated.ValueXY({ x: 0, y: 0 })).current;
-  const sizeAnim = useRef(new Animated.Value(0)).current;
+  const widthAnim = useRef(new Animated.Value(0)).current;
+  const heightAnim = useRef(new Animated.Value(0)).current;
   const router = useRouter();
   const postLoader = useRef(new GathrPostLoader({ filterType, filterKey }, getUniversityDomain(user.email))).current;
 
@@ -60,50 +63,69 @@ const Home: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", username
   useEffect(() => { loadPosts(); }, []);
 
   useEffect(() => {
-    if (zoomImageData === null) return;
+    if (!zoomImageData?.imageSource?.height || !zoomImageData.imageSource.width) return;
 
+    const aspectRatio = Math.min(zoomImageData.imageSource.height / zoomImageData.imageSource.width, 1.5);
     positionAnim.setValue({ x: zoomImageData.startX, y: zoomImageData.startY });
-    sizeAnim.setValue(zoomImageData.size);
+    widthAnim.setValue(zoomImageData.size);
+    heightAnim.setValue(zoomImageData.size * aspectRatio)
     fadeAnim.setValue(0);
 
     Animated.parallel([
       Animated.timing(positionAnim, {
-        toValue: { x: 0, y: (height - zoomImageData.size - 16) / 2 },
-        duration: 150,
+        toValue: { x: 0, y: height / 2 - (zoomImageData.size + 16) * aspectRatio / 2 },
+        duration: animationDuration,
+        easing: Easing.out(Easing.exp),
         useNativeDriver: false,
       }),
-      Animated.timing(sizeAnim, {
+      Animated.timing(widthAnim, {
         toValue: zoomImageData.size + 16,
-        duration: 150,
+        duration: animationDuration,
+        easing: Easing.out(Easing.exp),
+        useNativeDriver: false,
+      }),
+      Animated.timing(heightAnim, {
+        toValue: (zoomImageData.size + 16) * aspectRatio,
+        duration: animationDuration,
+        easing: Easing.out(Easing.exp),
         useNativeDriver: false,
       }),
       Animated.timing(fadeAnim, {
         toValue: 1,
-        duration: 150,
-        easing: Easing.in(Easing.quad),
+        duration: animationDuration,
+        easing: Easing.out(Easing.exp),
         useNativeDriver: false,
       }),
     ]).start();
   }, [zoomImageData]);
 
   const handleZoomDismiss = () => {
-    if (!zoomImageData) return;
+    if (!zoomImageData?.imageSource?.height || !zoomImageData.imageSource.width) return;
+
+    const aspectRatio = Math.min(zoomImageData.imageSource.height / zoomImageData.imageSource.width, 1.5);
 
     Animated.parallel([
       Animated.timing(positionAnim, {
         toValue: { x: zoomImageData.startX, y: zoomImageData.startY },
-        duration: 150,
+        duration: animationDuration,
+        easing: Easing.out(Easing.exp),
         useNativeDriver: false,
       }),
-      Animated.timing(sizeAnim, {
+      Animated.timing(widthAnim, {
         toValue: zoomImageData.size,
-        duration: 150,
+        duration: animationDuration,
+        easing: Easing.out(Easing.exp),
+        useNativeDriver: false,
+      }),
+      Animated.timing(heightAnim, {
+        toValue: zoomImageData.size * aspectRatio,
+        duration: animationDuration,
+        easing: Easing.out(Easing.exp),
         useNativeDriver: false,
       }),
       Animated.timing(fadeAnim, {
         toValue: 0,
-        duration: 150,
-        easing: Easing.in(Easing.quad),
+        duration: animationDuration,
         useNativeDriver: false,
       }),
     ]).start(() => {
@@ -213,7 +235,7 @@ const Home: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", username
         className="bg-appBackground pt-8"
         showsVerticalScrollIndicator={false}
         data={postPropsList}
-        keyExtractor={(item, index) => index.toString()} // Ensure unique keys for items
+        keyExtractor={(_, index) => index.toString()} // Ensure unique keys for items
         renderItem={({ item, index }) => (
           <BasePost
             key={index}
@@ -245,6 +267,7 @@ const Home: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", username
           <Animated.View
             className="absolute bg-appBackground w-screen h-screen"
             style={{
+              
               backgroundColor: "rgba(0, 0, 0, 0.9)",
               opacity: fadeAnim
             }}
@@ -259,8 +282,8 @@ const Home: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", username
                   opacity: fadeAnim,
                   left: positionAnim.x,
                   top: positionAnim.y,
-                  width: sizeAnim,
-                  height: sizeAnim,
+                  width: widthAnim,
+                  height: heightAnim,
                 }}
               >
                 <Image source={zoomImageData.imageSource} style={{width: "100%", height: "100%"}} />

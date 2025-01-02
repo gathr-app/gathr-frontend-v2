@@ -74,7 +74,7 @@ export class GathrPostLoader {
         profileCache: postItem.profileCache,
         title: postItem.postData.title,
         userId: postItem.postData.igUserId,
-        imageUri: postItem.postData.imageUrl,
+        imageUrls: postItem.postData.imageUrls,
         description: postItem.postData.description,
         startDate: new Date(postItem.postData.startDate),
         endDate: new Date(postItem.postData.endDate),
@@ -93,11 +93,11 @@ export class GathrPostLoader {
   };
 };
 
-export const createOrUpdatePost = async (method: "create" | "update", igId: string, title: string, description: string | null, imageUrl: string, startDate: number, endDate: number, location: string, tags: string[], permalink: string) => {
+export const createOrUpdatePost = async (method: "create" | "update", igId: string, title: string, description: string | null, imageUrls: string[], startDate: number, endDate: number, location: string, tags: string[], permalink: string) => {
   const functions = getFunctions();
   const createUpdatePostFunc = httpsCallable(functions, `${method}Post`);
   try {
-    await createUpdatePostFunc({ igId, title, description, imageUrl, startDate, endDate, location, tags, permalink });
+    await createUpdatePostFunc({ igId, title, description, imageUrls, startDate, endDate, location, tags, permalink });
   } catch (error) {
     handleError(error);
   }

@@ -21,7 +21,7 @@ export const InstagramPost: React.FC<{ post: IgGathrPostData, imgSize: number }>
       <Image
         className="rounded-md"
         source={{
-          uri: post.igPostData.igMediaUrl,
+          uri: post.igPostData.igMediaUrls[0],
         }}
         style={{marginVertical: 5, width: imgSize, height: imgSize}}
       />

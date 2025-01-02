@@ -1,5 +1,6 @@
-import { View, Image } from "react-native";
+import { View } from "react-native";
 import auth from '@react-native-firebase/auth';
+import { Image } from "expo-image";
 
 import { useEffect } from "react";
 import { useGlobalContext } from "./_layout";
@@ -38,7 +39,7 @@ export default function App() {
       <Image
         className="w-[calc(100vw/3)]"
         source={require("@/assets/icon.png")}
-        resizeMode="contain"
+        contentFit="contain"
       />
     </View>
   );

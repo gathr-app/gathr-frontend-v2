@@ -1,6 +1,7 @@
 import GoogleSignIn from "@/components/buttons/GoogleSignIn";
 import React, { useEffect, useRef } from "react";
-import { View, Text, Button, Animated, StyleSheet, Easing, Image } from "react-native";
+import { View, Text, Button, Animated, StyleSheet, Easing } from "react-native";
+import { Image } from "expo-image";
 
 const Auth: React.FC = () => {
   const logoPosition = useRef(new Animated.Value(0)).current;
@@ -30,7 +31,7 @@ const Auth: React.FC = () => {
         <Image
           className="w-[calc(100vw/3)]"
           source={require("@/assets/icon.png")}
-          resizeMode="contain"
+          contentFit="contain"
         />
       </Animated.View>
 

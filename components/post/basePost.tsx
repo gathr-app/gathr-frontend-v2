@@ -1,26 +1,38 @@
 import { View, Text, LayoutAnimation, TouchableOpacity, useWindowDimensions, Pressable, Linking } from "react-native";
-import React, { useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "@rneui/themed";
 import { useRouter } from "expo-router";
-import { Image, useImage } from "expo-image";
+import { Image, ImageSource } from "expo-image";
 import { cssInterop } from "nativewind";
 
 import { BasePostProps, OrgProps } from "@/utils/interfaces";
 import { sendInviteEmail } from "@/utils/api/azure";
 import { useGlobalContext } from "@/app/_layout";
+import DynamicImage from "../dynamicImage";
+import Carousel from "../Carousel";
 
 const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
 
-const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, title, imageUri, description, profileCache, userId, startDate, endDate, location, tags, permalink, iCalUid, iCalSequence }) => {
+const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, title, imageUrls, description, profileCache, userId, startDate, endDate, location, tags, permalink, iCalUid, iCalSequence }) => {
 
   const [isDescriptionShown, setIsDescriptionShown] = useState(false);
+  const [carouselIdx, setCarouselIdx] = useState(0);
 
+  const carouselSelectionIndication = useMemo(() => {
+    const selection = Array(imageUrls.length).fill(false) as boolean[];
+    selection[carouselIdx] = true;
+    return selection;
+  }, [carouselIdx]);
   const { width } = useWindowDimensions();
-  const imageRef = useRef<View | null>(null);
+  const carouselContainerRef = useRef<View | null>(null);
+  const imgSourcesRef = useRef<ImageSource[]>([]);
   const router = useRouter();
   const { user } = useGlobalContext();
-  const imageSource = useImage(imageUri);
+  
+  useEffect(() => {
+    Promise.all(imageUrls.map(async (imgUrl) => await Image.loadAsync(imgUrl))).then((imgSources) => { imgSourcesRef.current = imgSources; })
+  }, []);
 
   const configureAnimation = useMemo(() => {
     return () => {
@@ -38,19 +50,25 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, tit
     <View className="mb-8">
       <View className="mx-2 overflow-hidden">
         <Pressable onPress={() => {
-          if (zoomIdx !== null || imageSource === null) return;
-          imageRef.current?.measure((_, __, ___, _____, pageX, pageY) => {
+          if (zoomIdx !== null || imgSourcesRef.current.length === 0) return;
+          if (carouselIdx === undefined) return;
+          carouselContainerRef.current?.measure((_, __, ___, _____, pageX, pageY) => {
             setZoomImageData({
               idx: idx,
               startX: pageX,
               startY: pageY,
               size: width - 16,
-              imageSource: imageSource,
+              imageSource: imgSourcesRef.current[carouselIdx],
             });
           });
         }}>
-          <View ref={imageRef}>
-            <Image className="rounded-md" style={{ width: width - 16, height: width - 16 }} source={{ uri: imageUri }} />
+          <View ref={carouselContainerRef}>
+          {/* <DynamicImage key={idx} imageUri={imageUrls[0]} width={width - 16} /> */}
+            <Carousel carouselIdx={carouselIdx} setCarouselIdx={setCarouselIdx}>
+              {imageUrls.map((url, idx) => (
+                <DynamicImage key={idx} imageUri={url} width={width - 16} />
+              ))}
+            </Carousel>
           </View>
         </Pressable>
         <TouchableOpacity
@@ -76,7 +94,7 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, tit
         <TouchableOpacity
           className="absolute bottom-0 left-0 p-2"
           onPress={() => {
-            sendInviteEmail(user.azureAccessToken, title, description, [{ email: user.email, name: user.name }], startDate, endDate, location, imageUri, iCalUid, iCalSequence, true);
+            sendInviteEmail(user.azureAccessToken, title, description, [{ email: user.email, name: user.name }], startDate, endDate, location, imageUrls[0], iCalUid, iCalSequence, true);
           }}
         >
           <View className="rounded-full p-2 mr-3 mt-3 flex-row items-center bg-appBackground2/20">
@@ -88,6 +106,19 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, tit
             />
           </View>
         </TouchableOpacity>
+        {carouselSelectionIndication.length > 1 &&
+          <View className="absolute bottom-0 mb-4 left-0 w-full items-center justify-center flex-row gap-[2]">
+            {carouselSelectionIndication.map((isSelected, idx) =>
+              <Icon
+                key={idx}
+                color={colors.appPrimary}
+                name={isSelected ? "radio-button-checked" : "radio-button-unchecked"}
+                size={isSelected ? 10 : 8}
+                type="material"
+              />
+            )}
+          </View>
+        }
         {description !== null &&
           <TouchableOpacity
             className="absolute flex-row right-0 bottom-0 p-2"

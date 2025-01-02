@@ -2,6 +2,7 @@ import { FirebaseFirestoreTypes } from "@react-native-firebase/firestore";
 import { ImageSource } from "expo-image";
 import { ReactNode } from "react";
 import { TouchableOpacityProps, ViewProps } from "react-native";
+import { PanGesture } from "react-native-gesture-handler";
 import { StackAnimationTypes } from "react-native-screens";
 
 export type IsLoggedIn = "yes" | "no" | "partial" | "unknown";
@@ -76,8 +77,7 @@ export interface IgPostData {
   igMediaProductType: "AD" | "FEED" | "STORY" | "REELS";
   igMediaType: "CAROUSEL_ALBUM" | "IMAGE" | "VIDEO";
   igPermalink: string;
-  igThumbnailUrl: string | null;
-  igMediaUrl: string;
+  igMediaUrls: string[];
 }
 
 export interface GathrPostData {
@@ -85,7 +85,7 @@ export interface GathrPostData {
   igUserId: string;
   title: string;
   description: string | null;
-  imageUrl: string;
+  imageUrls: string[];
   startDate: number;
   endDate: number;
   location: string;
@@ -111,7 +111,7 @@ export interface BasePostExternalProps {
   profileCache: IgProfileCacheItem;
   userId: string;
   title: string;
-  imageUri: string;
+  imageUrls: string[];
   description: string | null;
   startDate: Date;
   endDate: Date;
