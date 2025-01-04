@@ -7,6 +7,7 @@ import { useGlobalContext } from "./_layout";
 import { IsLoggedIn } from "@/utils/interfaces";
 import { setUserFromAuthUser } from "@/utils/user";
 import { refreshAzureToken } from "@/utils/api/azure";
+import { InstagramProfileCache } from "@/utils/cache";
 
 export default function App() {
 
@@ -15,7 +16,8 @@ export default function App() {
   useEffect(() => {
     const prepareApp: () => Promise<IsLoggedIn> = async () => {
       const user = auth().currentUser;
-      if (user === null) { return "no"; }
+      if (user === null || user.email === null) return "no";
+      InstagramProfileCache.setEmail(user.email);
       const azureTokenResponse = await refreshAzureToken();
       await setUserFromAuthUser(user, setUser, azureTokenResponse);
       setNavigationAnimation("fade");

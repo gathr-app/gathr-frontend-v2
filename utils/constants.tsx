@@ -130,3 +130,5 @@ export const tags = [
   "Party",
   "Meet People"
 ];
+
+export const FEED_IMAGE_MAX_ASPECT_RATIO = 1.5;

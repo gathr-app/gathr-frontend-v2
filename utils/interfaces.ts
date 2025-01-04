@@ -146,6 +146,8 @@ export interface IgProfileCacheItem {
   bio: string | null;
   name: string | null;
   profilePicUrl: string | null;
+  memberCount: number;
+  isMember: boolean;
 }
 
 export interface IcsParticipant {

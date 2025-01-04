@@ -16,11 +16,10 @@ import { setUserFromAuthUser } from "@/utils/user";
 import { Icon } from "@rneui/themed";
 import { showAlert } from "@/utils/helpers";
 import { ScrollView } from "react-native-gesture-handler";
+import { InstagramMemberListCache } from "@/utils/cache";
 
 const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
-
-const igPostLoader = new IgPostLoader();
 
 const Create = () => {
 
@@ -36,22 +35,23 @@ const Create = () => {
   const [isIgLoginLoading, setIsIgLoginLoading] = useState(false);
 
   const loadIgPosts = () => {
-    if (igPostLoader.isLoading || igPostLoader.noMoreLeft) { return; }
+    if (IgPostLoader.isLoading || IgPostLoader.noMoreLeft) { return; }
     setIsIgFetchLoading(true);
-    igPostLoader.getPosts().then(() => {
-      setPostData(igPostLoader.postData);
+    IgPostLoader.getPosts().then(() => {
+      setPostData(IgPostLoader.postData);
       setIsIgFetchLoading(false);
     });
   }
 
   useEffect(() => {
     if (user.igUserId === null || user.igToken === null) { return; }
-    igPostLoader.setCredentials(user.igUserId, user.igToken);
+    InstagramMemberListCache.setIgId(user.igUserId);
+    IgPostLoader.setCredentials(user.igUserId, user.igToken);
     loadIgPosts();
   }, [user.igUserId]);
   useEffect(() => {
     if (tempData.writePostFlag) {
-      setPostData(igPostLoader.postData);
+      setPostData(IgPostLoader.postData);
       let message;
       if (tempData.writePostFlag === "delete") {
         message = "Event successfully canceled";
@@ -64,12 +64,6 @@ const Create = () => {
       delete tempData.writePostFlag;
     }
   }, [isFocused]);
-  useEffect(() => {
-    tempData.igPostLoader = igPostLoader;
-    return () => {
-      delete tempData.igPostLoader;
-    };
-  }, []);
 
   return (
     <View className="bg-appBackground flex-1">
@@ -148,9 +142,11 @@ const Create = () => {
               }
             </View>
             {isIgFetchLoading &&
-              <Spinner className="mx-auto mt-4" />
+              <View className="h-10 mb-2">
+                <Spinner />
+              </View>
             }
-            {!isIgFetchLoading && !igPostLoader.noMoreLeft &&
+            {!isIgFetchLoading && !IgPostLoader.noMoreLeft &&
               <TouchableOpacity
                 onPress={() => { loadIgPosts(); }}
                 className="h-10 bg-appForeground rounded-md items-center mx-2 mb-2"

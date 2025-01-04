@@ -16,3 +16,15 @@ export const onboardUser = async (major: string, gradYear: string, tags: string[
     return false;
   }
 };
+
+export const joinLeaveOrg = async (isJoining: boolean, on: string): Promise<boolean> => {
+  const functions = getFunctions();
+  const joinLeaveOrgFunc = httpsCallable(functions, isJoining ? "joinOrg" : "leaveOrg");
+  try {
+    await joinLeaveOrgFunc({ on });
+    return true;
+  } catch (error) {
+    handleError(error);
+    return false;
+  }
+};

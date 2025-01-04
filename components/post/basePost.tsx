@@ -3,7 +3,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "@rneui/themed";
 import { useRouter } from "expo-router";
 import { Image, ImageSource } from "expo-image";
-import { cssInterop } from "nativewind";
+import * as Haptics from "expo-haptics";
 
 import { BasePostProps, OrgProps } from "@/utils/interfaces";
 import { sendInviteEmail } from "@/utils/api/azure";
@@ -63,7 +63,6 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, tit
           });
         }}>
           <View ref={carouselContainerRef}>
-          {/* <DynamicImage key={idx} imageUri={imageUrls[0]} width={width - 16} /> */}
             <Carousel carouselIdx={carouselIdx} setCarouselIdx={setCarouselIdx}>
               {imageUrls.map((url, idx) => (
                 <DynamicImage key={idx} imageUri={url} width={width - 16} />
@@ -94,6 +93,7 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, tit
         <TouchableOpacity
           className="absolute bottom-0 left-0 p-2"
           onPress={() => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
             sendInviteEmail(user.azureAccessToken, title, description, [{ email: user.email, name: user.name }], startDate, endDate, location, imageUrls[0], iCalUid, iCalSequence, true);
           }}
         >

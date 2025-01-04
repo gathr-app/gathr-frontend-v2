@@ -6,6 +6,7 @@ import { useRouter } from "expo-router";
 import { Icon } from "@rneui/themed";
 import ContextMenu from "react-native-context-menu-view";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import * as Haptics from "expo-haptics";
 
 import { useGlobalContext } from "../_layout";
 import { TagsPill } from "@/components/interestsPill";
@@ -15,6 +16,8 @@ import { tags } from "@/utils/constants";
 import { IgGathrPostData } from "@/utils/interfaces";
 import { createOrUpdatePost, deletePost } from "@/utils/api/feed";
 import { IgPostLoader } from "@/utils/api/instagram";
+import { sendInviteEmail } from "@/utils/api/azure";
+import { InstagramMemberListCache } from "@/utils/cache";
 
 const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
@@ -27,10 +30,7 @@ const CreatePostFromIg = () => {
   const { tempData, navigationDismissDisabled, setNavigationDismissDisabled, user } = useGlobalContext();
   const { igUserId } = user;
   if (igUserId === null) { return <></>; }
-  const { postData, igPostLoader } = tempData as {
-    postData: IgGathrPostData,
-    igPostLoader: IgPostLoader,
-  };
+  const { postData } = tempData as { postData: IgGathrPostData };
   const { igPostData, gathrPostData } = postData
   const { igId, igCaption, igMediaUrls, igPermalink } = igPostData;
   if (!igId) { return <></>; }
@@ -106,9 +106,10 @@ const CreatePostFromIg = () => {
                 [
                   { text: "Do Not Cancel", onPress: () => { }, style: "cancel" },
                   { text: "Cancel", onPress: () => {
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
                     setNavigationDismissDisabled(true);
                     deletePost(igId).then(() => {
-                      const newPosts: IgGathrPostData[] = igPostLoader.postData.map((post) => {
+                      const newPosts: IgGathrPostData[] = IgPostLoader.postData.map((post) => {
                         if (post.igPostData.igId === igId) {
                           return {
                             igPostData: post.igPostData,
@@ -117,7 +118,7 @@ const CreatePostFromIg = () => {
                         }
                         return post;
                       });
-                      igPostLoader.postData = newPosts;
+                      IgPostLoader.postData = newPosts;
                       tempData.writePostFlag = "delete";
                       router.dismiss();
                       setNavigationDismissDisabled(false);
@@ -205,10 +206,18 @@ const CreatePostFromIg = () => {
           disabled={isPostButtonDisabled || navigationDismissDisabled}
           text={gathrPostData === null ? "Post" : "Update"}
           action={async () => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
             setNavigationDismissDisabled(true);
             const selectedTags = tags.filter((_, idx) => tagSelectionState[idx]);
-            await createOrUpdatePost(gathrPostData === null ? "create" : "update", igId, eventTitle, igCaption, igMediaUrls, startDate.getTime(), endDate.getTime(), location, selectedTags, igPermalink);
-            const newPosts: IgGathrPostData[] = igPostLoader.postData.map((post) => {
+            const newRsvpCount = postData.gathrPostData?.rsvpCount ?? 0;
+            const newIcalSequence = (postData.gathrPostData?.iCalSequence ?? 0) + 1;
+            const newIcalUuid = postData.gathrPostData
+            const memberList = await InstagramMemberListCache.getMemberList();
+            const recipients = memberList.map((email) => ({ name: email, email: email })); // no need to expose name
+            const iCalUid = await createOrUpdatePost(gathrPostData === null ? "create" : "update", igId, eventTitle, igCaption, igMediaUrls, startDate.getTime(), endDate.getTime(), location, selectedTags, igPermalink);
+            if (iCalUid === "") return;
+            if (memberList.length !== 0) await sendInviteEmail(user.azureAccessToken, eventTitle, igCaption, recipients, startDate, endDate, location, igMediaUrls[0], iCalUid, newIcalSequence, true);
+            const newPosts: IgGathrPostData[] = IgPostLoader.postData.map((post) => {
               if (post.igPostData.igId === igId) {
                 return {
                   igPostData: post.igPostData,
@@ -223,14 +232,14 @@ const CreatePostFromIg = () => {
                     location: location,
                     tags: selectedTags,
                     permalink: igPermalink,
-                    rsvpCount: 0, // fake value to silence ts, since never accessed on create page
-                    iCalSequence: 0, // fake value
+                    rsvpCount: newRsvpCount,
+                    iCalSequence: newIcalSequence,
                   },
                 }
               }
               return post;
             });
-            igPostLoader.postData = newPosts;
+            IgPostLoader.postData = newPosts;
             tempData.writePostFlag = gathrPostData === null ? "create" : "update";
             router.dismiss();
             setNavigationDismissDisabled(false);

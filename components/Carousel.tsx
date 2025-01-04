@@ -16,12 +16,11 @@ const Carousel: React.FC<{ children: React.ReactNode, carouselIdx: number, setCa
 
   const gesture = Gesture.Pan()
     .onBegin((evt) => {
-      // Record the initial touch location
       isInitiallyHorizontal.value = "unknown";
       initialTouchLocation.value = { x: evt.x, y: evt.y };
     })
     .onTouchesMove((evt, state) => {
-      if (!initialTouchLocation.value || !evt.changedTouches.length) {
+      if (!initialTouchLocation.value || !evt.changedTouches.length || initialTouchLocation.value.x < 10) { // sanity check and don't block navigation swipe dismiss
         state.fail();
         return;
       }
@@ -54,7 +53,6 @@ const Carousel: React.FC<{ children: React.ReactNode, carouselIdx: number, setCa
         newIndex = carouselIdx - 1; // Swipe right to previous slide
       }
 
-      // Update the current index using runOnJS
       if (newIndex !== carouselIdx) {
         runOnJS(updateCurrentIndex)(newIndex);
       }
@@ -69,6 +67,8 @@ const Carousel: React.FC<{ children: React.ReactNode, carouselIdx: number, setCa
   const animatedStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: translateX.value }],
   }));
+
+  if (totalSlides === 1) return React.Children.toArray(children)[0];
 
   return (
     <GestureDetector gesture={gesture}>

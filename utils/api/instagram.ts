@@ -38,40 +38,29 @@ export const unlinkInstagram: (authUser: FirebaseAuthTypes.User) => Promise<void
 }
 
 export class IgPostLoader {
-  nextUrl: string | null;
-  noMoreLeft: boolean;
-  batchSize: number;
-  postData: IgGathrPostData[];
-  isLoading: boolean;
-  igUserId: string;
-  igToken: string;
-  firestore: FirebaseFirestoreTypes.Module
+  static nextUrl: string | null = null;
+  static noMoreLeft = false;
+  static batchSize = 9;
+  static postData: IgGathrPostData[] = [];
+  static isLoading = false;
+  static igUserId = "";
+  static igToken = "";
+  static firestore = getFirestore();
 
-  constructor() {
-    this.nextUrl = null;
-    this.batchSize = 9;
-    this.noMoreLeft = false;
-    this.postData = [];
-    this.isLoading = false;
-    this.igUserId = "";
-    this.igToken = "";
-    this.firestore = getFirestore();
-  };
-
-  isInactive() {
+  static isInactive() {
     return this.igUserId === "" || this.igToken === "";
   }
 
-  setCredentials(igUserId: string, igToken: string) {
+  static setCredentials(igUserId: string, igToken: string) {
     this.igUserId = igUserId;
     this.igToken = igToken;
   }
 
-  paginateMediaUrl() {
+  static paginateMediaUrl() {
     return `https://graph.instagram.com/v20.0/${this.igUserId}/media?limit=${this.batchSize}&fields=id,caption,media_product_type,media_type,media_url,permalink,thumbnail_url,children{id,media_type,media_url,thumbnail_url}&access_token=${this.igToken}`;
   };
 
-  async getPosts(): Promise<void> {
+  static async getPosts(): Promise<void> {
 
     const fetchGathrPostData: (mediaId: string) => Promise<GathrPostData | null> = async (mediaId) => {
       const snapshot = await this.firestore.collection("posts").where("igMediaId", "==", mediaId).get();

@@ -2,7 +2,6 @@ import { getItemAsync, setItemAsync } from "expo-secure-store";
 import { refreshAsync, fetchDiscoveryAsync } from "expo-auth-session";
 import { azure } from "@/utils/constants";
 import { TokenResponse } from "expo-auth-session";
-import * as ics from "ics";
 import { createMimeText, handleError } from "../helpers";
 import { IcsParticipant } from "../interfaces";
 
