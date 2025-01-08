@@ -46,6 +46,7 @@ const Create = () => {
   useEffect(() => {
     if (user.igUserId === null || user.igToken === null) { return; }
     InstagramMemberListCache.setIgId(user.igUserId);
+    IgPostLoader.reset();
     IgPostLoader.setCredentials(user.igUserId, user.igToken);
     loadIgPosts();
   }, [user.igUserId]);

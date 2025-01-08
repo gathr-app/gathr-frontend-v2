@@ -6,7 +6,7 @@ import { PossiblyDisabledButtonProps } from "@/utils/interfaces";
 const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
 
-const PossiblyDisabledButton: React.FC<PossiblyDisabledButtonProps> = ({ disabled, text, action, className }) => {
+const PossiblyDisabledButton: React.FC<PossiblyDisabledButtonProps> = ({ disabled, text, action, isDanger=false, className }) => {
   const [isProcessing, setIsProcessing] = useState(false);
 
   const animatedOpacity = useRef(new Animated.Value(disabled ? 0.8 : 1)).current;
@@ -28,7 +28,7 @@ const PossiblyDisabledButton: React.FC<PossiblyDisabledButtonProps> = ({ disable
 
   const interpolatedBackgroundColor = animatedBackgroundColor.interpolate({
     inputRange: [0, 1],
-    outputRange: [colors.appForeground, colors.appSecondary],
+    outputRange: [isDanger ? colors.appDanger : colors.appForeground, colors.appSecondary],
   });
 
   return (

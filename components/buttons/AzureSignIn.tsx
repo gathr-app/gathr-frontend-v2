@@ -1,10 +1,8 @@
-import { View, Text, Pressable } from "react-native"
+import { Text, TouchableOpacity } from "react-native"
 import React, { useState } from "react"
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useRouter } from "expo-router";
 import { Spinner } from "@/components/progress";
 import { Icon } from "@rneui/themed";
-import * as WebBrowser from "expo-web-browser";
 import {
   exchangeCodeAsync,
   makeRedirectUri,
@@ -16,15 +14,15 @@ import { azure } from "@/utils/constants";
 import { useGlobalContext } from "@/app/_layout";
 import { handleError } from "@/utils/helpers";
 import { setItemAsync } from "expo-secure-store";
+import { getCalendarPermissionsAsync, PermissionStatus } from "expo-calendar";
 const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
 
 const AzureSignIn = () => {
 
   const [isLoading, setIsLoading] = useState(false);
-  const [isPressed, setIsPressed] = useState(false);
   const router = useRouter();
-  const { setUser } = useGlobalContext();
+  const { setUser, setIsLoggedIn } = useGlobalContext();
 
   const discovery = useAutoDiscovery(
     `https://login.microsoftonline.com/${azure.TENANT_ID}/v2.0`,
@@ -35,10 +33,6 @@ const AzureSignIn = () => {
   });
   const clientId = azure.CLIENT_ID;
 
-  // We store the JWT in here
-  const [token, setToken] = useState<string | null>(null);
-
-  // Request
   const [request, , promptAsync] = useAuthRequest(
     {
       clientId,
@@ -52,7 +46,7 @@ const AzureSignIn = () => {
   );
 
   return (
-    <Pressable
+    <TouchableOpacity
       disabled={!request || isLoading}
       onPress={() => {
         const handleAsync = async () => {
@@ -83,21 +77,27 @@ const AzureSignIn = () => {
                 azureRefreshToken,
               }));
               await setItemAsync("azureRefreshToken", azureRefreshToken);
-              router.push("userOnboarding2");
+              const { status } = await getCalendarPermissionsAsync();
+              if (status === PermissionStatus.UNDETERMINED) {
+                router.push("userOnboarding2");
+              } else {
+                setIsLoggedIn("yes");
+              }
             } else {
               throw new Error(codeResponse.type);
             }
-          } catch (error) {
+          } catch (error_) {
+            const error = error_ as Error;
+            if (error.message === "cancel" || error.message === "error") { // retarded error messages by Microsoft
+              return;
+            }
             handleError(error);
-          } finally {
             setIsLoading(false);
           }
         };
         handleAsync();
       }}
-      onPressIn={() => { setIsPressed(true); }}
-      onPressOut={() => { setIsPressed(false); }}
-      className={`relative flex-row mb-4 w-4/5 bg-appForeground h-12 rounded-md items-center mx-auto ${isPressed ? "opacity-70" : ""}`}
+      className="relative flex-row mb-4 w-4/5 bg-appForeground h-12 rounded-md items-center mx-auto"
     >
       {isLoading ?
         <Spinner /> :
@@ -112,7 +112,7 @@ const AzureSignIn = () => {
           <Text className="text-appPrimary m-auto">Connnect Calendar</Text>
         </>
       }
-    </Pressable>
+    </TouchableOpacity>
   )
 }
 

@@ -1,4 +1,4 @@
-import { View, Text, Pressable } from "react-native"
+import { View, Text, Pressable, TouchableOpacity } from "react-native"
 import React, { useState } from "react"
 import auth from "@react-native-firebase/auth";
 
@@ -14,11 +14,11 @@ const { colors } = tailwindConfig.theme.extend;
 const InstagramSignIn: React.FC<{ isLoading: boolean, setIsLoading: React.Dispatch<React.SetStateAction<boolean>> }> = ({ isLoading, setIsLoading }) => {
 
   const { setUser } = useGlobalContext();
-  const [isPressed, setIsPressed] = useState(false);
 
   return (
     <View className="w-screen">
-      <Pressable
+      <TouchableOpacity
+        disabled={isLoading}
         onPress={() => {
           const handleAsync = async () => {
             setIsLoading(true);
@@ -41,9 +41,7 @@ const InstagramSignIn: React.FC<{ isLoading: boolean, setIsLoading: React.Dispat
             auth().currentUser?.getIdTokenResult(true); // force token update for next app load
           });
         }}
-        onPressIn={() => { setIsPressed(true); }}
-        onPressOut={() => { setIsPressed(false); }}
-        className={`relative flex-row w-4/5 h-12 bg-appForeground rounded-md items-center mx-auto ${isPressed ? "opacity-70" : ""}`}
+        className="relative flex-row w-4/5 h-12 bg-appForeground rounded-md items-center mx-auto "
       >
         {isLoading ?
           <>
@@ -61,7 +59,7 @@ const InstagramSignIn: React.FC<{ isLoading: boolean, setIsLoading: React.Dispat
             <Text className="text-appPrimary mx-auto">Connect Instagram</Text>
           </>
         }
-      </Pressable>
+      </TouchableOpacity>
     </View>
   )
 }

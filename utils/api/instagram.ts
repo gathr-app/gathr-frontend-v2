@@ -51,6 +51,15 @@ export class IgPostLoader {
     return this.igUserId === "" || this.igToken === "";
   }
 
+  static reset() {
+    this.nextUrl = null;
+    this.noMoreLeft = false;
+    this.postData.length = 0;
+    this.isLoading = false;
+    this.igUserId = "";
+    this.igToken = "";
+  }
+
   static setCredentials(igUserId: string, igToken: string) {
     this.igUserId = igUserId;
     this.igToken = igToken;

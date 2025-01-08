@@ -10,11 +10,12 @@ import { sendInviteEmail } from "@/utils/api/azure";
 import { useGlobalContext } from "@/app/_layout";
 import DynamicImage from "../dynamicImage";
 import Carousel from "../Carousel";
+import { addEvent } from "@/utils/api/user";
 
 const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
 
-const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, title, imageUrls, description, profileCache, userId, startDate, endDate, location, tags, permalink, iCalUid, iCalSequence }) => {
+const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, title, imageUrls, description, profileCache, userId, startDate, endDate, location, tags, permalink, iCalUid, iCalSequence, otherAttendees }) => {
 
   const [isDescriptionShown, setIsDescriptionShown] = useState(false);
   const [carouselIdx, setCarouselIdx] = useState(0);
@@ -94,7 +95,8 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, tit
           className="absolute bottom-0 left-0 p-2"
           onPress={() => {
             Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
-            sendInviteEmail(user.azureAccessToken, title, description, [{ email: user.email, name: user.name }], startDate, endDate, location, imageUrls[0], iCalUid, iCalSequence, true);
+            sendInviteEmail("send_yourself", user.azureAccessToken, profileCache.username, userId, title, description, [user.email], startDate, endDate, location, imageUrls[0], iCalUid, iCalSequence, [], "");
+            addEvent(iCalUid);
           }}
         >
           <View className="rounded-full p-2 mr-3 mt-3 flex-row items-center bg-appBackground2/20">

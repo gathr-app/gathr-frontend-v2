@@ -3,7 +3,7 @@ import { useWindowDimensions } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, { useSharedValue, useAnimatedStyle, withTiming, Easing, runOnJS } from "react-native-reanimated";
 
-const Carousel: React.FC<{ children: React.ReactNode, carouselIdx: number, setCarouselIdx: React.Dispatch<React.SetStateAction<number>> }> = ({ children, carouselIdx, setCarouselIdx }) => {
+const Carousel: React.FC<{ children: React.ReactNode, carouselIdx: number, setCarouselIdx: React.Dispatch<React.SetStateAction<number>>, autoGap?: boolean }> = ({ children, carouselIdx, setCarouselIdx, autoGap=true }) => {
   const translateX = useSharedValue(0);
   const totalSlides = React.Children.count(children);
   const { width } = useWindowDimensions();
@@ -72,7 +72,7 @@ const Carousel: React.FC<{ children: React.ReactNode, carouselIdx: number, setCa
 
   return (
     <GestureDetector gesture={gesture}>
-      <Animated.View className="flex-row gap-4" style={animatedStyle}>
+      <Animated.View className={`flex-row ${autoGap ? "gap-4" : ""}`} style={animatedStyle}>
         {React.Children.map(children, (child, index) => (
           <Animated.View key={index}>
             {child}

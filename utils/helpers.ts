@@ -1,4 +1,5 @@
 import { Notifier, NotifierComponents } from "react-native-notifier";
+import { getRandomBytes } from "expo-crypto";
 import { IcsParticipant } from "./interfaces";
 
 const tailwindConfig = require("@/tailwind.config");
@@ -77,12 +78,17 @@ export const formatDate = (startDate: Date, endDate: Date): string => {
   }
 
   const part2 = `to ${part2Formatter.format(endDate)}`;
-  return `${part1} ${part2}`.replaceAll(" " ," "); // weird whitespace character for some reason
+  return `${part1} ${part2}`;
 };
 
 export const getUniversityDomain = (email: string) => email.split("@")[1];
 
-export const createMimeText = (eventTitle: string, description: string, start: Date, end: Date, organizer: IcsParticipant, invitees: IcsParticipant[], location: string, imageUrl: string, iCalUid: string, iCalSequence: number, autoAccept: boolean) => {
+export const createMimeText = (method: "create" | "update" | "delete" | "send_yourself", igId: string, eventTitle: string, description: string, start: Date, end: Date, organizer: IcsParticipant, invitees: string[], location: string, imageUrl: string, iCalUid: string, iCalSequence: number, updateMessage: string) => {
+
+  const generateBoundary = () => {
+    const randomBytes = getRandomBytes(16); // 16 bytes = 128 bits
+    return `----=_Part_${Buffer.from(randomBytes).toString("hex")}`;
+  };
 
   const foldIcsLines = (icsContent: string) => icsContent
     .split("\n")
@@ -100,70 +106,40 @@ export const createMimeText = (eventTitle: string, description: string, start: D
     })
     .join("\n"); // https://www.rfc-editor.org/rfc/rfc5545
 
-  const formatUtcDate = (date: Date) => {
-    return date.toISOString().replace(/[-:]/g, "").split(".")[0] + "Z";
-  };
+  const formatUtcDate = (date: Date) => date.toISOString().replace(/[-:]/g, "").split(".")[0] + "Z";
 
-  const getTimeZone = () => {
-    return Intl.DateTimeFormat().resolvedOptions().timeZone;
-  };
+  const getTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 
-  const escape = (str: string) => str.replaceAll("\n", "\\n").replaceAll(",", "\\,").replaceAll(";", "\\;").replaceAll("\\", "\\\\");
+  const escapeIcs = (str: string) => str
+    .replaceAll("\n", "\\n")
+    .replaceAll(",", "\\,")
+    .replaceAll(";", "\\;")
+    .replaceAll("\\", "\\\\");
+
+  const escapeHtml = (str: string) => str
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#039;");
+
+  const escapeMime = (str: string) => str
+    .replace(/[\r\n]/g, "") // Remove newlines
+    .replace(/[\x00-\x1F]/g, "") // Remove control characters
 
   const timeZone = getTimeZone();
   const now = new Date();
   const formattedInvitees = invitees.map((invitee) =>
-    `ATTENDEE;CUTYPE=INDIVIDUAL;ROLE=REQ-PARTICIPANT;PARTSTAT=${autoAccept ? "ACCEPTED" : "NEEDS-ACTION"};RSVP=${autoAccept ? "FALSE" : "TRUE"};CN=${escape(invitee.name)}:mailto:${invitee.email}`
+    `ATTENDEE;CUTYPE=INDIVIDUAL;ROLE=REQ-PARTICIPANT;PARTSTAT=NEEDS-ACTION;RSVP=TRUE;CN=${escapeIcs(invitee)}:mailto:${invitee}`
   ).join("\n");
-  const formattedRecipients = invitees.map((invitee) => invitee.email).join(", ");
+  const formattedRecipients = invitees.join(",");
 
-  const icsText = `BEGIN:VCALENDAR
-PRODID:-//Marchforth Corporation//Gathr//EN
-VERSION:2.0
-CALSCALE:GREGORIAN
-METHOD:REQUEST
-BEGIN:VTIMEZONE
-TZID:${timeZone}
-END:VTIMEZONE
-BEGIN:VEVENT
-DTSTART:${formatUtcDate(start)}
-DTEND:${formatUtcDate(end)}
-DTSTAMP:${formatUtcDate(now)}
-ORGANIZER;CN=${escape(organizer.name)}:mailto:${organizer.email}
-UID:${iCalUid}@getgathr.app
-${formattedInvitees}
-CREATED:${formatUtcDate(now)}
-DESCRIPTION:${escape(description)}
-LAST-MODIFIED:${formatUtcDate(now)}
-LOCATION:${escape(location)}
-SEQUENCE:${iCalSequence}
-STATUS:CONFIRMED
-SUMMARY:${escape(eventTitle)}
-TRANSP:OPAQUE
-BEGIN:VALARM
-ACTION:DISPLAY
-DESCRIPTION:This is an event reminder
-TRIGGER:-P0DT0H30M0S
-END:VALARM
-END:VEVENT
-END:VCALENDAR`
+  const outerBoundary = generateBoundary();
+  const innerBoundary = generateBoundary();
 
-  return `From: ${organizer.email}
-To: ${formattedRecipients}
-Subject: Test Message
-Content-Type: multipart/mixed;
-	boundary="_004_TYZPR04MB698173FD002152D5ADB8FB47C8BCATYZPR04MB6981apcp_"
-MIME-Version: 1.0
+  const subject = `${method === "delete" ? "Canceled" : organizer.name} - ${eventTitle}`;
 
---_004_TYZPR04MB698173FD002152D5ADB8FB47C8BCATYZPR04MB6981apcp_
-Content-Type: multipart/alternative;
-	boundary="_000_TYZPR04MB698173FD002152D5ADB8FB47C8BCATYZPR04MB6981apcp_"
-
---_000_TYZPR04MB698173FD002152D5ADB8FB47C8BCATYZPR04MB6981apcp_
-Content-Type: text/html; charset="iso-8859-1"
-Content-Transfer-Encoding: base64
-
-${Buffer.from(`<!DOCTYPE html>
+  const htmlContent = `<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
@@ -241,13 +217,15 @@ ${Buffer.from(`<!DOCTYPE html>
                     <table role="presentation" cellspacing="0" cellpadding="0" style="border-collapse:collapse; width:100%;">
                         <tr>
                             <td style="width:50%; padding-left:10px; padding-right:10px; vertical-align:middle;">
-                                <img src="${imageUrl}" alt="Example Image" />
+                                <img src="${imageUrl}" alt="Event Image" />
                             </td>
                             <td style="width:50%; padding:10px; vertical-align:middle;">
-                                <h2>${organizer.name} - ${eventTitle}</h2>
+                                <h2>${escapeHtml(subject)}</h2>
                                 <span style="color: #333;">${formatDate(start, end)}</span>
-                                <div style="height: 10px;"></div>
-                                <span style="color: #555;">Click on <i>Accept</i> or <i>Decline</i> to let them know if you're coming!</span>
+                                ${method !== "delete" ? `
+                                  <div style="height: 10px;"></div>
+                                  <span style="color: #555;">Click on <i>Accept</i> or <i>Decline</i> to let them know if you're coming!</span>
+                                ` : ""}
                             </td>
                         </tr>
                     </table>
@@ -255,28 +233,77 @@ ${Buffer.from(`<!DOCTYPE html>
             </tr>
             <tr>
                 <td class="content">
-                    <p>${description.replaceAll("\n", "<br>")}</p>
+                    <p>${updateMessage.trim() === "" ? escapeHtml(description).replaceAll("\n", "<br>") : escapeHtml(updateMessage).replaceAll("\n", "<br>")}</p>
                 </td>
             </tr>
             <tr>
                 <td class="footer">
-                    <p>123 Main Street<br />Main City, USA 00000</p>
-                    <p><a href="#">Unsubscribe</a></p>
+                    <p>Powered by&nbsp;<a href="https://getgathr.app">Gathr</a></p>
+                    <p><a href="https://getgathr.app/app/unsubscribe?org=${igId}">Unsubscribe</a></p>
                 </td>
             </tr>
         </table>
     </div>
 </body>
-</html>`).toString("base64")}
+</html>`
 
---_000_TYZPR04MB698173FD002152D5ADB8FB47C8BCATYZPR04MB6981apcp_
-Content-Type: text/calendar; charset="utf-8"; method=REQUEST
+  const icsText = `BEGIN:VCALENDAR
+PRODID:-//Marchforth Corporation//Gathr//EN
+VERSION:2.0
+CALSCALE:GREGORIAN
+METHOD:${method === "delete" ? "CANCEL" : "REQUEST"}
+BEGIN:VTIMEZONE
+TZID:${timeZone}
+END:VTIMEZONE
+BEGIN:VEVENT
+X-MICROSOFT-DISALLOW-COUNTER:TRUE
+DTSTART:${formatUtcDate(start)}
+DTEND:${formatUtcDate(end)}
+DTSTAMP:${formatUtcDate(now)}
+ORGANIZER;CN=${escapeIcs(organizer.name)}:mailto:${organizer.email}
+UID:${iCalUid}@getgathr.app
+${formattedInvitees}
+CREATED:${formatUtcDate(now)}
+X-ALT-DESC;FMTTYPE=text/html:${escapeIcs(htmlContent)}
+LAST-MODIFIED:${formatUtcDate(now)}
+LOCATION:${escapeIcs(location)}
+SEQUENCE:${iCalSequence}
+STATUS:${method === "delete" ? "CANCELLED" : "CONFIRMED"}
+SUMMARY:${escapeIcs(eventTitle)}
+TRANSP:OPAQUE
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:This is an event reminder
+TRIGGER:-P0DT0H30M0S
+END:VALARM
+END:VEVENT
+END:VCALENDAR`
+
+  return `From: ${organizer.email}
+To: ${formattedRecipients}
+Subject: ${escapeMime(subject)}
+Content-Type: multipart/mixed;
+	boundary="${outerBoundary}"
+MIME-Version: 1.0
+
+--${outerBoundary}
+Content-Type: multipart/alternative;
+	boundary="${innerBoundary}"
+
+--${innerBoundary}
+Content-Type: text/html; charset="utf-8"
+Content-Transfer-Encoding: base64
+
+${Buffer.from(htmlContent).toString("base64")}
+
+--${innerBoundary}
+Content-Type: text/calendar; charset="utf-8"; method=${method === "delete" ? "CANCEL" : "REQUEST"}
 Content-Transfer-Encoding: base64
 
 ${Buffer.from(foldIcsLines(icsText)).toString("base64")}
 
---_000_TYZPR04MB698173FD002152D5ADB8FB47C8BCATYZPR04MB6981apcp_--
+--${innerBoundary}--
 
---_004_TYZPR04MB698173FD002152D5ADB8FB47C8BCATYZPR04MB6981apcp_--
+--${outerBoundary}--
 `;
 };

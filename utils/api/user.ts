@@ -28,3 +28,13 @@ export const joinLeaveOrg = async (isJoining: boolean, on: string): Promise<bool
     return false;
   }
 };
+
+export const addEvent = async (iCalUid: string) => {
+  const functions = getFunctions();
+  const addEventFunc = httpsCallable(functions, "addEvent");
+  try {
+    await addEventFunc({ iCalUid });
+  } catch (error) {
+    handleError(error);
+  }
+};

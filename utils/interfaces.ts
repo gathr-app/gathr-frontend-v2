@@ -94,6 +94,7 @@ export interface GathrPostData {
   rsvpCount: number;
   createdAt?: FirebaseFirestoreTypes.Timestamp;
   iCalSequence: number;
+  otherAttendees: string[];
 }
 
 export interface IgGathrPostData {
@@ -120,6 +121,7 @@ export interface BasePostExternalProps {
   permalink: string;
   iCalUid: string;
   iCalSequence: number;
+  otherAttendees: string[];
 }
 
 export interface BasePostProps extends BasePostInternalProps, BasePostExternalProps {}
@@ -164,4 +166,5 @@ export interface PossiblyDisabledButtonProps extends ViewProps {
   text: string;
   disabled: boolean;
   action: () => Promise<void>;
+  isDanger?: boolean;
 }

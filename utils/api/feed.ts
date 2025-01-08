@@ -83,6 +83,7 @@ export class GathrPostLoader {
         permalink: postItem.postData.permalink,
         iCalUid: postItem.docId,
         iCalSequence: postItem.postData.iCalSequence,
+        otherAttendees: postItem.postData.otherAttendees,
       }));
       this.postPropsList = [...this.postPropsList, ...newPosts];
     } catch (error) {
@@ -97,7 +98,8 @@ export const createOrUpdatePost = async (method: "create" | "update", igId: stri
   const functions = getFunctions();
   const createUpdatePostFunc = httpsCallable(functions, `${method}Post`);
   try {
-    return await createUpdatePostFunc({ igId, title, description, imageUrls, startDate, endDate, location, tags, permalink }) as unknown as string;
+    const res = await createUpdatePostFunc({ igId, title, description, imageUrls, startDate, endDate, location, tags, permalink }) as { data: string };
+    return res.data;
   } catch (error) {
     handleError(error);
     return "";
@@ -108,7 +110,8 @@ export const deletePost = async (igId: string): Promise<string> => {
   const functions = getFunctions();
   const deletePostFunc = httpsCallable(functions, "deletePost");
   try {
-    return await deletePostFunc({ igId }) as unknown as string;
+    const res = await deletePostFunc({ igId }) as { data: string };
+    return res.data;
   } catch (error) {
     handleError(error);
     return "";

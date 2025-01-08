@@ -31,21 +31,24 @@ export const refreshAzureToken: () => Promise<TokenResponse | null> = async () =
   }
 };
 
-export const sendInviteEmail = async (tok: string | null, title: string, description: string | null, recipients: IcsParticipant[], startDate: Date, endDate: Date, location: string, imageUrl: string, iCalUid: string, iCalSequence: number, autoAccept: boolean) => {
+export const sendInviteEmail = async (method: "create" | "update" | "delete" | "send_yourself", tok: string | null, orgName: string, igId: string, title: string, description: string | null, recipients: string[], startDate: Date, endDate: Date, location: string, imageUrl: string, iCalUid: string, iCalSequence: number, otherAttendees: string[], updateMessage: string) => {
   try {
-    const now = new Date();
+    const allRecipients = [...new Set([...recipients, ...otherAttendees])];
+    if (allRecipients.length === 0) return;
     const mimeText = createMimeText(
+      method,
+      igId,
       title,
       description ?? "",
       startDate,
       endDate,
-      { name: "Gathr Events", email: "rajarithik1703@gmail.com" },//{ name: "Gathr Events", email: "gathr-events@proxiedmail.com" },
-      recipients,
+      { name: orgName, email: "gathr-events@proxiedmail.com" },
+      allRecipients,
       location,
       imageUrl,
       iCalUid,
       iCalSequence,
-      autoAccept
+      updateMessage
     );
     const resp = await fetch("https://graph.microsoft.com/v1.0/me/sendMail", {
       method: "POST",

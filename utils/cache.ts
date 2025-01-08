@@ -12,9 +12,12 @@ export class InstagramProfileCache {
 
   static async getProfileById(igId: string): Promise<IgProfileCacheItem> {
     if (this.userEmail === null) throw new Error("Email not initialized");
+    console.log(igId)
+    console.log(1)
     if (this.cache.hasOwnProperty(igId)) {
       return this.cache[igId];
     }
+    console.log(2)
     const firestore = getFirestore();
     const [profileDoc, memberSnapshot] = await Promise.all([
       firestore.collection("igProfileMappings").doc(igId).get(),
@@ -29,6 +32,7 @@ export class InstagramProfileCache {
       profilePicUrl: this.makePfpUrl(igId),
       isMember: !memberSnapshot.empty
     } as IgProfileCacheItem;
+    console.log(res)
     this.cache[igId] = res;
     return res;
   };

@@ -12,6 +12,7 @@ import { NotifierWrapper } from "react-native-notifier";
 import "@/utils/interopCssHelper";
 
 import "../global.css";
+import { InstagramProfileCache } from "@/utils/cache";
 
 const GlobalContext = createContext<GlobalContextProps | undefined>(undefined);
 
@@ -81,11 +82,17 @@ const RootLayout: React.FC = () => {
 
   useEffect(() => {
     const interval = setInterval(() => {
-      if (isLoggedIn !== "yes") { return; }
-      const tokenResponse = refreshAzureToken();
-      if (tokenResponse === null) {
-        setIsLoggedIn("partial");
-      }
+      refreshAzureToken().then((tokenResponse) => {
+        if (tokenResponse === null) {
+          setIsLoggedIn("partial");
+        } else {
+          setUser((current) => ({
+            ...current,
+            azureAccessToken: tokenResponse.accessToken,
+            azureRefreshToken: tokenResponse.refreshToken!,
+          }));
+        }
+      });
     }, 1000 * 60 * 5);
     return () => { clearInterval(interval); };
   }, []);
