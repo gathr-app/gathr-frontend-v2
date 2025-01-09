@@ -8,8 +8,9 @@ const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
 const tabs = [
   ["home", "home", "home"],
-  ["create", "add", "create"],
   ["search", "search", "search"],
+  ["create", "add", "create"],
+  ["calendar", "calendar-month", "calendar"],
   ["settings", "settings", "settings"]
 ];
 

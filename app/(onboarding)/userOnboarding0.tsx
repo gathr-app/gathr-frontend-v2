@@ -5,7 +5,7 @@ import React, { useMemo, useState } from "react";
 import { FixedSafeAreaView } from "@/components/fixedSafeAreaView";
 import { tags, majors } from "@/utils/constants";
 import { TagsPill } from "@/components/interestsPill";
-import Dropdown from "@/components/dropdown";
+import { Dropdown } from "@/components/dropdown";
 import { useGlobalContext } from "../_layout";
 import { useRouter } from "expo-router";
 import PossiblyDisabledButton from "@/components/buttons/PossiblyDisabledButton";

@@ -70,11 +70,10 @@ const CreatePostFromIg = () => {
   useEffect(() => () => {
     delete tempData.postData;
   }, []);
-  useEffect(() => {
-    AsyncStorage.setItem("userOnboardingComplete", "false");
-    deleteItemAsync("azureRefreshToken");
-    
-  }) // TODO: remove this
+  // useEffect(() => {
+  //   AsyncStorage.setItem("userOnboardingComplete", "false");
+  //   deleteItemAsync("azureRefreshToken");
+  // }) // TODO: remove this
 
   const setDate = (setDate: React.Dispatch<React.SetStateAction<Date>>, event: DateTimePickerEvent, date: Date | undefined) => {
     if (date !== undefined) {

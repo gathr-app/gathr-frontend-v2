@@ -1,5 +1,5 @@
-import { View, Text, Animated } from "react-native"
-import React, { useEffect, useMemo, useRef } from "react"
+import { View, Text, Animated, LayoutAnimation, TouchableOpacity, Pressable } from "react-native"
+import React, { useEffect, useMemo, useRef, useState } from "react"
 import ContextMenu from "react-native-context-menu-view";
 
 import { Icon } from "@rneui/themed";
@@ -7,10 +7,10 @@ import { Icon } from "@rneui/themed";
 const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
 
-const Dropdown: React.FC<{defaultText: string, options: string[], selectedIdx: null | number, setSelectedIdx: (value: number | null) => void, textPrefix?: string}> = ({ defaultText, options, selectedIdx, setSelectedIdx, textPrefix = "" }) => {
+export const Dropdown: React.FC<{ defaultText: string, options: string[], selectedIdx: null | number, setSelectedIdx: (value: number | null) => void, textPrefix?: string, isInvalid?: boolean }> = ({ defaultText, options, selectedIdx, setSelectedIdx, textPrefix = "", isInvalid=false }) => {
 
   const selectOptions = useMemo(() => options
-    .map((major, idx) => ({ title: major, selected: selectedIdx === null ? undefined : idx === selectedIdx })
+    .map((option, idx) => ({ title: option, selected: selectedIdx === null ? undefined : idx === selectedIdx })
   ), [selectedIdx]);
 
   const menuFocusAnimationValue = useRef(new Animated.Value(0)).current;
@@ -37,14 +37,11 @@ const Dropdown: React.FC<{defaultText: string, options: string[], selectedIdx: n
       }}
       onCancel={() => { menuFocusAnimate(false); }}
     >
-      <View
+      <Pressable
         className={`flex-1 flex-row px-2 py-1 rounded-md border ${selectedIdx === null ? "border-appSecondary" : "border-appPrimary"}`}
-        onStartShouldSetResponder={(e) => {
-          menuFocusAnimate(true);
-          return false;
-        }}
+        onPress={() => { menuFocusAnimate(true); }}
       >
-        <Text className={`${selectedIdx === null ? "text-appSecondary" : "text-appPrimary"} mr-auto text-lg`}>{selectedIdx === null ? defaultText : textPrefix + selectOptions[selectedIdx].title}</Text>
+        <Text className={`${isInvalid ? "text-appDanger" : selectedIdx === null ? "text-appSecondary" : "text-appPrimary"} mr-auto text-lg max-w-[90%] line-clamp-1 overflow-ellipsis`}>{selectedIdx === null ? defaultText : textPrefix + selectOptions[selectedIdx].title}</Text>
         <Animated.View style={{ transform: [{ rotate: iconRotation }] }}>
           <Icon
             color={selectedIdx === null ? colors.appSecondary : colors.appPrimary}
@@ -53,9 +50,96 @@ const Dropdown: React.FC<{defaultText: string, options: string[], selectedIdx: n
             type="material"
           />
         </Animated.View>
-      </View>
+      </Pressable>
     </ContextMenu>
   );
 };
 
-export default Dropdown;
+export const DropdownSet: React.FC<{ choices: string[], limit: number, onSelectionChange: (result: [string[], boolean]) => void }> = ({ choices, limit, onSelectionChange }) => {
+
+  const [selectedIndices, setSelectedIndices] = useState<(number | null)[]>([null]);
+  const uniqueSelections = useMemo(() => {
+    const selections: { [key: number]: number } = {};
+    for (const idx of selectedIndices) {
+      if (idx !== null) {
+        selections[idx] = (selections[idx] ?? 0) + 1;
+      }
+    }
+    return selections;
+  }, [selectedIndices]);
+
+  const addMajorChoice = () => {
+    if (selectedIndices.length === limit) { return; }
+    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    setSelectedIndices((current) => {
+      const currentCopy = [...current];
+      currentCopy.push(null);
+      return currentCopy;
+    });
+  };
+  const removeMajorChoice = () => {
+    if (selectedIndices.length === 1) { return; }
+    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    setSelectedIndices((current) => {
+      const currentCopy = [...current];
+      currentCopy.pop();
+      return currentCopy;
+    });
+  };
+  const setSelectedMajorIdxForIdx = (outerIdx: number, innerIdx: number | null) => {
+    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    setSelectedIndices((current) => {
+      const currentCopy = [...current];
+      currentCopy[outerIdx] = innerIdx;
+      return currentCopy;
+    })
+  };
+
+  useEffect(() => {
+    const noneAreNull = selectedIndices.every((item) => item !== null);
+    const isUnique = new Set(selectedIndices).size === selectedIndices.length;
+    const selection: string[] = [];
+    selectedIndices.forEach((idx) => {
+      if (idx !== null) selection.push(choices[idx]);
+    })
+    onSelectionChange([selection, noneAreNull && isUnique]);
+  }, [selectedIndices]);
+
+  return (
+    <View>
+      {selectedIndices.map((selectedMajorIndex, idx) =>
+        <View key={idx} className="mb-3 mx-2 flex-row">
+          <Dropdown
+            defaultText={`Major ${idx + 1}`}
+            options={choices}
+            selectedIdx={selectedMajorIndex}
+            setSelectedIdx={(val) => { setSelectedMajorIdxForIdx(idx, val); }}
+            isInvalid={selectedMajorIndex !== null && uniqueSelections[selectedMajorIndex] > 1}
+          />
+        </View>
+      )}
+      <View className="flex-row w-full px-3 mb-4">
+        {selectedIndices.length !== 5 && selectedIndices[selectedIndices.length - 1] !== null &&
+          <TouchableOpacity className="mr-auto">
+            <Text
+              className="text-appForeground"
+              onPress={addMajorChoice}
+            >
+              Add another
+            </Text>
+          </TouchableOpacity>
+        }
+        {selectedIndices.length !== 1 &&
+          <TouchableOpacity className="ml-auto">
+            <Text
+              className="text-appForeground"
+              onPress={removeMajorChoice}
+            >
+              Remove
+            </Text>
+          </TouchableOpacity>
+        }
+      </View>
+    </View>
+  )
+};

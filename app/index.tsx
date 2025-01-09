@@ -7,7 +7,7 @@ import { useGlobalContext } from "./_layout";
 import { IsLoggedIn } from "@/utils/interfaces";
 import { setUserFromAuthUser } from "@/utils/user";
 import { refreshAzureToken } from "@/utils/api/azure";
-import UserOnboarding2 from "./(onboarding)/userOnboarding2";
+import OrgOnboarding from "./(onboarding)/orgOnboarding";
 
 export default function App() {
 

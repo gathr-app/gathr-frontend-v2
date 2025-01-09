@@ -123,7 +123,11 @@ const RootLayout: React.FC = () => {
             gestureEnabled: !navigationDismissDisabled,
           }}>
             <Stack.Screen name="(modals)/createPostFromIg" options={{ presentation: "modal" }} />
-            <Stack.Screen name="(onboarding)/orgOnboarding" options={{ presentation: "modal" }} />
+            <Stack.Screen name="(onboarding)/orgOnboarding" options={{
+              presentation: "modal",
+              gestureEnabled: false
+            }} />
+            <Stack.Screen name="(modals)/calendarReconnectHelp" options={{ presentation: "modal" }} />
           </Stack>
         </GlobalContext.Provider>
       </NotifierWrapper>

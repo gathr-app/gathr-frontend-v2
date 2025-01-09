@@ -1,5 +1,5 @@
 import React, { useState } from "react"
-import { Pressable, Text } from "react-native";
+import { Pressable, Text, TouchableOpacity } from "react-native";
 import auth from "@react-native-firebase/auth";
 import { useRouter, Router } from "expo-router";
 import { GoogleSignin } from '@react-native-google-signin/google-signin';
@@ -10,6 +10,7 @@ import { IsLoggedIn, UserProps } from "@/utils/interfaces";
 import { StackAnimationTypes } from "react-native-screens";
 import { setUserFromAuthUser } from "@/utils/user";
 import { Spinner } from "../progress";
+import PossiblyDisabledButton from "./PossiblyDisabledButton";
 
 GoogleSignin.configure({
   hostedDomain: "ufl.edu",
@@ -39,29 +40,13 @@ const onGoogleButtonPress: (setIsLoggedIn: React.Dispatch<React.SetStateAction<I
 
 const GoogleSignIn = () => {
 
-  const [isPressed, setIsPressed] = useState(false);
-  const [isAuthLoading, setIsAuthLoading] = useState(false);
   const { setIsLoggedIn, setUser, setNavigationAnimation } = useGlobalContext();
   const router = useRouter();
 
   return (
-    <Pressable
-      onPress={() => {
-        if (isAuthLoading) { return; }
-        setIsAuthLoading(true);
-        onGoogleButtonPress(setIsLoggedIn, setUser, setNavigationAnimation, router).then(() => {
-          setIsAuthLoading(false);
-        });
-      }}
-      onPressIn={() => { setIsPressed(true); }}
-      onPressOut={() => { setIsPressed(false); }}
-      className={`w-4/5 bg-appForeground h-12 rounded-md items-center mx-auto ${isPressed ? "opacity-70" : ""}`}
-    >
-      {isAuthLoading ?
-        <Spinner /> :
-        <Text className="text-appPrimary my-auto">Continue With GatorLink</Text>
-      }
-    </Pressable>
+    <PossiblyDisabledButton className="w-4/5 h-12 mx-auto items-center justify-center" text="Continue With GatorLink" disabled={false} action={async () => {
+      await onGoogleButtonPress(setIsLoggedIn, setUser, setNavigationAnimation, router);
+    }} />
   );
 };
 

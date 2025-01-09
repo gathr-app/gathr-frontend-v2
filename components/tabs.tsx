@@ -15,7 +15,7 @@ export const TabIcon: React.FC<TabIconProps> = ({ iconStr, iconName, color, name
         <Icon
           color={color}
           name={iconName}
-          size={30}
+          size={25}
           type="material"
         />
       }

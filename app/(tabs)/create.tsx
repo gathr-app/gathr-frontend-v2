@@ -16,7 +16,8 @@ import { setUserFromAuthUser } from "@/utils/user";
 import { Icon } from "@rneui/themed";
 import { showAlert } from "@/utils/helpers";
 import { ScrollView } from "react-native-gesture-handler";
-import { InstagramMemberListCache } from "@/utils/cache";
+import { InstagramMemberListCache, InstagramProfileCache } from "@/utils/cache";
+import { useRouter } from "expo-router";
 
 const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
@@ -26,7 +27,7 @@ const Create = () => {
   const { width } = useWindowDimensions();
   const imgSize = useMemo(() => Math.floor((width - 35) / 3), [width]);
   const isFocused = useIsFocused();
-
+  const router = useRouter();
   const { setIsCreateOptionHidden, user, setUser, tempData } = useGlobalContext();
 
   const [postData, setPostData] = useState<IgGathrPostData[]>([]);
@@ -44,11 +45,18 @@ const Create = () => {
   }
 
   useEffect(() => {
-    if (user.igUserId === null || user.igToken === null) { return; }
-    InstagramMemberListCache.setIgId(user.igUserId);
-    IgPostLoader.reset();
-    IgPostLoader.setCredentials(user.igUserId, user.igToken);
-    loadIgPosts();
+    const runAsync = async () => {
+      if (user.igUserId === null || user.igToken === null) { return; }
+      const profile = await InstagramProfileCache.getProfileById(user.igUserId, true);
+      if (profile.tags.length === 0) {
+        router.push("orgOnboarding");
+      }
+      InstagramMemberListCache.setIgId(user.igUserId);
+      IgPostLoader.reset();
+      IgPostLoader.setCredentials(user.igUserId, user.igToken);
+      loadIgPosts();
+    };
+    runAsync();
   }, [user.igUserId]);
   useEffect(() => {
     if (tempData.writePostFlag) {

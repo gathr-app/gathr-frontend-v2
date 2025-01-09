@@ -7,6 +7,7 @@ import { StackAnimationTypes } from "react-native-screens";
 
 export type IsLoggedIn = "yes" | "no" | "partial" | "unknown";
 export type FeedFilterChoice = "Your Interests" | "Your Orgs" | "All" | "_org" | "_interest";
+export type ExtendedPermissionStatus = "granted" | "denied" | "undetermined" | "full";
 
 export interface UserProps {
   name: string;
@@ -55,10 +56,6 @@ export interface TabIconProps {
   iconName: string;
   color: string;
   name: string;
-}
-
-export interface HeaderOptionProps {
-  headerName: string;
 }
 
 export interface SpacerProps {
@@ -149,6 +146,8 @@ export interface IgProfileCacheItem {
   name: string | null;
   profilePicUrl: string | null;
   memberCount: number;
+  tags: string[],
+  majors: string[];
   isMember: boolean;
 }
 

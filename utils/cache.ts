@@ -10,14 +10,11 @@ export class InstagramProfileCache {
     this.userEmail = email;
   };
 
-  static async getProfileById(igId: string): Promise<IgProfileCacheItem> {
+  static async getProfileById(igId: string, forceRefresh: boolean = false): Promise<IgProfileCacheItem> {
     if (this.userEmail === null) throw new Error("Email not initialized");
-    console.log(igId)
-    console.log(1)
-    if (this.cache.hasOwnProperty(igId)) {
+    if (!forceRefresh && this.cache.hasOwnProperty(igId)) {
       return this.cache[igId];
     }
-    console.log(2)
     const firestore = getFirestore();
     const [profileDoc, memberSnapshot] = await Promise.all([
       firestore.collection("igProfileMappings").doc(igId).get(),
@@ -27,12 +24,13 @@ export class InstagramProfileCache {
     ]);
     if (memberSnapshot.docs.length > 1) throw new Error(`Inconsistent member mapping length ${memberSnapshot.docs.length}`);
     const res = {
-      memberCount: 0, // on org first signin, this param is not set and needs to be defaulted
-      ...profileDoc.data(),
+      memberCount: 0,
+      majors: [],
+      tags: [], // above 3 properties need to be defaulted as not set server side on first sign in
+      ...profileDoc.data() as Partial<IgProfileCacheItem>,
       profilePicUrl: this.makePfpUrl(igId),
       isMember: !memberSnapshot.empty
     } as IgProfileCacheItem;
-    console.log(res)
     this.cache[igId] = res;
     return res;
   };
