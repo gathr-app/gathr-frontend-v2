@@ -308,23 +308,3 @@ ${Buffer.from(foldIcsLines(icsText)).toString("base64")}
 --${outerBoundary}--
 `;
 };
-
-export const getExtendedPermissionsAsync = async (): Promise<[string | null, ExtendedPermissionStatus, boolean]> => {
-  const { status } = await getCalendarPermissionsAsync();
-  if (status !== "granted") {
-    return [null, status, false];
-  }
-  let calendarId: string | undefined = undefined;
-  let isExchangeFound = false;
-  const calendars = await getCalendarsAsync(EntityTypes.EVENT);
-  calendarId = undefined;
-  for (const calendar of calendars) {
-    if (calendar.type === CalendarType.EXCHANGE) {
-      isExchangeFound = true;
-      if (calendar.source.name.toLowerCase() === "uf") {
-        return [calendar.id, "full", true];
-      }
-    }
-  }
-  return [null, "granted", isExchangeFound];
-}

@@ -25,7 +25,7 @@ const OrgOnboarding = () => {
   const router = useRouter();
 
   return (
-    <FixedSafeAreaView className="flex-1 bg-appBackground" disableTopSafeArea>
+    <FixedSafeAreaView className="flex-1 bg-appBackground px-2" disableTopSafeArea>
       <Text className="font-bold text-2xl text-appPrimary mt-6 mx-2 mb-1">{`Welcome, ${user.igDisplayName}!`}</Text>
       <Text className="text-appPrimary mb-3 mx-2">We need some basic information to better connect you with students who may be interested in your organization.</Text>
       <View className="h-[1] bg-appSecondary mx-2 mb-4" />

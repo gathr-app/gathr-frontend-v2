@@ -1,4 +1,4 @@
-import { View, Text, FlatList } from "react-native";
+import { View, Text, FlatList, TouchableOpacity } from "react-native";
 import React, { useState } from "react";
 import { Icon, SearchBar } from "@rneui/themed";
 import { FixedSafeAreaView } from "@/components/fixedSafeAreaView";
@@ -80,7 +80,7 @@ const Search = () => {
         data={data}
         keyExtractor={(item) => item.id.toString()}
         renderItem={({ item }) => (
-          <View className="flex-1 m-2 justify-between border rounded-2xl h-28 flex-row" style={{ backgroundColor: item.color }}>
+          <TouchableOpacity className="flex-1 m-2 justify-between border rounded-2xl h-28 flex-row" style={{ backgroundColor: item.color }}>
             <Text className="font-bold text-xl text-left p-2 text-appPrimary">{item.title}</Text>
             <Icon
               color={item.iconColor}
@@ -88,7 +88,7 @@ const Search = () => {
               size={70}
               type="material"
             />
-          </View>
+          </TouchableOpacity>
         )}
         numColumns={2}
       />

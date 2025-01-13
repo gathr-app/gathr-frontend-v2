@@ -89,7 +89,7 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, tit
           {profileCache.profilePicUrl !== null &&
             <Image className="rounded-full" style={{ width: 30, height: 30 }} source={{ uri: profileCache.profilePicUrl }} />
           }
-          <Text className="text-appPrimary font-bold mx-1">{profileCache.username}</Text>
+          {/* <Text className="text-appPrimary font-bold mx-1">{profileCache.username}</Text> */}
         </TouchableOpacity>
         <TouchableOpacity
           className="absolute bottom-0 left-0 p-2"

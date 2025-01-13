@@ -319,7 +319,7 @@ const Home: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", ...orgPr
       {zoomImageData && (
         <>
           <Animated.View
-            className="absolute bg-appBackground w-screen h-screen"
+            className="absolute bg-appBackground w-screen h-screen z-10"
             style={{
 
               backgroundColor: "rgba(0, 0, 0, 0.9)",
@@ -328,7 +328,7 @@ const Home: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", ...orgPr
           >
             <Pressable className="w-full h-full" onPress={handleZoomDismiss} />
           </Animated.View>
-          <Pressable className="absolute" onPress={handleZoomDismiss}>
+          <Pressable className="absolute z-10" onPress={handleZoomDismiss}>
             <Zoomable>
               <Animated.View
                 style={{
