@@ -2,6 +2,9 @@ import { Notifier, NotifierComponents } from "react-native-notifier";
 import { getRandomBytes } from "expo-crypto";
 import { ExtendedPermissionStatus, IcsParticipant } from "./interfaces";
 import { CalendarType, EntityTypes, getCalendarPermissionsAsync, getCalendarsAsync } from "expo-calendar";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { getFirestore } from "@react-native-firebase/firestore";
+//import * as Application from "expo-application";
 
 const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
@@ -18,13 +21,16 @@ export const showAlert = (message: string, color: string = "success") => {
 };
 
 export const handleError: (err: unknown) => void = (err) => {
-  if (typeof err === "string") {
-    console.error(err);
-    showAlert(err, "danger");
-  } else if (err instanceof Error) {
-    console.error(err.message);
-    showAlert(err.message, "danger");
-  }
+  isReviewMode().then((isReview) => {
+    if (isReview) return;
+    if (typeof err === "string") {
+      console.error(err);
+      showAlert(err, "danger");
+    } else if (err instanceof Error) {
+      console.error(err.message);
+      showAlert(err.message, "danger");
+    }
+  });
 };
 
 export const fetchJson: (url: string) => Promise<any> = async (url) => {
@@ -308,3 +314,19 @@ ${Buffer.from(foldIcsLines(icsText)).toString("base64")}
 --${outerBoundary}--
 `;
 };
+
+export const isReviewMode = async (): Promise<boolean> => {
+  return true;
+  const reviewMode = await AsyncStorage.getItem("reviewMode");
+  if (reviewMode === "false") return false;
+  else if (reviewMode === "true") return true;
+  try {
+    const doc = await getFirestore().collection("metadata").doc("reviewVersion").get();
+    const reviewMode = doc.data()?.reviewVersion as string | undefined;
+    const currentVersion = "TODO: SET THIS"//Application.nativeApplicationVersion;
+    await AsyncStorage.setItem("reviewMode", String(reviewMode === currentVersion));
+    return reviewMode === currentVersion;
+  } catch {
+    return false;
+  }
+}

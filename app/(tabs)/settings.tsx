@@ -2,6 +2,7 @@ import { View, Button, Alert, Text, TouchableOpacity } from "react-native";
 import React, {useMemo} from "react";
 import { useGlobalContext } from "../_layout";
 import { Avatar, Icon } from "@rneui/themed";
+import auth from "@react-native-firebase/auth";
 
 const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
@@ -20,7 +21,7 @@ const getInitals = (fullname) => {
 const Settings = () => {
 
   const { user } = useGlobalContext();
-  const givenName = useMemo(() => user.name.split(",")[1].trim() ?? user.name, []);
+  const givenName = useMemo(() => user.name.split(",")[1]?.trim() ?? user.name, []);
 
   const initials = getInitals(givenName);
 
@@ -82,7 +83,7 @@ const Settings = () => {
         </View>
 
         <View>
-          <TouchableOpacity className="flex-row mb-4">
+          <TouchableOpacity className="flex-row mb-4" onPress={() => { auth().signOut(); }}>
             <Icon
               size={25}
               name="logout"

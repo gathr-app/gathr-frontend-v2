@@ -167,3 +167,12 @@ export interface PossiblyDisabledButtonProps extends ViewProps {
   action: () => Promise<void>;
   isDanger?: boolean;
 }
+
+export interface RemoteEventItem {
+  title: string;
+  location: string;
+  start: Date;
+  end: Date;
+  docId: string;
+  id: string;
+}

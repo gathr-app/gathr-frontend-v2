@@ -51,6 +51,7 @@ const OrgOnboarding = () => {
             choices={majors}
             limit={5}
             onSelectionChange={setSelectedMajors}
+            placeholderPrefix="Major"
           />
         }
         <View>
@@ -59,6 +60,7 @@ const OrgOnboarding = () => {
             choices={tags}
             limit={3}
             onSelectionChange={setSelectedTags}
+            placeholderPrefix="Category"
           />
         </View>
       </ScrollView>

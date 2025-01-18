@@ -1,82 +1,117 @@
-import { View, Text, AppState, AppStateStatus, TouchableOpacity, Animated, Easing, ScrollView } from "react-native"
-import React, { useCallback, useEffect, useRef, useState, createRef } from "react";
+import { View, Text, AppState, AppStateStatus, TouchableOpacity, Animated, Easing, ScrollView, useWindowDimensions, Pressable, FlatList, ViewToken } from "react-native"
+import React, { useCallback, useEffect, useRef, useState, createRef, useMemo } from "react";
 import { CalendarBody, CalendarContainer, CalendarHeader, DeepPartial, EventItem, PackedEvent, ThemeConfigs } from "@howljs/calendar-kit";
 import { getCalendarPermissionsAsync, PermissionStatus, requestCalendarPermissionsAsync } from "expo-calendar";
 
 import { BasicHeader } from "@/components/header";
 import { useRouter } from "expo-router";
 import { useIsFocused } from "@react-navigation/native";
-import { CalendarLoader } from "@/utils/calendar";
+import { CalendarLocalLoader, CalendarRemoteLoader } from "@/utils/calendar";
+import { FixedSafeAreaView } from "@/components/fixedSafeAreaView";
+import { Icon } from "@rneui/themed";
+import Drawer from "@/components/drawer";
+import { formatDate } from "@/utils/helpers";
+import { RemoteEventItem } from "@/utils/interfaces";
+import { useGlobalContext } from "../_layout";
+import { Spinner } from "@/components/progress";
 
 const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
+const borderColor = "#d3d6db"
 
 const calendarTheme: DeepPartial<ThemeConfigs> = {
-  // colors: {
-  //   primary: colors.appForeground,
-  //   text: colors.appPrimary,
-  //   background: colors.appBackground,
-  //   onBackground: colors.appPrimary,
-  //   border: "#969a97"
-  // }
+  colors: {
+    primary: colors.appForeground,
+    text: colors.appPrimary,
+    background: colors.appBackground,
+    onBackground: colors.appPrimary,
+    border: "#4a4c4f"
+  }
 }
 
-interface Layout { width: number; height: number; x: number; y: number; }
+interface Layout { width: number; height: number; x: number; y: number; color: string, evtId: string }
 
 const Calendar = () => {
 
-  const calendarIds = useRef<string[]>([]);
-  const uniCalendarId = useRef<string | null>(null);
   const lastAppState = useRef<AppStateStatus>("unknown");
   const eventRefs = useRef<{ [key: string]: React.RefObject<View> }>({});
   const calendarWrapperRef = useRef<View | null>(null);
-  const [calendarWrapperDimensions, setCalendarWrapperDimensions] = useState<Layout>({ width: 0, height: 0, x: 0, y: 0 });
-  const [calendarModalDimensions, setCalendarModalDimensions] = useState<Layout>({ width: 0, height: 0, x: 0, y: 0 });
   const router = useRouter();
   const isFocused = useIsFocused();
   const eventZoomAnimVal = useRef(new Animated.Value(0)).current;
+  const { width, height } = useWindowDimensions();
+  const { user } = useGlobalContext();
 
   const [eventList, setEventList] = useState<EventItem[]>([]);
   const [modalShown, setModalShown] = useState(false);
   const [modalContentShown, setModalContentShown] = useState(false);
+  const [isDrawerOpen, setIsDrawerOpen] = useState(false);
+  const [calendarModalDimensions, setCalendarModalDimensions] = useState<Layout>({ width: 0, height: 0, x: 0, y: 0, color: "", evtId: "" });
+  const [remoteCalendarData, setRemoteCalendarData] = useState<(string | RemoteEventItem)[]>([]);
 
-  const renderEvent = useCallback(
-    (event: PackedEvent) => {
-      console.log(event.id);
-      if (!eventRefs.current.hasOwnProperty(event.id)) {
-        eventRefs.current[event.id] = createRef<View>();
-      }
-      return (
-        <TouchableOpacity onPress={() => {
-          eventRefs.current[event.id].current?.measure((_, __, width, height, x, y) => {
-            setCalendarModalDimensions({ width, height, x, y });
-            setModalShown(true);
-            setTimeout(() => {
-              setModalContentShown(true);
-            }, 100);
-            Animated.timing(eventZoomAnimVal, {
-              toValue: 1,
-              duration: 150,
-              useNativeDriver: false,
-              easing: Easing.out(Easing.quad)
-            }).start();
-          });
-        }}>
-          <View
-          ref={eventRefs.current[event.id]}
-          className="w-full h-full bg-appForeground"
-          >
-            <Text className="text-appPrimary" style={{fontSize: 10}}>{event.title}</Text>
-          </View>
-        </TouchableOpacity>
-      );
-    }, []);
+  const tappedEventData = useMemo(() => CalendarLocalLoader.eventMappings[calendarModalDimensions.evtId], [calendarModalDimensions]);
 
-  const loadMoreEvents = (middleDateStr: string) => {
-    CalendarLoader.loadEvents(middleDateStr).then(() => {
-      setEventList(CalendarLoader.eventList);
+  const closeEventPreview = () => {
+    setTimeout(() => {
+      setModalContentShown(false);
+    }, 50);
+    Animated.timing(eventZoomAnimVal, {
+      toValue: 0,
+      duration: 150,
+      useNativeDriver: false,
+      easing: Easing.out(Easing.quad)
+    }).start(() => { setModalShown(false); });
+  };
+
+  const openEventPreview = (event: PackedEvent) => {
+    eventRefs.current[event.id].current?.measure((_, __, width, height, x, y) => {
+      setCalendarModalDimensions({ width, height, x, y, color: event.color ?? "#000000", evtId: event.id });
+      setModalShown(true);
+      setTimeout(() => {
+        setModalContentShown(true);
+      }, 100);
+      Animated.timing(eventZoomAnimVal, {
+        toValue: 1,
+        duration: 150,
+        useNativeDriver: false,
+        easing: Easing.out(Easing.quad)
+      }).start();
     });
   }
+
+  const renderEvent = useCallback((event: PackedEvent) => {
+    if (!eventRefs.current.hasOwnProperty(event.id)) {
+      eventRefs.current[event.id] = createRef<View>();
+    }
+    return (
+      <TouchableOpacity onPress={() => openEventPreview(event)}>
+        <View
+          ref={eventRefs.current[event.id]}
+          className={`w-full h-full`}
+          style={{backgroundColor: event.color}}
+        >
+          <Text className="text-appPrimary" style={{fontSize: 10}}>{event.title}</Text>
+        </View>
+      </TouchableOpacity>
+    );
+  }, []);
+
+  const loadMoreIfLastItemInView = useCallback(({ viewableItems }: { viewableItems: ViewToken<(string | RemoteEventItem)>[] }) => {
+    if (viewableItems.length === 0 || CalendarRemoteLoader.events.length === 0) return;
+    if (viewableItems[viewableItems.length - 1].index === CalendarRemoteLoader.events.length - 1) loadMoreRemoteEvents();
+  }, []);
+
+  const loadMoreLocalEvents = (middleDateStr: string) => {
+    CalendarLocalLoader.loadEvents(middleDateStr).then(() => {
+      setEventList(CalendarLocalLoader.eventList);
+    });
+  };
+  const loadMoreRemoteEvents = () => {
+    CalendarRemoteLoader.loadEvents().then(() => {
+      console.log(CalendarRemoteLoader.events);
+      setRemoteCalendarData(CalendarRemoteLoader.events);
+    });
+  };
 
   const checkPermissionsAndProceed = async () => {
     let tempPermission
@@ -84,19 +119,13 @@ const Calendar = () => {
     if (isUndetermined) {
       await requestCalendarPermissionsAsync();
     }
-    [tempPermission] = await CalendarLoader.getExtendedPermissionsAsync();
+    [tempPermission] = await CalendarLocalLoader.getExtendedPermissionsAsync();
     if (tempPermission !== "full") {
       router.push("calendarReconnectHelp");
       return;
     }
     const now = new Date();
-    loadMoreEvents(now.toISOString());
-  };
-
-  const onCalendarLoad = () => {
-    calendarWrapperRef.current?.measure((_, __, width, height, x, y) => {
-      setCalendarWrapperDimensions({ width, height, x, y });
-    });
+    loadMoreLocalEvents(now.toISOString());
   };
 
   useEffect(() => {
@@ -117,56 +146,88 @@ const Calendar = () => {
 
   return (
     <View className="bg-appBackground flex-1">
-      <BasicHeader headerName="My Calendar" />
-      <View className="flex-1" ref={calendarWrapperRef}>
+      <FixedSafeAreaView className="bg-appBackground2" disableBottomSafeArea>
+        <View className="flex-row items-center h-12 px-4 w-screen">
+          <Text className="text-appPrimary text-xl font-bold mr-auto">My Events</Text>
+          <TouchableOpacity className="bg-appForeground rounded py-1 px-2" onPress={() => {
+            setIsDrawerOpen(true);
+            CalendarRemoteLoader.azureToken = user.azureAccessToken!;
+            if (CalendarRemoteLoader.events.length === 0) {
+              loadMoreRemoteEvents();
+            }
+          }}>
+            <Text className="text-appPrimary text-xs italic">View Upcoming</Text>
+          </TouchableOpacity>
+        </View>
+      </FixedSafeAreaView>
+      <View className="flex-1 relative" ref={calendarWrapperRef}>
+        <Drawer
+          isOpen={isDrawerOpen}
+          onClose={() => { setIsDrawerOpen(false); }}
+        >
+          <FlatList
+            className="pt-4 px-3"
+            showsVerticalScrollIndicator={false}
+            data={remoteCalendarData}
+            keyExtractor={(_, index) => index.toString()}
+            renderItem={({ item, index }) =>
+              typeof item === "string" ?
+              <Text className="text-appSecondary text-base font-semibold">{item}</Text> :
+              <View>
+                <Text className="text-appPrimary">{item.title}</Text>
+              </View>
+            }
+            ListEmptyComponent={
+              !CalendarRemoteLoader.isLoading ?
+                <Text className="text-appPrimary italic font-light mx-auto my-8">No upcoming events</Text> :
+                undefined
+            }
+            onViewableItemsChanged={loadMoreIfLastItemInView}
+          />
+          {CalendarRemoteLoader.isLoading &&
+            <View className="mt-6">
+              <Spinner />
+            </View>
+          }
+        </Drawer>
         <CalendarContainer
-          onLoad={onCalendarLoad}
           firstDay={7}
           theme={calendarTheme}
           events={eventList}
-          onDateChanged={loadMoreEvents}
+          onDateChanged={loadMoreLocalEvents}
         >
-          <CalendarHeader />
+          <CalendarHeader
+            renderEvent={renderEvent}
+          />
           <CalendarBody renderEvent={renderEvent} />
         </CalendarContainer>
       </View>
       {modalShown && (
         <>
-          <Animated.View className="z-10 absolute bg-appBackground" style={{
+          <Animated.View className="z-10 w-screen h-screen absolute bg-appBackground" style={{
             opacity: Animated.multiply(eventZoomAnimVal, 0.8),
-            left: calendarWrapperDimensions.x,
-            top: calendarWrapperDimensions.y,
-            width: calendarWrapperDimensions.width,
-            height: calendarWrapperDimensions.height
-          }} />
+          }}>
+            <Pressable onPress={closeEventPreview}>
+              <View className="w-full h-full" />
+            </Pressable>
+          </Animated.View>
           <Animated.View
             className="z-10 absolute rounded-lg"
             style={{
-              left: eventZoomAnimVal.interpolate({ inputRange: [0, 1], outputRange: [calendarModalDimensions.x, calendarWrapperDimensions.x + 32] }),
-              top: eventZoomAnimVal.interpolate({ inputRange: [0, 1], outputRange: [calendarModalDimensions.y, calendarWrapperDimensions.y + 32] }),
-              width: eventZoomAnimVal.interpolate({ inputRange: [0, 1], outputRange: [calendarModalDimensions.width, calendarWrapperDimensions.width - 64] }),
-              height: eventZoomAnimVal.interpolate({ inputRange: [0, 1], outputRange: [calendarModalDimensions.height, calendarWrapperDimensions.height - 64] }),
-              backgroundColor: eventZoomAnimVal.interpolate({ inputRange: [0, 1], outputRange: [colors.appForeground, colors.appBackground2] }),
+              left: eventZoomAnimVal.interpolate({ inputRange: [0, 1], outputRange: [calendarModalDimensions.x, calendarModalDimensions.x > width / 2 ? calendarModalDimensions.x + calendarModalDimensions.width - width / 2 : calendarModalDimensions.x] }),
+              top: eventZoomAnimVal.interpolate({ inputRange: [0, 1], outputRange: [calendarModalDimensions.y, calendarModalDimensions.y > height / 2 ? calendarModalDimensions.y + calendarModalDimensions.height - 150 : calendarModalDimensions.y] }),
+              width: eventZoomAnimVal.interpolate({ inputRange: [0, 1], outputRange: [calendarModalDimensions.width, width / 2] }),
+              height: eventZoomAnimVal.interpolate({ inputRange: [0, 1], outputRange: [calendarModalDimensions.height, 150] }),
+              backgroundColor: eventZoomAnimVal.interpolate({ inputRange: [0, 1], outputRange: [calendarModalDimensions.color, colors.appBackground2] }),
             }}
           >
             {modalContentShown &&
-              <>
-                <Text className="text-appPrimary text-lg">Test</Text>
-                <View className="mb-auto" />
-                <TouchableOpacity className="rounded bg-appForeground p-4" onPress={() => {
-                  setTimeout(() => {
-                    setModalContentShown(false);
-                  }, 50);
-                  Animated.timing(eventZoomAnimVal, {
-                    toValue: 0,
-                    duration: 150,
-                    useNativeDriver: false,
-                    easing: Easing.out(Easing.quad)
-                  }).start(() => { setModalShown(false); });
-                }}>
-                  <Text className="text-appPrimary">Close</Text>
-                </TouchableOpacity>
-              </>
+              <TouchableOpacity className="flex-1 p-2" onPress={closeEventPreview}>
+                <Text className="text-appPrimary font-bold mb-1">{tappedEventData.title}</Text>
+                <View className="w-full bg-appSecondary h-[0.5] mb-2" />
+                <Text className="text-appSecondary text-sm">{formatDate(tappedEventData.start, tappedEventData.end)}</Text>
+                <Text className="text-appSecondary text-sm italic">{tappedEventData.location}</Text>
+              </TouchableOpacity>
             }
           </Animated.View>
         </>

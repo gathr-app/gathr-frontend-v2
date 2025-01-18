@@ -7,7 +7,7 @@ import { useGlobalContext } from "@/app/_layout";
 import { CalendarType, EntityTypes, PermissionStatus, getCalendarPermissionsAsync, getCalendarsAsync, requestCalendarPermissionsAsync } from "expo-calendar";
 import PossiblyDisabledButton from "./buttons/PossiblyDisabledButton";
 import { useRouter } from "expo-router";
-import { CalendarLoader } from "@/utils/calendar";
+import { CalendarLocalLoader } from "@/utils/calendar";
 
 const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
@@ -62,7 +62,7 @@ const CalendarInstructions: React.FC<{ isReconnectMode: boolean }> = ({ isReconn
   };
 
   const onCheck = async () => {
-    let [currentPermission, isExchangeFound] = await CalendarLoader.getExtendedPermissionsAsync();
+    let [currentPermission, isExchangeFound] = await CalendarLocalLoader.getExtendedPermissionsAsync();
     if (currentPermission === "undetermined") {
       await requestCalendarPermissionsAsync();
       await onCheck();
