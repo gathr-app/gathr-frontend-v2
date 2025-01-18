@@ -316,7 +316,6 @@ ${Buffer.from(foldIcsLines(icsText)).toString("base64")}
 };
 
 export const isReviewMode = async (): Promise<boolean> => {
-  return true;
   const reviewMode = await AsyncStorage.getItem("reviewMode");
   if (reviewMode === "false") return false;
   else if (reviewMode === "true") return true;
