@@ -131,4 +131,63 @@ export const tags = [
   "Meet People"
 ];
 
+export const categories = [
+  "Culture",
+  "Faith",
+  "Business",
+  "Engineering",
+  "Visual Art",
+  "Music",
+  "Medical Science",
+  "Literature",
+  "Performing Arts",
+  "Communications",
+  "Law and Government",
+  "Gaming",
+  "Advertisement",
+  "Academic Development",
+  "Volunteer",
+  "Environment"
+]
+
+const culture = require("@/assets/categories/culture.png");
+const tech = require("@/assets/categories/tech.png");
+const business = require("@/assets/categories/business.png");
+const engineering = require("@/assets/categories/engineering.png");
+const visualArts = require("@/assets/categories/visual_arts.png");
+const faith = require("@/assets/categories/faith.png");
+const music = require("@/assets/categories/music.png");
+const sports = require("@/assets/categories/sports.png");
+const medical = require("@/assets/categories/medical.png");
+const literature = require("@/assets/categories/literature.png");
+const performingArts = require("@/assets/categories/performing_arts.png");
+const communications = require("@/assets/categories/communications.png");
+const lawAndGovernment = require("@/assets/categories/law_and_government.png");
+const gaming = require("@/assets/categories/gaming.png");
+const advertising = require("@/assets/categories/advertising.png");
+const academicDevelopment = require("@/assets/categories/academic_dev.png");
+const volunteer = require("@/assets/categories/volunteer.png");
+const environment = require("@/assets/categories/environment.png");
+
+export const escapeCategories = [
+  { id: 1, name: "Culture", imageUrl: culture },
+  { id: 2, name: "Tech", imageUrl: tech },
+  { id: 3, name: "Business", imageUrl: business },
+  { id: 4, name: "Engineering", imageUrl: engineering },
+  { id: 5, name: "Visual Art", imageUrl: visualArts },
+  { id: 6, name: "Faith", imageUrl: faith },
+  { id: 7, name: "Music", imageUrl: music },
+  { id: 8, name: "Sports", imageUrl: sports },
+  { id: 9, name: "Medical Sciences", imageUrl: medical },
+  { id: 10, name: "Literature", imageUrl: literature },
+  { id: 11, name: "Performing Arts", imageUrl: performingArts },
+  { id: 12, name: "Communications", imageUrl: communications },
+  { id: 13, name: "Law and\nGovernment", imageUrl: lawAndGovernment },
+  { id: 14, name: "Gaming", imageUrl: gaming },
+  { id: 15, name: "Advertisement", imageUrl: advertising },
+  { id: 16, name: "Academic\nDevelopment", imageUrl: academicDevelopment },
+  { id: 17, name: "Volunteer", imageUrl: volunteer },
+  { id: 18, name: "Environment", imageUrl: environment }
+];
+
 export const FEED_IMAGE_MAX_ASPECT_RATIO = 1.5;

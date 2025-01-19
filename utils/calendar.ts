@@ -21,6 +21,7 @@ export class CalendarLoader {
     }
     let isExchangeFound = false;
     const calendars = await getCalendarsAsync(EntityTypes.EVENT);
+    console.log(calendars)
     this.calendarIds = calendars.map((calendar) => calendar.id);
     for (const calendar of calendars) {
       if (calendar.type === CalendarType.EXCHANGE) {

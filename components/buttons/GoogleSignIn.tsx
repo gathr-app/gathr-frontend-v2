@@ -14,6 +14,7 @@ import PossiblyDisabledButton from "./PossiblyDisabledButton";
 
 GoogleSignin.configure({
   hostedDomain: "ufl.edu",
+  webClientId: "4680074343-bktueod0dij0j520at9k2ho8hkde3q9l.apps.googleusercontent.com"
 });
 
 const onGoogleButtonPress: (setIsLoggedIn: React.Dispatch<React.SetStateAction<IsLoggedIn>>, setUser: React.Dispatch<React.SetStateAction<UserProps>>, setNavigationAnimation: React.Dispatch<React.SetStateAction<StackAnimationTypes>>, router: Router) => Promise<void> = async (setIsLoggedIn, setUser, setNavigationAnimation, router) => {

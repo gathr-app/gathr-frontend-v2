@@ -27,10 +27,12 @@ const AzureSignIn = () => {
   const discovery = useAutoDiscovery(
     `https://login.microsoftonline.com/${azure.TENANT_ID}/v2.0`,
   );
-  const redirectUri = makeRedirectUri({
-    scheme: undefined,
-    path: "userOnboarding1",
-  });
+  // const redirectUri = makeRedirectUri({
+  //   scheme: "gathr",
+  //   path: "userOnboarding1",
+  // });
+
+  const redirectUri = "gathr://userOnboarding1"
   const clientId = azure.CLIENT_ID;
 
   const [request, , promptAsync] = useAuthRequest(
