@@ -9,12 +9,18 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { refreshAzureToken } from "@/utils/api/azure";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { NotifierWrapper } from "react-native-notifier";
+import { configureReanimatedLogger, ReanimatedLogLevel } from "react-native-reanimated";
 import "@/utils/interopCssHelper";
 
 import "../global.css";
 import { InstagramProfileCache } from "@/utils/cache";
 
 const GlobalContext = createContext<GlobalContextProps | undefined>(undefined);
+
+configureReanimatedLogger({
+  level: ReanimatedLogLevel.warn,
+  strict: false,
+});
 
 export const useGlobalContext: () => GlobalContextProps = () => {
   const context = useContext(GlobalContext);

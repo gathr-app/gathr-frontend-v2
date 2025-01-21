@@ -55,7 +55,7 @@ export const Dropdown: React.FC<{ defaultText: string, options: string[], select
   );
 };
 
-export const DropdownSet: React.FC<{ choices: string[], limit: number, onSelectionChange: (result: [string[], boolean]) => void }> = ({ choices, limit, onSelectionChange }) => {
+export const DropdownSet: React.FC<{ choices: string[], placeholderPrefix: string, limit: number, onSelectionChange: (result: [string[], boolean]) => void }> = ({ choices, placeholderPrefix, limit, onSelectionChange }) => {
 
   const [selectedIndices, setSelectedIndices] = useState<(number | null)[]>([null]);
   const uniqueSelections = useMemo(() => {
@@ -110,7 +110,7 @@ export const DropdownSet: React.FC<{ choices: string[], limit: number, onSelecti
       {selectedIndices.map((selectedMajorIndex, idx) =>
         <View key={idx} className="mb-3 mx-2 flex-row">
           <Dropdown
-            defaultText={`Major ${idx + 1}`}
+            defaultText={`${placeholderPrefix} ${idx + 1}`}
             options={choices}
             selectedIdx={selectedMajorIndex}
             setSelectedIdx={(val) => { setSelectedMajorIdxForIdx(idx, val); }}

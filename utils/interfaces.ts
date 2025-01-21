@@ -8,6 +8,7 @@ import { StackAnimationTypes } from "react-native-screens";
 export type IsLoggedIn = "yes" | "no" | "partial" | "unknown";
 export type FeedFilterChoice = "Your Interests" | "Your Orgs" | "All" | "_org" | "_interest";
 export type ExtendedPermissionStatus = "granted" | "denied" | "undetermined" | "full";
+export type AttendanceStatus = "accepted" | "declined" | "tentative" | "notResponded";
 
 export interface UserProps {
   name: string;
@@ -166,4 +167,14 @@ export interface PossiblyDisabledButtonProps extends ViewProps {
   disabled: boolean;
   action: () => Promise<void>;
   isDanger?: boolean;
+}
+
+export interface RemoteEventItem {
+  title: string;
+  location: string;
+  start: Date;
+  end: Date;
+  docId: string;
+  id: string;
+  attendanceStatus: AttendanceStatus;
 }
