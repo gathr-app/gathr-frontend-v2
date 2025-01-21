@@ -1,9 +1,10 @@
 import { Notifier, NotifierComponents } from "react-native-notifier";
 import { getRandomBytes } from "expo-crypto";
-import { ExtendedPermissionStatus, IcsParticipant, RemoteEventItem } from "./interfaces";
+import { AttendanceStatus, ExtendedPermissionStatus, GathrPostData, IcsParticipant, RemoteEventItem } from "./interfaces";
 import { CalendarType, Event, EntityTypes, getCalendarPermissionsAsync, getCalendarsAsync, getEventsAsync } from "expo-calendar";
 import { EventItem } from "@howljs/calendar-kit";
 import { handleError } from "./helpers";
+import { getFirestore } from "@react-native-firebase/firestore";
 
 const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
@@ -86,6 +87,8 @@ export class CalendarRemoteLoader {
   static noMoreLeft = false;
   static isLoading = false;
   static lastLocalString = "";
+  static firestore = getFirestore();
+  static email = "";
 
   static loadEvents = async () => {
     if (this.noMoreLeft || this.isLoading) return;
@@ -96,6 +99,7 @@ export class CalendarRemoteLoader {
 
     try {
       if (!this.azureToken) throw new Error("Azure token not set");
+      if (!this.email) throw new Error("Email not set");
       const response = await fetch(url, {
         method: "GET",
         headers: {
@@ -109,24 +113,40 @@ export class CalendarRemoteLoader {
       const data = await response.json();
       const fetchedEvents = data.value ?? [];
 
-      const newEvents: (string | RemoteEventItem)[] = [];
-      fetchedEvents.forEach((event: any) => {
-        const start = new Date(event.start.dateTime);
+      const newEventPromises: Promise<{ idx: number, val: string | RemoteEventItem }>[] = [];
+      fetchedEvents.forEach((event: any, idx: number) => {
+        const start = new Date(`${event.start.dateTime}Z`);
         const newLocaleString = start.toLocaleDateString("en-US", { year: "numeric", month: "long" });
         if (newLocaleString !== this.lastLocalString) {
-          newEvents.push(newLocaleString);
+          newEventPromises.push(Promise.resolve({ idx, val: newLocaleString }));
           this.lastLocalString = newLocaleString;
         }
-        newEvents.push({
-          title: event.subject ?? "",
-          location: event.location?.displayName ?? "",
-          start: start,
-          end: new Date(event.end.dateTime),
-          id: event.id,
-          docId: event.uid?.split("@getgathr.app")[0],
-        });
+        newEventPromises.push(new Promise((res) => {
+          const eventId = event.uid?.split("@getgathr.app")[0];
+          this.firestore.collection("attendances").doc(eventId).get().then((doc) => {
+            const attendanceData = doc.data();
+            const attendanceStatus: AttendanceStatus =
+              attendanceData?.accepted?.includes(this.email) ? "accepted" :
+              attendanceData?.declined?.includes(this.email) ? "declined" :
+              attendanceData?.tentative?.includes(this.email) ? "tentative" : "notResponded";
+            res({
+              idx, val: {
+                title: event.subject ?? "",
+                location: event.location?.displayName ?? "",
+                start: start,
+                end: new Date(`${event.end.dateTime}Z`),
+                id: event.id,
+                docId: eventId,
+                attendanceStatus: attendanceStatus,
+              }
+            });
+          });
+        }));
       });
-      this.events = [...this.events, ...newEvents];
+      const newEvents = await Promise.all(newEventPromises);
+      newEvents.sort((a, b) => a.idx - b.idx);
+      const sortedNewEvents = newEvents.map((evt) => evt.val);
+      this.events = [...this.events, ...sortedNewEvents];
       this.nextLink = data["@odata.nextLink"] ?? null;
       if (!this.nextLink) this.noMoreLeft = true;
 

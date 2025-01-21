@@ -1,6 +1,6 @@
 import { View, Text, AppState, AppStateStatus, TouchableOpacity, Animated, Easing, ScrollView, useWindowDimensions, Pressable, FlatList, ViewToken } from "react-native"
 import React, { useCallback, useEffect, useRef, useState, createRef, useMemo } from "react";
-import { CalendarBody, CalendarContainer, CalendarHeader, DeepPartial, EventItem, PackedEvent, ThemeConfigs } from "@howljs/calendar-kit";
+import { CalendarBody, CalendarContainer, CalendarHeader, DeepPartial, EventItem, PackedEvent, ThemeConfigs, CalendarKitHandle } from "@howljs/calendar-kit";
 import { getCalendarPermissionsAsync, PermissionStatus, requestCalendarPermissionsAsync } from "expo-calendar";
 
 import { BasicHeader } from "@/components/header";
@@ -11,7 +11,7 @@ import { FixedSafeAreaView } from "@/components/fixedSafeAreaView";
 import { Icon } from "@rneui/themed";
 import Drawer from "@/components/drawer";
 import { formatDate } from "@/utils/helpers";
-import { RemoteEventItem } from "@/utils/interfaces";
+import { AttendanceStatus, RemoteEventItem } from "@/utils/interfaces";
 import { useGlobalContext } from "../_layout";
 import { Spinner } from "@/components/progress";
 
@@ -29,6 +29,12 @@ const calendarTheme: DeepPartial<ThemeConfigs> = {
   }
 }
 
+const attendanceStatuses: [AttendanceStatus, string][] = [
+  ["accepted", "Going"],
+  ["declined", "Not Going"],
+  ["tentative", "Maybe"],
+];
+
 interface Layout { width: number; height: number; x: number; y: number; color: string, evtId: string }
 
 const Calendar = () => {
@@ -41,6 +47,7 @@ const Calendar = () => {
   const eventZoomAnimVal = useRef(new Animated.Value(0)).current;
   const { width, height } = useWindowDimensions();
   const { user } = useGlobalContext();
+  const calendarRef = useRef<CalendarKitHandle | null>(null);
 
   const [eventList, setEventList] = useState<EventItem[]>([]);
   const [modalShown, setModalShown] = useState(false);
@@ -108,7 +115,6 @@ const Calendar = () => {
   };
   const loadMoreRemoteEvents = () => {
     CalendarRemoteLoader.loadEvents().then(() => {
-      console.log(CalendarRemoteLoader.events);
       setRemoteCalendarData(CalendarRemoteLoader.events);
     });
   };
@@ -150,8 +156,9 @@ const Calendar = () => {
         <View className="flex-row items-center h-12 px-4 w-screen">
           <Text className="text-appPrimary text-xl font-bold mr-auto">My Events</Text>
           <TouchableOpacity className="bg-appForeground rounded py-1 px-2" onPress={() => {
-            setIsDrawerOpen(true);
+            setIsDrawerOpen(!isDrawerOpen);
             CalendarRemoteLoader.azureToken = user.azureAccessToken!;
+            CalendarRemoteLoader.email = user.email;
             if (CalendarRemoteLoader.events.length === 0) {
               loadMoreRemoteEvents();
             }
@@ -166,15 +173,40 @@ const Calendar = () => {
           onClose={() => { setIsDrawerOpen(false); }}
         >
           <FlatList
-            className="pt-4 px-3"
+            className="pt-2 px-3"
             showsVerticalScrollIndicator={false}
             data={remoteCalendarData}
             keyExtractor={(_, index) => index.toString()}
             renderItem={({ item, index }) =>
               typeof item === "string" ?
-              <Text className="text-appSecondary text-base font-semibold">{item}</Text> :
+              <Text className="text-appSecondary font-semibold mt-2 mb-4">{item}</Text> :
               <View>
-                <Text className="text-appPrimary">{item.title}</Text>
+                <TouchableOpacity onPress={() => {
+                  setIsDrawerOpen(false);
+                  calendarRef.current?.goToDate({
+                    date: item.start.toISOString(),
+                    hourScroll: true,
+                  });
+                }}>
+                  <View className="flex-row justify-between">
+                    <Text className="text-appPrimary text-lg font-semibold">{item.title}</Text>
+                    <Icon
+                      color={colors.appPrimary}
+                      name="arrow-forward-ios"
+                      size={25}
+                      type="material"
+                    />
+                  </View>
+                  <Text className="text-appSecondary italic font-light mb-2">{formatDate(item.start, item.end)}</Text>
+                </TouchableOpacity>
+                <View className="flex-row gap-2 mb-3">
+                  {attendanceStatuses.map(([attendanceStatus, attendanceButtonText], idx) =>
+                    <TouchableOpacity key={idx} className={`${attendanceStatus === item.attendanceStatus ? "bg-appForeground" : "border border-appForeground"} rounded-md px-2 py-1`}>
+                      <Text className={attendanceStatus === item.attendanceStatus ? "text-appPrimary" : "text-appForeground"}>{attendanceButtonText}</Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
+                <View className="h-[1] bg-appSecondary/20 mb-2" />
               </View>
             }
             ListEmptyComponent={
@@ -191,6 +223,7 @@ const Calendar = () => {
           }
         </Drawer>
         <CalendarContainer
+          ref={calendarRef}
           firstDay={7}
           theme={calendarTheme}
           events={eventList}
@@ -199,7 +232,7 @@ const Calendar = () => {
           <CalendarHeader
             renderEvent={renderEvent}
           />
-          <CalendarBody renderEvent={renderEvent} />
+          <CalendarBody renderEvent={renderEvent} hourFormat="h A" />
         </CalendarContainer>
       </View>
       {modalShown && (
