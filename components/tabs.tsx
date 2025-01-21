@@ -1,15 +1,23 @@
-import { View, Text } from "react-native"
-import React from "react"
+import { View, Text } from "react-native";
+import React from "react";
+import * as Haptics from "expo-haptics";
 
-import { Icons } from "@/utils/constants";
 import { TabIconProps } from "@/utils/interfaces";
+import { Icon } from "@rneui/themed";
 
-export const TabIcon: React.FC<TabIconProps> = ({ iconStr, color, name }) => {
-  const Icon = Icons[iconStr];
+export const TabIcon: React.FC<TabIconProps> = ({ iconStr, iconName, color, name }) => {
   return (
-    <View className="flex items-center justify-center gap-1">
+    <View className="flex-1 w-full items-center justify-center" onStartShouldSetResponder={() => {
+      Haptics.selectionAsync();
+      return false;
+    }}>
       {Icon !== undefined &&
-        <Icon color={color} />
+        <Icon
+          color={color}
+          name={iconName}
+          size={25}
+          type="material"
+        />
       }
       <Text
         className="text-xs"

@@ -1,0 +1,198 @@
+import { View, Text, LayoutAnimation, TouchableOpacity, useWindowDimensions, Pressable, Linking } from "react-native";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { Icon } from "@rneui/themed";
+import { useRouter } from "expo-router";
+import { Image, ImageSource } from "expo-image";
+import * as Haptics from "expo-haptics";
+
+import { BasePostProps, OrgProps } from "@/utils/interfaces";
+import { sendInviteEmail } from "@/utils/api/azure";
+import { useGlobalContext } from "@/app/_layout";
+import DynamicImage from "../dynamicImage";
+import Carousel from "../Carousel";
+import { addEvent } from "@/utils/api/user";
+
+const tailwindConfig = require("@/tailwind.config");
+const { colors } = tailwindConfig.theme.extend;
+
+const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, title, imageUrls, description, profileCache, userId, startDate, endDate, location, tags, permalink, iCalUid, iCalSequence, otherAttendees }) => {
+
+  const [isDescriptionShown, setIsDescriptionShown] = useState(false);
+  const [carouselIdx, setCarouselIdx] = useState(0);
+
+  const carouselSelectionIndication = useMemo(() => {
+    const selection = Array(imageUrls.length).fill(false) as boolean[];
+    selection[carouselIdx] = true;
+    return selection;
+  }, [carouselIdx]);
+  const { width } = useWindowDimensions();
+  const carouselContainerRef = useRef<View | null>(null);
+  const imgSourcesRef = useRef<ImageSource[]>([]);
+  const router = useRouter();
+  const { user } = useGlobalContext();
+  
+  useEffect(() => {
+    Promise.all(imageUrls.map(async (imgUrl) => await Image.loadAsync(imgUrl))).then((imgSources) => { imgSourcesRef.current = imgSources; })
+  }, []);
+
+  const configureAnimation = useMemo(() => {
+    return () => {
+      LayoutAnimation.configureNext({
+        duration: 200,
+        update: {
+          type: LayoutAnimation.Types.easeOut,
+          property: LayoutAnimation.Properties.opacity,
+        },
+      });
+    };
+  }, []);
+
+  return (
+    <View className="mb-8">
+      <View className="mx-2 overflow-hidden">
+        <Pressable onPress={() => {
+          if (zoomIdx !== null || imgSourcesRef.current.length === 0) return;
+          if (carouselIdx === undefined) return;
+          carouselContainerRef.current?.measure((_, __, ___, _____, pageX, pageY) => {
+            setZoomImageData({
+              idx: idx,
+              startX: pageX,
+              startY: pageY,
+              size: width - 16,
+              imageSource: imgSourcesRef.current[carouselIdx],
+            });
+          });
+        }}>
+          <View ref={carouselContainerRef}>
+            <Carousel carouselIdx={carouselIdx} setCarouselIdx={setCarouselIdx}>
+              {imageUrls.map((url, idx) => (
+                <DynamicImage key={idx} imageUri={url} width={width - 16} />
+              ))}
+            </Carousel>
+          </View>
+        </Pressable>
+        <TouchableOpacity
+          className="absolute top-0 left-0 flex-row ml-1 mt-1 items-center self-start rounded-full p-1 bg-appBackground2/20"
+          onPress={() => {
+            router.push({
+              pathname: "home/orgPage",
+              params: {
+                filterType: "_org",
+                filterKey: userId,
+                username: profileCache.username,
+                description: profileCache.bio,
+                pfpUrl: profileCache.profilePicUrl ? encodeURI(profileCache.profilePicUrl) : profileCache.profilePicUrl,
+              }
+            });
+          }}
+        >
+          {profileCache.profilePicUrl !== null &&
+            <Image className="rounded-full" style={{ width: 30, height: 30 }} source={{ uri: profileCache.profilePicUrl }} />
+          }
+          {/* <Text className="text-appPrimary font-bold mx-1">{profileCache.username}</Text> */}
+        </TouchableOpacity>
+        <TouchableOpacity
+          className="absolute bottom-0 left-0 p-2"
+          onPress={() => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
+            sendInviteEmail("send_yourself", user.azureAccessToken, profileCache.username, userId, title, description, [user.email], startDate, endDate, location, imageUrls[0], iCalUid, iCalSequence, [], "");
+            addEvent(iCalUid);
+          }}
+        >
+          <View className="rounded-full p-2 mr-3 mt-3 flex-row items-center bg-appBackground2/20">
+            <Icon
+              color={colors.appPrimary}
+              name="calendar-month"
+              size={25}
+              type="material"
+            />
+          </View>
+        </TouchableOpacity>
+        {carouselSelectionIndication.length > 1 &&
+          <View className="absolute bottom-0 mb-4 left-0 w-full items-center justify-center flex-row gap-[2]">
+            {carouselSelectionIndication.map((isSelected, idx) =>
+              <Icon
+                key={idx}
+                color={colors.appPrimary}
+                name={isSelected ? "radio-button-checked" : "radio-button-unchecked"}
+                size={isSelected ? 10 : 8}
+                type="material"
+              />
+            )}
+          </View>
+        }
+        {description !== null &&
+          <TouchableOpacity
+            className="absolute flex-row right-0 bottom-0 p-2"
+            onPress={() => {
+              configureAnimation();
+              setIsDescriptionShown(!isDescriptionShown);
+            }}>
+            <View className="p-2 ml-3 mt-3 rounded-full bg-appBackground2/20">
+              <Icon
+                color={colors.appPrimary}
+                name={isDescriptionShown ? "close" : "more-horiz"}
+                size={25}
+                type="material"
+              />
+            </View>
+          </TouchableOpacity>
+        }
+      </View>
+      {isDescriptionShown &&
+        <View className="bg-appBackground2 rounded-md mx-2 relative pt-2 -mt-2 z-[-1]">
+          {/* <View className="flex-row mb-1 mx-2 items-end">
+            <Icon
+              color={colors.appSecondary}
+              name="calendar-today"
+              size={18}
+              type="material"
+            />
+            <Text className="text-appSecondary ml-2">{formatDate(startDate, endDate)}</Text>
+          </View>
+          <View className="flex-row mb-2 mx-2 items-end">
+            <Icon
+              color={colors.appSecondary}
+              name="pin-drop"
+              size={18}
+              type="material"
+            />
+            <Text className="text-appSecondary ml-2">{location}</Text>
+          </View> */}
+          {description &&
+            <Text className="text-appPrimary mx-2 mb-4 mt-4">
+              {description}
+            </Text>
+          }
+          {/* <View className="flex-row flex-wrap mx-2 mb-2">
+            {
+              tags.map((tag, idx) =>
+                <TouchableOpacity
+                  key={idx}
+                  className="rounded-full bg-appForeground/70 p-1 m-[2]"
+                  onPress={() => {
+                    router.push({
+                      pathname: "home/orgPage",
+                      params: {
+                        filterType: "_interest",
+                        filterKey: tags[idx],
+                        username: profileCache.username,
+                        description: profileCache.bio,
+                        pfpUrl: profileCache.profilePicUrl ? encodeURI(profileCache.profilePicUrl) : profileCache.profilePicUrl,
+                      }
+                    });
+                  }}
+                >
+                  <Text className="text-appPrimary font-light">{tag}</Text>
+                </TouchableOpacity>
+              )
+            }
+          </View> */}
+        </View>
+      }
+    </View>
+  )
+}
+
+export default BasePost;
+

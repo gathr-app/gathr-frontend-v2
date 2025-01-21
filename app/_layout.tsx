@@ -5,8 +5,22 @@ import { StackActions } from "@react-navigation/native";
 import auth from "@react-native-firebase/auth";
 import "expo-dev-client";
 import { GlobalContextProps, IsLoggedIn, UserProps } from "@/utils/interfaces";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { refreshAzureToken } from "@/utils/api/azure";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
+import { NotifierWrapper } from "react-native-notifier";
+import { configureReanimatedLogger, ReanimatedLogLevel } from "react-native-reanimated";
+import "@/utils/interopCssHelper";
+
+import "../global.css";
+import { InstagramProfileCache } from "@/utils/cache";
 
 const GlobalContext = createContext<GlobalContextProps | undefined>(undefined);
+
+configureReanimatedLogger({
+  level: ReanimatedLogLevel.warn,
+  strict: false,
+});
 
 export const useGlobalContext: () => GlobalContextProps = () => {
   const context = useContext(GlobalContext);
@@ -17,6 +31,7 @@ export const useGlobalContext: () => GlobalContextProps = () => {
 };
 
 const tempData = {};
+global.Buffer = require("buffer").Buffer;
 
 const RootLayout: React.FC = () => {
   const [isLoggedIn, setIsLoggedIn] = useState<IsLoggedIn>("unknown");
@@ -27,10 +42,14 @@ const RootLayout: React.FC = () => {
     igToken: null,
     igPictureUrl: null,
     igUsername: null,
+    igDisplayName: null,
+    azureAccessToken: null,
+    azureRefreshToken: null,
   });
-  const [rootLoading, setRootLoading] = useState<boolean>(true);
+  const [rootLoading, setRootLoading] = useState(true);
   const [navigationAnimation, setNavigationAnimation] = useState<StackAnimationTypes>("none");
-  const [isCreateOptionHidden, setIsCreateOptionHidden] = useState<boolean>(false);
+  const [navigationDismissDisabled, setNavigationDismissDisabled] = useState(false);
+  const [isCreateOptionHidden, setIsCreateOptionHidden] = useState(false);
 
   const router = useRouter();
   const navigationContainerRef = useNavigationContainerRef();
@@ -40,7 +59,22 @@ const RootLayout: React.FC = () => {
     if (router.canDismiss()) {
       navigationContainerRef.dispatch(StackActions.popToTop());
     }
-    router.replace(isLoggedIn === "yes" ? "home" : "auth")
+    if (isLoggedIn === "partial") {
+      AsyncStorage.getItem("userOnboardingComplete", (_, userOnboardingComplete) => {
+        if (userOnboardingComplete === "true") {
+          router.replace("/userOnboarding1?hasConnectedBefore=true");
+        } else {
+          router.replace("userOnboarding0");
+        }
+      });
+    } else if (isLoggedIn === "yes") {
+      router.replace("home");
+    } else {
+      router.replace("auth");
+    }
+    setTimeout(() => {
+      setNavigationAnimation("default");
+    }, 200);
   }, [isLoggedIn]);
 
   useEffect(() => {
@@ -49,35 +83,61 @@ const RootLayout: React.FC = () => {
         setIsLoggedIn("no");
       }
     });
-    return () => { removeAuthListener(); }
+    return () => { removeAuthListener(); };
+  }, []);
+
+  useEffect(() => {
+    const interval = setInterval(() => {
+      refreshAzureToken().then((tokenResponse) => {
+        if (tokenResponse === null) {
+          setIsLoggedIn("partial");
+        } else {
+          setUser((current) => ({
+            ...current,
+            azureAccessToken: tokenResponse.accessToken,
+            azureRefreshToken: tokenResponse.refreshToken!,
+          }));
+        }
+      });
+    }, 1000 * 60 * 5);
+    return () => { clearInterval(interval); };
   }, []);
 
   return (
-    <GlobalContext.Provider
-      value={{
-        isLoggedIn,
-        setIsLoggedIn,
-        user,
-        setUser,
-        rootLoading,
-        setRootLoading,
-        navigationAnimation,
-        setNavigationAnimation,
-        isCreateOptionHidden,
-        setIsCreateOptionHidden,
-        tempData,
-      }}
-    >
-      <Stack screenOptions={{ animation: navigationAnimation }}>
-        <Stack.Screen name="index" options={{ headerShown: false }} />
-        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen name="auth" options={{ headerShown: false }} />
-        <Stack.Screen name="(modals)/createPostFromIg" options={{
-          headerShown: false,
-          presentation: "modal"
-        }} />
-      </Stack>
-    </GlobalContext.Provider>
+    <GestureHandlerRootView>
+      <NotifierWrapper useRNScreensOverlay>
+        <GlobalContext.Provider
+          value={{
+            isLoggedIn,
+            setIsLoggedIn,
+            user,
+            setUser,
+            rootLoading,
+            setRootLoading,
+            navigationAnimation,
+            setNavigationAnimation,
+            navigationDismissDisabled,
+            setNavigationDismissDisabled,
+            isCreateOptionHidden,
+            setIsCreateOptionHidden,
+            tempData,
+          }}
+        >
+          <Stack screenOptions={{
+            headerShown: false,
+            animation: navigationAnimation,
+            gestureEnabled: !navigationDismissDisabled,
+          }}>
+            <Stack.Screen name="(modals)/createPostFromIg" options={{ presentation: "modal" }} />
+            <Stack.Screen name="(onboarding)/orgOnboarding" options={{
+              presentation: "modal",
+              gestureEnabled: false
+            }} />
+            <Stack.Screen name="(modals)/calendarReconnectHelp" options={{ presentation: "modal" }} />
+          </Stack>
+        </GlobalContext.Provider>
+      </NotifierWrapper>
+    </GestureHandlerRootView>
   );
 }
 

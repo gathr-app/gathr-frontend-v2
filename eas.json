@@ -9,10 +9,15 @@
       "distribution": "internal"
     },
     "preview": {
+      "ios": {
+        "simulator": true
+      }
+    },
+    "preProduction": {
       "distribution": "internal"
     },
     "production": {
-      "autoIncrement": true
+      "autoIncrement": false
     }
   },
   "submit": {

@@ -1,9 +1,36 @@
+import { Notifier, NotifierComponents } from "react-native-notifier";
+import { getRandomBytes } from "expo-crypto";
+import { ExtendedPermissionStatus, IcsParticipant } from "./interfaces";
+import { CalendarType, EntityTypes, getCalendarPermissionsAsync, getCalendarsAsync } from "expo-calendar";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { getFirestore } from "@react-native-firebase/firestore";
+//import * as Application from "expo-application";
+
+const tailwindConfig = require("@/tailwind.config");
+const { colors } = tailwindConfig.theme.extend;
+
+export const showAlert = (message: string, color: string = "success") => {
+  Notifier.showNotification({
+    title: message,
+    Component: NotifierComponents.Alert,
+    componentProps: {
+      alertType: "success",
+      backgroundColor: color === "success" ? colors.appSuccess : color === "danger" ? colors.appDanger : color,
+    },
+  });
+};
+
 export const handleError: (err: unknown) => void = (err) => {
-  if (typeof err === "string") {
-    console.error(err);
-  } else if (err instanceof Error) {
-    console.error(err.message);
-  }
+  isReviewMode().then((isReview) => {
+    if (isReview) return;
+    if (typeof err === "string") {
+      console.error(err);
+      showAlert(err, "danger");
+    } else if (err instanceof Error) {
+      console.error(err.message);
+      showAlert(err.message, "danger");
+    }
+  });
 };
 
 export const fetchJson: (url: string) => Promise<any> = async (url) => {
@@ -32,3 +59,273 @@ export const getBase64FromUrl: (imageUrl: string) => Promise<string> = async (im
     return "";
   }
 };
+
+export const formatDate = (startDate: Date, endDate: Date): string => {
+  const dateFormatter = new Intl.DateTimeFormat("en-US", {
+    weekday: "long",
+    month: "2-digit",
+    day: "2-digit",
+    year: "2-digit",
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+  });
+
+  const part1 = dateFormatter.format(startDate);
+
+  let part2Formatter: Intl.DateTimeFormat;
+  if (startDate.toDateString() === endDate.toDateString()) {
+    part2Formatter = new Intl.DateTimeFormat("en-US", {
+      hour: "numeric",
+      minute: "2-digit",
+      hour12: true,
+    });
+  } else {
+    part2Formatter = dateFormatter;
+  }
+
+  const part2 = `to ${part2Formatter.format(endDate)}`;
+  return `${part1} ${part2}`;
+};
+
+export const getUniversityDomain = (email: string) => email.split("@")[1];
+
+export const createMimeText = (method: "create" | "update" | "delete" | "send_yourself", igId: string, eventTitle: string, description: string, start: Date, end: Date, organizer: IcsParticipant, invitees: string[], location: string, imageUrl: string, iCalUid: string, iCalSequence: number, updateMessage: string) => {
+
+  const generateBoundary = () => {
+    const randomBytes = getRandomBytes(16); // 16 bytes = 128 bits
+    return `----=_Part_${Buffer.from(randomBytes).toString("hex")}`;
+  };
+
+  const foldIcsLines = (icsContent: string) => icsContent
+    .split("\n")
+    .map(line => {
+      if (line.length <= 75) {
+        return line;
+      }
+      let foldedLine = "";
+      while (line.length > 74) {
+        foldedLine += line.slice(0, 74) + "\n ";
+        line = line.slice(74);
+      }
+      foldedLine += line;
+      return foldedLine;
+    })
+    .join("\n"); // https://www.rfc-editor.org/rfc/rfc5545
+
+  const formatUtcDate = (date: Date) => date.toISOString().replace(/[-:]/g, "").split(".")[0] + "Z";
+
+  const getTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+  const escapeIcs = (str: string) => str
+    .replaceAll("\n", "\\n")
+    .replaceAll(",", "\\,")
+    .replaceAll(";", "\\;")
+    .replaceAll("\\", "\\\\");
+
+  const escapeHtml = (str: string) => str
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#039;");
+
+  const escapeMime = (str: string) => str
+    .replace(/[\r\n]/g, "") // Remove newlines
+    .replace(/[\x00-\x1F]/g, "") // Remove control characters
+
+  const timeZone = getTimeZone();
+  const now = new Date();
+  const formattedInvitees = invitees.map((invitee) =>
+    `ATTENDEE;CUTYPE=INDIVIDUAL;ROLE=REQ-PARTICIPANT;PARTSTAT=NEEDS-ACTION;RSVP=TRUE;CN=${escapeIcs(invitee)}:mailto:${invitee}`
+  ).join("\n");
+  const formattedRecipients = invitees.join(",");
+
+  const outerBoundary = generateBoundary();
+  const innerBoundary = generateBoundary();
+
+  const subject = `${method === "delete" ? "Canceled" : organizer.name} - ${eventTitle}`;
+
+  const htmlContent = `<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <style type="text/css">
+        body,
+        table,
+        td,
+        a {
+            -webkit-text-size-adjust: 100%;
+            -ms-text-size-adjust: 100%;
+        }
+
+        body,
+        html {
+            margin: 0;
+            padding: 0;
+            width: 100% !important;
+        }
+
+        h1,
+        h2,
+        p,
+        a,
+        span {
+            font-family: Arial, sans-serif;
+            line-height: 1.3;
+        }
+
+        img {
+            width: 100%;
+            max-height: 300px;
+            display: block;
+            object-fit: cover;
+        }
+
+        .container {
+            width: 100%;
+            padding: 10px;
+            max-width: 600px;
+            margin: 0 auto;
+        }
+
+        .content {
+            padding: 1em;
+            text-align: left;
+        }
+
+        h1,
+        h2 {
+            font-size: 20px;
+            margin: 0;
+        }
+
+        .footer {
+            border-top: thin solid #000;
+            text-align: center;
+            padding-top: 10px;
+            font-size: 12px;
+            color: #555;
+        }
+
+        .footer a {
+            color: #555;
+            text-decoration: none;
+        }
+    </style>
+</head>
+
+<body>
+    <div lang="en" dir="ltr" style="padding:0; margin:0;">
+        <table class="container" role="presentation" cellspacing="0" cellpadding="0" align="center" style="border-collapse:collapse; width:100%; max-width:600px;">
+            <tr>
+                <td>
+                    <table role="presentation" cellspacing="0" cellpadding="0" style="border-collapse:collapse; width:100%;">
+                        <tr>
+                            <td style="width:50%; padding-left:10px; padding-right:10px; vertical-align:middle;">
+                                <img src="${imageUrl}" alt="Event Image" />
+                            </td>
+                            <td style="width:50%; padding:10px; vertical-align:middle;">
+                                <h2>${escapeHtml(subject)}</h2>
+                                <span style="color: #333;">${formatDate(start, end)}</span>
+                                ${method !== "delete" ? `
+                                  <div style="height: 10px;"></div>
+                                  <span style="color: #555;">Click on <i>Accept</i> or <i>Decline</i> to let them know if you're coming!</span>
+                                ` : ""}
+                            </td>
+                        </tr>
+                    </table>
+                </td>
+            </tr>
+            <tr>
+                <td class="content">
+                    <p>${updateMessage.trim() === "" ? escapeHtml(description).replaceAll("\n", "<br>") : escapeHtml(updateMessage).replaceAll("\n", "<br>")}</p>
+                </td>
+            </tr>
+            <tr>
+                <td class="footer">
+                    <p>Powered by&nbsp;<a href="https://getgathr.app">Gathr</a></p>
+                    <p><a href="https://getgathr.app/app/unsubscribe?org=${igId}">Unsubscribe</a></p>
+                </td>
+            </tr>
+        </table>
+    </div>
+</body>
+</html>`
+
+  const icsText = `BEGIN:VCALENDAR
+PRODID:-//Marchforth Corporation//Gathr//EN
+VERSION:2.0
+CALSCALE:GREGORIAN
+METHOD:${method === "delete" ? "CANCEL" : "REQUEST"}
+BEGIN:VTIMEZONE
+TZID:${timeZone}
+END:VTIMEZONE
+BEGIN:VEVENT
+X-MICROSOFT-DISALLOW-COUNTER:TRUE
+DTSTART:${formatUtcDate(start)}
+DTEND:${formatUtcDate(end)}
+DTSTAMP:${formatUtcDate(now)}
+ORGANIZER;CN=${escapeIcs(organizer.name)}:mailto:${organizer.email}
+UID:${iCalUid}@getgathr.app
+${formattedInvitees}
+CREATED:${formatUtcDate(now)}
+X-ALT-DESC;FMTTYPE=text/html:${escapeIcs(htmlContent)}
+LAST-MODIFIED:${formatUtcDate(now)}
+LOCATION:${escapeIcs(location)}
+SEQUENCE:${iCalSequence}
+STATUS:${method === "delete" ? "CANCELLED" : "CONFIRMED"}
+SUMMARY:${escapeIcs(eventTitle)}
+TRANSP:OPAQUE
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:This is an event reminder
+TRIGGER:-P0DT0H30M0S
+END:VALARM
+END:VEVENT
+END:VCALENDAR`
+
+  return `From: ${organizer.email}
+To: ${formattedRecipients}
+Subject: ${escapeMime(subject)}
+Content-Type: multipart/mixed;
+	boundary="${outerBoundary}"
+MIME-Version: 1.0
+
+--${outerBoundary}
+Content-Type: multipart/alternative;
+	boundary="${innerBoundary}"
+
+--${innerBoundary}
+Content-Type: text/html; charset="utf-8"
+Content-Transfer-Encoding: base64
+
+${Buffer.from(htmlContent).toString("base64")}
+
+--${innerBoundary}
+Content-Type: text/calendar; charset="utf-8"; method=${method === "delete" ? "CANCEL" : "REQUEST"}
+Content-Transfer-Encoding: base64
+
+${Buffer.from(foldIcsLines(icsText)).toString("base64")}
+
+--${innerBoundary}--
+
+--${outerBoundary}--
+`;
+};
+
+export const isReviewMode = async (): Promise<boolean> => {
+  const reviewMode = await AsyncStorage.getItem("reviewMode");
+  if (reviewMode === "false") return false;
+  else if (reviewMode === "true") return true;
+  try {
+    const doc = await getFirestore().collection("metadata").doc("reviewVersion").get();
+    const reviewMode = doc.data()?.reviewVersion as string | undefined;
+    const currentVersion = "TODO: SET THIS"//Application.nativeApplicationVersion;
+    await AsyncStorage.setItem("reviewMode", String(reviewMode === currentVersion));
+    return reviewMode === currentVersion;
+  } catch {
+    return false;
+  }
+}

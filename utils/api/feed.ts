@@ -1,0 +1,119 @@
+import { FirebaseFirestoreTypes, getFirestore } from "@react-native-firebase/firestore";
+import { InstagramProfileCache } from "../cache";
+import { handleError } from "../helpers";
+import { BasePostExternalProps, FeedFilter, FeedFilterChoice, GathrPostData } from "../interfaces";
+import { getFunctions, httpsCallable } from "@react-native-firebase/functions";
+
+export class GathrPostLoader {
+  lastDate: FirebaseFirestoreTypes.Timestamp | null;
+  noMoreLeft: boolean;
+  batchSize: number;
+  postPropsList: BasePostExternalProps[];
+  isLoading: boolean;
+  firestore: FirebaseFirestoreTypes.Module;
+  feedFilterType: FeedFilterChoice;
+  feedFilterKey: string;
+  universityDomain: string;
+
+  constructor(filter: FeedFilter, universityDomain: string) {
+    this.lastDate = null;
+    this.batchSize = 5;
+    this.noMoreLeft = false;
+    this.postPropsList = [];
+    this.isLoading = false;
+    this.firestore = getFirestore();
+    this.feedFilterType = filter.filterType;
+    this.feedFilterKey = filter.filterKey;
+    this.universityDomain = universityDomain;
+  };
+
+  reset(filter?: FeedFilter) {
+    this.lastDate = null;
+    this.noMoreLeft = false;
+    this.postPropsList.length = 0;
+    this.isLoading = false;
+    if (filter) {
+      this.feedFilterType = filter.filterType;
+      this.feedFilterKey = filter.filterKey;
+    }
+  }
+
+  async getPosts() {
+    //await new Promise((res) => setTimeout(res, 5000));
+
+    try {
+      if (this.noMoreLeft || this.isLoading) { return; }
+      this.isLoading = true;
+      const collection = this.firestore.collection("posts");
+      let query: FirebaseFirestoreTypes.Query;
+      if (this.feedFilterType === "_interest") {
+        query = collection.where("tags", "array-contains", this.feedFilterKey);
+      } else if (this.feedFilterType === "_org") {
+        query = collection.where("igUserId", "==", this.feedFilterKey);
+      } else {
+        query = collection;
+      }
+      query = query.where("universityDomain", "==", this.universityDomain).orderBy("createdAt", "desc");
+      if (this.lastDate) {
+        query = query.startAfter(this.lastDate);
+      }
+      const snapshot = await query.limit(this.batchSize).get();
+      if (snapshot.empty) {
+        this.noMoreLeft = true;
+        return;
+      }
+      const postPromises = snapshot.docs.map(async (doc, idx) => {
+        const postData = doc.data() as GathrPostData;
+        const profileCache = await InstagramProfileCache.getProfileById(postData.igUserId);
+        return { idx, docId: doc.id, profileCache, postData };
+      });
+      const postItems = await Promise.all(postPromises);
+      postItems.sort((a, b) => a.idx - b.idx);
+      this.lastDate = postItems[postItems.length - 1].postData.createdAt!
+      const newPosts: BasePostExternalProps[] = postItems.map((postItem) => ({
+        profileCache: postItem.profileCache,
+        title: postItem.postData.title,
+        userId: postItem.postData.igUserId,
+        imageUrls: postItem.postData.imageUrls,
+        description: postItem.postData.description,
+        startDate: new Date(postItem.postData.startDate),
+        endDate: new Date(postItem.postData.endDate),
+        location: postItem.postData.location,
+        tags: postItem.postData.tags,
+        permalink: postItem.postData.permalink,
+        iCalUid: postItem.docId,
+        iCalSequence: postItem.postData.iCalSequence,
+        otherAttendees: postItem.postData.otherAttendees,
+      }));
+      this.postPropsList = [...this.postPropsList, ...newPosts];
+    } catch (error) {
+      handleError(error);
+    } finally {
+      this.isLoading = false;
+    }
+  };
+};
+
+export const createOrUpdatePost = async (method: "create" | "update", igId: string, title: string, description: string | null, imageUrls: string[], startDate: number, endDate: number, location: string, tags: string[], permalink: string): Promise<string> => {
+  const functions = getFunctions();
+  const createUpdatePostFunc = httpsCallable(functions, `${method}Post`);
+  try {
+    const res = await createUpdatePostFunc({ igId, title, description, imageUrls, startDate, endDate, location, tags, permalink }) as { data: string };
+    return res.data;
+  } catch (error) {
+    handleError(error);
+    return "";
+  }
+};
+
+export const deletePost = async (igId: string): Promise<string> => {
+  const functions = getFunctions();
+  const deletePostFunc = httpsCallable(functions, "deletePost");
+  try {
+    const res = await deletePostFunc({ igId }) as { data: string };
+    return res.data;
+  } catch (error) {
+    handleError(error);
+    return "";
+  }
+}

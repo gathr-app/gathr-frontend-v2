@@ -1,0 +1,67 @@
+import { View, Text, ScrollView } from "react-native"
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import React, { useMemo, useState } from "react";
+
+import { FixedSafeAreaView } from "@/components/fixedSafeAreaView";
+import { tags, majors } from "@/utils/constants";
+import { TagsPill } from "@/components/interestsPill";
+import { Dropdown } from "@/components/dropdown";
+import { useGlobalContext } from "../_layout";
+import { useRouter } from "expo-router";
+import PossiblyDisabledButton from "@/components/buttons/PossiblyDisabledButton";
+import { onboardUser } from "@/utils/api/user";
+
+const years = Array.from({ length: 6 }, (_, idx) => String(idx + new Date().getFullYear()));
+
+const UserOnboarding0 = () => {
+
+  const [selectedMajorIdx, setSelectedMajorIdx] = useState<null | number>(null);
+  const [selectedYearIdx, setSelectedYearIdx] = useState<null | number>(null);
+  const [tagSelectionState, setTagSelectionState] = useState<boolean[]>(Array(tags.length).fill(false));
+  const [isLoading, setIsLoading] = useState(false);
+
+  const { user } = useGlobalContext();
+  const givenName = useMemo(() => user.name.split(",")[1]?.trim() ?? user.name, []);
+
+  const router = useRouter();
+
+  return (
+    <FixedSafeAreaView className="flex-1 bg-appBackground items-start w-full">
+      <Text className="font-bold text-2xl text-center text-appPrimary my-6 ml-2">{`Nice to meet you, ${givenName}!`}</Text>
+      <View className="mb-3 mx-2 flex-row">
+        <Dropdown
+          defaultText="What's your major?"
+          options={majors}
+          selectedIdx={selectedMajorIdx}
+          setSelectedIdx={setSelectedMajorIdx}
+        />
+      </View>
+      <View className="mb-2 mx-2 flex-row">
+        <Dropdown
+          defaultText="What's your graduation year?"
+          options={years}
+          selectedIdx={selectedYearIdx}
+          setSelectedIdx={setSelectedYearIdx}
+          textPrefix="Class of "
+        />
+      </View>
+      <Text className="mt-4 mb-2 ml-2 text-lg text-center text-appPrimary">What are your interests?</Text>
+      <ScrollView>
+        <View className="flex-row flex-wrap px-2">
+          {tags.map((tag, idx) => <TagsPill key={idx} idx={idx} isSelected={tagSelectionState[idx]} text={tag} setSelection={setTagSelectionState} />)}
+        </View>
+      </ScrollView>
+      <PossiblyDisabledButton text="Continue" disabled={selectedMajorIdx === null || selectedYearIdx === null || isLoading} action={async () => {
+        if (selectedMajorIdx === null || selectedYearIdx === null || isLoading) return;
+        setIsLoading(true);
+        const selectedTags = tags.filter((_, idx) => tagSelectionState[idx]);
+        const isSuccess = await onboardUser(majors[selectedMajorIdx], years[selectedYearIdx], selectedTags);
+        if (!isSuccess) return;
+        AsyncStorage.setItem("userOnboardingComplete", "true", () => {
+          router.replace("/userOnboarding1?hasConnectedBefore=false");
+        });
+      }} />
+    </FixedSafeAreaView>
+  )
+}
+export default UserOnboarding0;

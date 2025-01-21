@@ -1,91 +1,180 @@
+import { FirebaseFirestoreTypes } from "@react-native-firebase/firestore";
+import { ImageSource } from "expo-image";
 import { ReactNode } from "react";
-import { ViewStyle } from "react-native";
+import { TouchableOpacityProps, ViewProps } from "react-native";
+import { PanGesture } from "react-native-gesture-handler";
 import { StackAnimationTypes } from "react-native-screens";
 
-export type IsLoggedIn = "yes" | "no" | "unknown";
+export type IsLoggedIn = "yes" | "no" | "partial" | "unknown";
+export type FeedFilterChoice = "Your Interests" | "Your Orgs" | "All" | "_org" | "_interest";
+export type ExtendedPermissionStatus = "granted" | "denied" | "undetermined" | "full";
+export type AttendanceStatus = "accepted" | "declined" | "tentative" | "notResponded";
 
 export interface UserProps {
-    name: string;
-    email: string;
-    igUserId: string | null;
-    igUsername: string | null;
-    igPictureUrl: string | null;
-    igToken: string | null;
+  name: string;
+  email: string;
+  igUserId: string | null;
+  igDisplayName: string | null;
+  igUsername: string | null;
+  igPictureUrl: string | null;
+  igToken: string | null;
+  azureAccessToken: string | null;
+  azureRefreshToken: string | null;
 }
 
 export interface GlobalContextProps {
-    isLoggedIn: IsLoggedIn;
-    setIsLoggedIn: React.Dispatch<React.SetStateAction<IsLoggedIn>>;
-    user: UserProps;
-    setUser: React.Dispatch<React.SetStateAction<UserProps>>;
-    rootLoading: boolean;
-    setRootLoading: React.Dispatch<React.SetStateAction<boolean>>;
-    navigationAnimation: StackAnimationTypes;
-    setNavigationAnimation: React.Dispatch<React.SetStateAction<StackAnimationTypes>>;
-    isCreateOptionHidden: boolean;
-    setIsCreateOptionHidden: React.Dispatch<React.SetStateAction<boolean>>;
-    tempData: {[key: string]: any};
+  isLoggedIn: IsLoggedIn;
+  setIsLoggedIn: React.Dispatch<React.SetStateAction<IsLoggedIn>>;
+  user: UserProps;
+  setUser: React.Dispatch<React.SetStateAction<UserProps>>;
+  rootLoading: boolean;
+  setRootLoading: React.Dispatch<React.SetStateAction<boolean>>;
+  navigationAnimation: StackAnimationTypes;
+  setNavigationAnimation: React.Dispatch<React.SetStateAction<StackAnimationTypes>>;
+  navigationDismissDisabled: boolean;
+  setNavigationDismissDisabled: React.Dispatch<React.SetStateAction<boolean>>;
+  isCreateOptionHidden: boolean;
+  setIsCreateOptionHidden: React.Dispatch<React.SetStateAction<boolean>>;
+  tempData: { [key: string]: any };
 }
 
 export interface InstagramOAuthResponse {
-    access_token: string;
-    user_id: string;
-    permissions: string[];
-    error_message: string | undefined;
+  access_token: string;
+  user_id: string;
+  permissions: string[];
+  error_message: string | undefined;
 }
 
 export interface InstagramDetails {
-    userId: string;
-    username: string;
-    profilePictureUrl: string | null;
+  userId: string;
+  name: string;
+  username: string;
+  profilePictureUrl: string | null;
 }
 
 export interface TabIconProps {
-    iconStr: string;
-    color: string;
-    name: string;
-}
-
-export interface HeaderOptionProps {
-    headerName: string;
+  iconStr: string;
+  iconName: string;
+  color: string;
+  name: string;
 }
 
 export interface SpacerProps {
-    horizontal?: boolean;
-    size?: number | "auto";
+  horizontal?: boolean;
+  size?: number | "auto";
 }
 
-export interface FixedSafeAreaViewProps {
-    disableBottomSafeArea?: boolean;
-    disableTopSafeArea?: boolean;
-    disableSidesSafeArea?: boolean;
-    children: ReactNode;
-    classes?: string;
+export interface FixedSafeAreaViewProps extends ViewProps {
+  disableBottomSafeArea?: boolean;
+  disableTopSafeArea?: boolean;
 }
 
 export interface IgPostData {
-    igId: string;
-    igCaption: string | null;
-    igMediaProductType: "AD" | "FEED" | "STORY" | "REELS";
-    igMediaType: "CAROUSEL_ALBUM" | "IMAGE" | "VIDEO";
-    igPermalink: string;
-    igThumbnailUrl: string | null;
-    igMediaUrl: string;
+  igId: string;
+  igCaption: string | null;
+  igMediaProductType: "AD" | "FEED" | "STORY" | "REELS";
+  igMediaType: "CAROUSEL_ALBUM" | "IMAGE" | "VIDEO";
+  igPermalink: string;
+  igMediaUrls: string[];
 }
 
 export interface GathrPostData {
-    eventTitle: string;
-    eventStart: Date;
-    eventEnd: Date | null;
-    rsvpCount: number;
+  igMediaId: string;
+  igUserId: string;
+  title: string;
+  description: string | null;
+  imageUrls: string[];
+  startDate: number;
+  endDate: number;
+  location: string;
+  tags: string[];
+  permalink: string;
+  rsvpCount: number;
+  createdAt?: FirebaseFirestoreTypes.Timestamp;
+  iCalSequence: number;
+  otherAttendees: string[];
 }
 
 export interface IgGathrPostData {
-    igPostData: IgPostData;
-    gathrPostData: GathrPostData | null;
+  igPostData: IgPostData;
+  gathrPostData: GathrPostData | null;
 }
 
-export interface AuthLoadingContextProps {
-    isAuthLoading: boolean;
-    setIsAuthLoading: React.Dispatch<React.SetStateAction<boolean>>;
+export interface BasePostInternalProps {
+  idx: number;
+  zoomIdx: number | null;
+  setZoomImageData: React.Dispatch<React.SetStateAction<ZoomImageProps | null>>;
+}
+
+export interface BasePostExternalProps {
+  profileCache: IgProfileCacheItem;
+  userId: string;
+  title: string;
+  imageUrls: string[];
+  description: string | null;
+  startDate: Date;
+  endDate: Date;
+  location: string;
+  tags: string[];
+  permalink: string;
+  iCalUid: string;
+  iCalSequence: number;
+  otherAttendees: string[];
+}
+
+export interface BasePostProps extends BasePostInternalProps, BasePostExternalProps {}
+
+export interface ZoomImageProps {
+  idx: number;
+  imageSource: ImageSource | null;
+  startX: number;
+  startY: number;
+  size: number;
+}
+
+export interface OrgProps {
+  username?: string;
+  description?: string;
+  memberCount?: string;
+  pfpUrl?: string | null;
+  filterType?: FeedFilterChoice;
+  filterKey?: string;
+}
+
+export interface IgProfileCacheItem {
+  username: string;
+  bio: string | null;
+  name: string | null;
+  profilePicUrl: string | null;
+  memberCount: number;
+  tags: string[],
+  majors: string[];
+  isMember: boolean;
+}
+
+export interface IcsParticipant {
+  name: string
+  email: string
+}
+
+export interface FeedFilter {
+  filterType: FeedFilterChoice;
+  filterKey: string;
+}
+
+export interface PossiblyDisabledButtonProps extends ViewProps {
+  text: string;
+  disabled: boolean;
+  action: () => Promise<void>;
+  isDanger?: boolean;
+}
+
+export interface RemoteEventItem {
+  title: string;
+  location: string;
+  start: Date;
+  end: Date;
+  docId: string;
+  id: string;
+  attendanceStatus: AttendanceStatus;
 }

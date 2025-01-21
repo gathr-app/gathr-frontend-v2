@@ -1,13 +1,18 @@
-import { StatusBar } from "expo-status-bar";
-import { Redirect, Tabs } from "expo-router";
-import { Image, Text, View } from "react-native";
+import { Tabs } from "expo-router";
 
 import { TabIcon } from "@/components/tabs";
 import { useGlobalContext } from "../_layout";
+import React from "react";
 
 const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
-const tabs = ["home", "create", "settings"];
+const tabs = [
+  ["home", "home", "home"],
+  ["search", "search", "search"],
+  ["create", "add", "create"],
+  ["calendar", "calendar-month", "calendar"],
+  ["settings", "settings", "settings"]
+];
 
 const TabLayout = () => {
 
@@ -26,10 +31,13 @@ const TabLayout = () => {
             borderTopWidth: 0,
             height: 85,
           },
+          tabBarIconStyle: {
+            width: "100%"
+          }
         }}
       >
-        {tabs.map((tab, idx) => {
-          const capitalizedTab = tab.charAt(0).toUpperCase() + tab.slice(1);
+        {tabs.map(([tab, iconName, tabName], idx) => {
+          const capitalizedTab = tabName.charAt(0).toUpperCase() + tabName.slice(1);
           return (
             <Tabs.Screen
               redirect={tab === "create" && isCreateOptionHidden}
@@ -41,6 +49,7 @@ const TabLayout = () => {
                 tabBarIcon: ({ color }) => (
                   <TabIcon
                     iconStr={tab}
+                    iconName={iconName}
                     color={color}
                     name={capitalizedTab}
                   />

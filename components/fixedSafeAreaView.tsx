@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 export const FixedSafeAreaView: React.FC<FixedSafeAreaViewProps> = (props: FixedSafeAreaViewProps) => {
 
-    const { disableBottomSafeArea = false, disableTopSafeArea = false, disableSidesSafeArea = false, children, classes = "" } = props;
+    const { disableBottomSafeArea = false, disableTopSafeArea = false, children } = props;
 
     const insets = useSafeAreaInsets();
     
@@ -19,12 +19,7 @@ export const FixedSafeAreaView: React.FC<FixedSafeAreaViewProps> = (props: Fixed
         style.paddingTop = insets.top;
     }
 
-    if (!disableSidesSafeArea) {
-        style.paddingRight = insets.right;
-        style.paddingLeft = insets.left;
-    }
-
-    return <View className={classes} style={style}>
+    return <View {...props} style={[style, props.style]}>
         {children}
     </View>;
 };

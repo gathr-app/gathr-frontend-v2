@@ -1,59 +1,81 @@
-import { View, Text, Pressable, Image, useWindowDimensions, TouchableOpacity } from "react-native"
-import React, { useEffect, useMemo, useRef, useState } from "react";
-import { instagram } from "@/utils/constants";
-import * as WebBrowser from "expo-web-browser";
-import { handleInstagramOauth } from "@/utils/api/oauth";
+import { View, Text, useWindowDimensions, TouchableOpacity } from "react-native"
+import React, { useEffect, useMemo, useState } from "react";
 import { useGlobalContext } from "@/app/_layout";
-import { styled } from "nativewind";
+import { Image } from "expo-image";
 import auth from "@react-native-firebase/auth";
+import { useIsFocused } from "@react-navigation/native";
 
-import { GathrPostData, IgGathrPostData, IgPostData, InstagramDetails } from "@/utils/interfaces";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { IgGathrPostData } from "@/utils/interfaces";
 import { BasicHeader } from "@/components/header";
 import InstagramSignIn from "@/components/buttons/InstagramSignIn";
 import { FixedSafeAreaView } from "@/components/fixedSafeAreaView";
-import { Icons } from "@/utils/constants";
-import { SvgProps } from "react-native-svg";
 import { IgPostLoader, unlinkInstagram } from "@/utils/api/instagram";
 import { Spinner } from "@/components/progress";
 import InstagramPost from "@/components/instagram";
 import { setUserFromAuthUser } from "@/utils/user";
+import { Icon } from "@rneui/themed";
+import { showAlert } from "@/utils/helpers";
+import { ScrollView } from "react-native-gesture-handler";
+import { InstagramMemberListCache, InstagramProfileCache } from "@/utils/cache";
+import { useRouter } from "expo-router";
 
-const StyledButton = styled(Pressable);
-const LogoutIcon = Icons["logout"] as React.FC<SvgProps>;
-const igPfpImageHeight = 60;
-const igPostLoader = new IgPostLoader();
+const tailwindConfig = require("@/tailwind.config");
+const { colors } = tailwindConfig.theme.extend;
 
 const Create = () => {
 
   const { width } = useWindowDimensions();
   const imgSize = useMemo(() => Math.floor((width - 35) / 3), [width]);
-
-  const { setIsCreateOptionHidden, user, setUser } = useGlobalContext();
+  const isFocused = useIsFocused();
+  const router = useRouter();
+  const { setIsCreateOptionHidden, user, setUser, tempData } = useGlobalContext();
 
   const [postData, setPostData] = useState<IgGathrPostData[]>([]);
   const [igLogoutLoading, setIgLogoutLoading] = useState(false);
   const [isIgFetchLoading, setIsIgFetchLoading] = useState(true);
-  const [isLoadMorePressed, setIsLoadMorePressed] = useState(false);
   const [isIgLoginLoading, setIsIgLoginLoading] = useState(false);
 
   const loadIgPosts = () => {
-    if (igPostLoader.isLoading) { return; }
+    if (IgPostLoader.isLoading || IgPostLoader.noMoreLeft) { return; }
     setIsIgFetchLoading(true);
-    igPostLoader.getPosts().then(() => {
-      setPostData(igPostLoader.postData);
+    IgPostLoader.getPosts().then(() => {
+      setPostData(IgPostLoader.postData);
       setIsIgFetchLoading(false);
     });
   }
 
   useEffect(() => {
-    if (user.igUserId === null || user.igToken === null) { return; }
-    igPostLoader.setCredentials(user.igUserId, user.igToken);
-    loadIgPosts();
+    const runAsync = async () => {
+      if (user.igUserId === null || user.igToken === null) { return; }
+      const profile = await InstagramProfileCache.getProfileById(user.igUserId, true);
+      if (profile.tags.length === 0) {
+        router.push("orgOnboarding");
+      }
+      InstagramMemberListCache.setIgId(user.igUserId);
+      IgPostLoader.reset();
+      IgPostLoader.setCredentials(user.igUserId, user.igToken);
+      loadIgPosts();
+    };
+    runAsync();
   }, [user.igUserId]);
+  useEffect(() => {
+    if (tempData.writePostFlag) {
+      setPostData(IgPostLoader.postData);
+      let message;
+      if (tempData.writePostFlag === "delete") {
+        message = "Event successfully canceled";
+      } else if (tempData.writePostFlag === "create") {
+        message = "Event successfully created";
+      } else {
+        message = "Event successfully updated";
+      }
+      showAlert(message, "success");
+      delete tempData.writePostFlag;
+    }
+  }, [isFocused]);
 
   return (
-    <View className="flex-1 bg-appBackground">
+    <View className="bg-appBackground flex-1">
       {igLogoutLoading ?
         <>
           <BasicHeader headerName="Create Post" />
@@ -81,10 +103,10 @@ const Create = () => {
           <View className="my-auto" />
         </> :
         <>
-          <FixedSafeAreaView classes="z-10 bg-appBackground2" disableBottomSafeArea>
-            <View className="flex-row items-center justify-center px-4 w-screen pb-3">
+          <FixedSafeAreaView className="z-10 bg-appBackground2" disableBottomSafeArea>
+            <View className="flex-row items-center justify-center px-3 w-screen pb-3">
               {user.igPictureUrl &&
-                <Image className="rounded-full mr-4" source={{ uri: user.igPictureUrl }} height={igPfpImageHeight} width={igPfpImageHeight} />
+                <Image className="rounded-full mr-4" source={{ uri: user.igPictureUrl }} style={{width: 60, height: 60}} />
               }
               <View className="flex-1 gap-1">
                 <Text className="text-appPrimary font-semibold">{user.igUsername}</Text>
@@ -104,48 +126,44 @@ const Create = () => {
                   runAsync();
                 }}
               >
-                <LogoutIcon className="text-appPrimary" />
+                <Icon
+                  color={colors.appPrimary}
+                  name="logout"
+                  size={25}
+                  type="material"
+                />
               </TouchableOpacity>
             </View>
           </FixedSafeAreaView>
-          <View className="flex-row flex-wrap py-1 px-2 justify-between">
-            {
-              postData.map((post, idx) => <InstagramPost key={idx} post={post} imgSize={imgSize} />)
-            }
-            {postData.length % 3 === 1 &&
-              <>
+          <ScrollView showsVerticalScrollIndicator={false}>
+            <View className="flex-row flex-wrap py-1 px-2 justify-between">
+              {
+                postData.map((post, idx) => <InstagramPost key={idx} post={post} imgSize={imgSize} />)
+              }
+              {postData.length % 3 === 1 &&
+                <>
+                  <View style={{ width: imgSize }} />
+                  <View style={{ width: imgSize }} />
+                </>
+              }
+              {postData.length % 3 === 2 &&
                 <View style={{ width: imgSize }} />
-                <View style={{ width: imgSize }} />
-              </>
+              }
+            </View>
+            {isIgFetchLoading &&
+              <View className="h-10 mb-2">
+                <Spinner />
+              </View>
             }
-            {postData.length % 3 === 2 &&
-              <>
-                <View style={{ width: imgSize }} />
-              </>
-            }
-          </View>
-          {isIgFetchLoading &&
-            <Spinner styles="mx-auto mt-4" />
-          }
-          {!isIgFetchLoading && !igPostLoader.noMoreLeft &&
-            <View className="px-2">
-              <StyledButton
-                onPressIn={() => { setIsLoadMorePressed(true); }}
-                onPressOut={() => { setIsLoadMorePressed(false); }}
+            {!isIgFetchLoading && !IgPostLoader.noMoreLeft &&
+              <TouchableOpacity
                 onPress={() => { loadIgPosts(); }}
-                className={`w-full h-10 bg-appForeground rounded-md items-center mx-auto ${isLoadMorePressed ? "opacity-70" : ""}`}
+                className="h-10 bg-appForeground rounded-md items-center mx-2 mb-2"
               >
                 <Text className="text-appPrimary m-auto">Load More</Text>
-              </StyledButton>
-            </View>
-          }
-
-
-          {/* <Button title={JSON.stringify(postData)} onPress={() => {
-                      igPostLoader.getPosts().then(() => {
-                          setPostData(igPostLoader.postData);
-                      });
-                  }} /> */}
+              </TouchableOpacity>
+            }
+          </ScrollView>
         </>
       }
     </View>
