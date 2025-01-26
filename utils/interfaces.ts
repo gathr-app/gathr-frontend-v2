@@ -36,6 +36,7 @@ export interface GlobalContextProps {
   isCreateOptionHidden: boolean;
   setIsCreateOptionHidden: React.Dispatch<React.SetStateAction<boolean>>;
   tempData: { [key: string]: any };
+
 }
 
 export interface InstagramOAuthResponse {
