@@ -65,13 +65,13 @@ const Home: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", ...orgPr
   const joinLeaveOrgHelper = (isJoining: boolean) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
     setIsJoined(isJoining);
+    InstagramProfileCache.cache[filterKey].isMember = isJoining;
     setIsOrgJoinLeaveDisabled(true);
     joinLeaveOrg(isJoining, filterKey).then((isSuccess) => {
       setIsOrgJoinLeaveDisabled(false);
       if (!isSuccess) {
         setIsJoined(!isJoining);
-      } else {
-        InstagramProfileCache.cache[filterKey].isMember = isJoining;
+        InstagramProfileCache.cache[filterKey].isMember = !isJoining;
       }
     });
   };

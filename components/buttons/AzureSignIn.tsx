@@ -9,12 +9,14 @@ import {
   useAuthRequest,
   useAutoDiscovery,
 } from "expo-auth-session";
+import auth from "@react-native-firebase/auth";
 
 import { azure } from "@/utils/constants";
 import { useGlobalContext } from "@/app/_layout";
 import { handleError } from "@/utils/helpers";
 import { setItemAsync } from "expo-secure-store";
 import { getCalendarPermissionsAsync, PermissionStatus } from "expo-calendar";
+import { setUserFromAuthUser } from "@/utils/user";
 const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
 
@@ -71,13 +73,13 @@ const AzureSignIn = () => {
               const azureAccessToken = tokenResponse.accessToken ?? null;
               const azureRefreshToken = tokenResponse.refreshToken ?? null;
               if (azureAccessToken === null || azureRefreshToken === null) {
-                throw new Error("Failed to sign in")
+                throw new Error("Failed to sign in");
               }
-              setUser((current) => ({
-                ...current,
-                azureAccessToken,
-                azureRefreshToken,
-              }));
+              const user = auth().currentUser;
+              if (!user) {
+                throw new Error("User not found");
+              }
+              await setUserFromAuthUser(user, setUser, tokenResponse);
               await setItemAsync("azureRefreshToken", azureRefreshToken);
               const { status } = await getCalendarPermissionsAsync();
               if (status === PermissionStatus.UNDETERMINED) {

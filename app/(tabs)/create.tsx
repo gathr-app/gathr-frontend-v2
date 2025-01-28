@@ -16,7 +16,7 @@ import { setUserFromAuthUser } from "@/utils/user";
 import { Icon } from "@rneui/themed";
 import { showAlert } from "@/utils/helpers";
 import { ScrollView } from "react-native-gesture-handler";
-import { InstagramMemberListCache, InstagramProfileCache } from "@/utils/cache";
+import { InstagramMemberListCache, InstagramProfileCache, GlobalData } from "@/utils/cache";
 import { useRouter } from "expo-router";
 
 const tailwindConfig = require("@/tailwind.config");
@@ -28,7 +28,7 @@ const Create = () => {
   const imgSize = useMemo(() => Math.floor((width - 35) / 3), [width]);
   const isFocused = useIsFocused();
   const router = useRouter();
-  const { setIsCreateOptionHidden, user, setUser, tempData } = useGlobalContext();
+  const { setIsCreateOptionHidden, user, setUser } = useGlobalContext();
 
   const [postData, setPostData] = useState<IgGathrPostData[]>([]);
   const [igLogoutLoading, setIgLogoutLoading] = useState(false);
@@ -59,18 +59,18 @@ const Create = () => {
     runAsync();
   }, [user.igUserId]);
   useEffect(() => {
-    if (tempData.writePostFlag) {
+    if (GlobalData.writePostFlag) {
       setPostData(IgPostLoader.postData);
       let message;
-      if (tempData.writePostFlag === "delete") {
+      if (GlobalData.writePostFlag === "delete") {
         message = "Event successfully canceled";
-      } else if (tempData.writePostFlag === "create") {
+      } else if (GlobalData.writePostFlag === "create") {
         message = "Event successfully created";
       } else {
         message = "Event successfully updated";
       }
       showAlert(message, "success");
-      delete tempData.writePostFlag;
+      GlobalData.writePostFlag = null;
     }
   }, [isFocused]);
 

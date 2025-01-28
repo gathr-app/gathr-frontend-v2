@@ -6,8 +6,6 @@ import { useGlobalContext } from "./_layout";
 import { IsLoggedIn } from "@/utils/interfaces";
 import { setUserFromAuthUser } from "@/utils/user";
 import { refreshAzureToken } from "@/utils/api/azure";
-import OrgOnboarding from "./(onboarding)/orgOnboarding";
-import { isReviewMode } from "@/utils/helpers";
 
 export default function App() {
 
@@ -15,8 +13,6 @@ export default function App() {
 
   useEffect(() => {
     const prepareApp: () => Promise<IsLoggedIn> = async () => {
-      const isReview = await isReviewMode();
-      if (isReview) return "no";
       const user = auth().currentUser;
       if (user === null || user.email === null) return "no";
       const azureTokenResponse = await refreshAzureToken();

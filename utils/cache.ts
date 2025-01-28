@@ -1,5 +1,5 @@
 import { getFirestore } from "@react-native-firebase/firestore";
-import { IgProfileCacheItem } from "./interfaces";
+import { IgGathrPostData, IgProfileCacheItem } from "./interfaces";
 
 export class InstagramProfileCache {
   static cache: { [key: string]: IgProfileCacheItem } = {}
@@ -55,4 +55,22 @@ export class InstagramMemberListCache {
     this.cache = memberList;
     return memberList;
   }
+};
+
+export class PostInteractionManager {
+  static calendarAdds: Set<string> = new Set();
+  static getInitCalendarAddState = (iCalUid: string, otherAttendees: string[], email: string): boolean => {
+    if (this.calendarAdds.has(iCalUid)) return true;
+    if (otherAttendees.includes(email)) {
+      this.calendarAdds.add(iCalUid);
+      return true;
+    }
+    return false;
+  }
+}
+
+export class GlobalData {
+  static writePostFlag: "create" | "update" | "delete" | null = null;
+  static postData: IgGathrPostData | null = null;
+  static isReview = false;
 };
