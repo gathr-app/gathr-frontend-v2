@@ -1,7 +1,8 @@
-import { View, Text, AppState, AppStateStatus, TouchableOpacity, Animated, Easing, ScrollView, useWindowDimensions, Pressable, FlatList, ViewToken } from "react-native"
+import { View, Text, AppState, AppStateStatus, TouchableOpacity, Animated, Easing, ScrollView, useWindowDimensions, Pressable, FlatList, ViewToken, LayoutAnimation } from "react-native"
 import React, { useCallback, useEffect, useRef, useState, createRef, useMemo } from "react";
 import { CalendarBody, CalendarContainer, CalendarHeader, DeepPartial, EventItem, PackedEvent, ThemeConfigs, CalendarKitHandle } from "@howljs/calendar-kit";
 import { getCalendarPermissionsAsync, PermissionStatus, requestCalendarPermissionsAsync } from "expo-calendar";
+import * as Haptics from "expo-haptics";
 
 import { BasicHeader } from "@/components/header";
 import { useRouter } from "expo-router";
@@ -14,6 +15,7 @@ import { formatDate } from "@/utils/helpers";
 import { AttendanceStatus, RemoteEventItem } from "@/utils/interfaces";
 import { useGlobalContext } from "../_layout";
 import { Spinner } from "@/components/progress";
+import { rsvpEvent } from "@/utils/api/user";
 
 const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
@@ -61,7 +63,7 @@ const Calendar = () => {
   const closeEventPreview = () => {
     setTimeout(() => {
       setModalContentShown(false);
-    }, 50);
+    }, 25);
     Animated.timing(eventZoomAnimVal, {
       toValue: 0,
       duration: 150,
@@ -76,7 +78,7 @@ const Calendar = () => {
       setModalShown(true);
       setTimeout(() => {
         setModalContentShown(true);
-      }, 100);
+      }, 125);
       Animated.timing(eventZoomAnimVal, {
         toValue: 1,
         duration: 150,
@@ -188,20 +190,29 @@ const Calendar = () => {
                     hourScroll: true,
                   });
                 }}>
-                  <View className="flex-row justify-between">
+                  <View className="flex-row justify-between items-baseline mb-[-2]">
                     <Text className="text-appPrimary text-lg font-semibold">{item.title}</Text>
                     <Icon
                       color={colors.appPrimary}
                       name="arrow-forward-ios"
-                      size={25}
+                      size={20}
                       type="material"
                     />
                   </View>
-                  <Text className="text-appSecondary italic font-light mb-2">{formatDate(item.start, item.end)}</Text>
+                  <Text className="text-appSecondary italic font-light">{item.location}</Text>
+                  <Text className="text-appSecondary font-light mb-2">{formatDate(item.start, item.end)}</Text>
                 </TouchableOpacity>
                 <View className="flex-row gap-2 mb-3">
                   {attendanceStatuses.map(([attendanceStatus, attendanceButtonText], idx) =>
-                    <TouchableOpacity key={idx} className={`${attendanceStatus === item.attendanceStatus ? "bg-appForeground" : "border border-appForeground"} rounded-md px-2 py-1`}>
+                    <TouchableOpacity disabled={item.isCancelled} key={idx} className={`${attendanceStatus === item.attendanceStatus ? "bg-appForeground" : ""} border-appForeground rounded-md px-2 py-1 border ${item.isCancelled ? "opacity-50" : ""}`} onPress={() => {
+                      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
+                      rsvpEvent(item.id, item.docId, user.azureAccessToken!, attendanceStatus);
+                      const newCalendarEvents = [...CalendarRemoteLoader.events];
+                      (newCalendarEvents[index] as RemoteEventItem).attendanceStatus = attendanceStatus;
+                      CalendarRemoteLoader.events = newCalendarEvents;
+                      LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+                      setRemoteCalendarData(newCalendarEvents);
+                    }}>
                       <Text className={attendanceStatus === item.attendanceStatus ? "text-appPrimary" : "text-appForeground"}>{attendanceButtonText}</Text>
                     </TouchableOpacity>
                   )}
@@ -212,15 +223,12 @@ const Calendar = () => {
             ListEmptyComponent={
               !CalendarRemoteLoader.isLoading ?
                 <Text className="text-appPrimary italic font-light mx-auto my-8">No upcoming events</Text> :
-                undefined
+                <View className="mt-6">
+                  <Spinner />
+                </View>
             }
             onViewableItemsChanged={loadMoreIfLastItemInView}
           />
-          {CalendarRemoteLoader.isLoading &&
-            <View className="mt-6">
-              <Spinner />
-            </View>
-          }
         </Drawer>
         <CalendarContainer
           ref={calendarRef}

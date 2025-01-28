@@ -59,9 +59,48 @@ export const sendInviteEmail = async (method: "create" | "update" | "delete" | "
       body: Buffer.from(mimeText).toString("base64"),
     });
     if (!resp.ok) {
-      throw new Error((await resp.json())?.error?.message ?? "Failed to send invite")
+      throw new Error((await resp.json())?.error?.message ?? "Failed to send invite");
     }
   } catch (err) {
     handleError(err);
   }
-}
+};
+
+export const sendAnalyticsMail = async (tok: string, title: string, email: string, csvContent: string): Promise<boolean> => {
+  try {
+    const resp = await fetch("https://graph.microsoft.com/v1.0/me/sendMail", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${tok}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        message: {
+          subject: `${title} - Attendance`,
+          toRecipients: [
+            {
+              "emailAddress": {
+                "address": email,
+              },
+            },
+          ],
+          attachments: [
+            {
+              "@odata.type": "#microsoft.graph.fileAttachment",
+              "name": `${title.toLowerCase().replaceAll(" ", "-")}.csv`,
+              "contentType": "text/csv",
+              "contentBytes": Buffer.from(csvContent).toString("base64"),
+            },
+          ],
+        },
+      }),
+    });
+    if (!resp.ok) {
+      throw new Error((await resp.json())?.error?.message ?? "Failed to send data");
+    }
+    return true;
+  } catch (err) {
+    handleError(err);
+    return false;
+  }
+};

@@ -1,16 +1,14 @@
-import React, { useEffect, useState } from "react"
-import { Pressable, Text, TouchableOpacity } from "react-native";
+import React from "react"
 import auth from "@react-native-firebase/auth";
 import { useRouter, Router } from "expo-router";
 import { GoogleSignin } from '@react-native-google-signin/google-signin';
 
 import { useGlobalContext } from "@/app/_layout";
-import { handleError, isReviewMode } from "@/utils/helpers";
+import { handleError } from "@/utils/helpers";
 import { IsLoggedIn, UserProps } from "@/utils/interfaces";
 import { StackAnimationTypes } from "react-native-screens";
-import { setUserFromAuthUser } from "@/utils/user";
-import { Spinner } from "../progress";
 import PossiblyDisabledButton from "./PossiblyDisabledButton";
+import { GlobalData } from "@/utils/cache";
 
 const buttonTexts = [
   "Continue",
@@ -47,9 +45,7 @@ const GoogleSignIn: React.FC<{ textIdx: number | null }> = ({ textIdx }) => {
       if (currentUser === null) {
         throw new Error("Failed to retrieve user details");
       }
-      await setUserFromAuthUser(currentUser, setUser);
-      const isReview = await isReviewMode();
-      setIsLoggedIn(isReview ? "yes" : "partial");
+      setIsLoggedIn(GlobalData.isReview ? "yes" : "partial");
     } catch (error) {
       handleError(error);
     }

@@ -2,7 +2,7 @@ import { FirebaseFirestoreTypes, getFirestore } from "@react-native-firebase/fir
 import { FirebaseStorageTypes, getStorage } from "@react-native-firebase/storage";
 import { InstagramProfileCache } from "../cache";
 import { handleError } from "../helpers";
-import { BasePostExternalProps, GathrPostData } from "../interfaces";
+import { AttendanceStatus, BasePostExternalProps, GathrPostData } from "../interfaces";
 import { getFunctions, httpsCallable } from "@react-native-firebase/functions";
 
 export const onboardUser = async (major: string, gradYear: string, tags: string[]): Promise<boolean> => {
@@ -29,12 +29,44 @@ export const joinLeaveOrg = async (isJoining: boolean, on: string): Promise<bool
   }
 };
 
-export const addEvent = async (iCalUid: string) => {
+export const addEvent = async (iCalUid: string): Promise<boolean> => {
   const functions = getFunctions();
   const addEventFunc = httpsCallable(functions, "addEvent");
   try {
     await addEventFunc({ iCalUid });
+    return true;
+  } catch (error) {
+    handleError(error);
+    return false;
+  }
+};
+
+export const rsvpEvent = async (id: string, docId: string, tok: string, rsvpStatus: AttendanceStatus) => {
+  try {
+    const urlSlug =
+      rsvpStatus === "accepted" ? "accept" :
+        rsvpStatus === "declined" ? "decline" :
+          rsvpStatus === "tentative" ? "tentativelyAccept" : null;
+    if (urlSlug === null) {
+      throw new Error("Invalid attendance status");
+    }
+    const p1 = new Promise<void>((res) => {
+      fetch(`https://graph.microsoft.com/v1.0/me/events/${id}/${urlSlug}`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${tok}`,
+          "Content-Type": "application/json",
+        },
+      }).then((response) => {
+        if (!response.ok) {
+          throw new Error("Failed to send attendance status. Please try again later.");
+        }
+        res();
+      });
+    });
+    const p2 = httpsCallable(getFunctions(), "rsvpManual")({ docId, rsvpStatus });
+    await Promise.all([p1, p2]);
   } catch (error) {
     handleError(error);
   }
-};
+}

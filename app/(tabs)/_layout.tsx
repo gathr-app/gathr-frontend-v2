@@ -34,7 +34,6 @@ const TabLayout = () => {
           tabBarIconStyle: {
             width: "100%"
           },
-          tabBarHideOnKeyboard: true
         }}
       >
         {tabs.map(([tab, iconName, tabName], idx) => {

@@ -1,6 +1,6 @@
 import { getFunctions, httpsCallable } from "@react-native-firebase/functions";
 import { fetchJson, handleError } from "../helpers";
-import { BasePostExternalProps, BasePostProps, GathrPostData, IgGathrPostData, IgPostData, IgProfileCacheItem, InstagramDetails, UserProps } from "../interfaces";
+import { AttendanceItem, BasePostExternalProps, BasePostProps, GathrPostData, IgGathrPostData, IgPostData, IgProfileCacheItem, InstagramDetails, UserProps } from "../interfaces";
 import { FirebaseAuthTypes } from "@react-native-firebase/auth";
 import { FirebaseFirestoreTypes, getFirestore } from "@react-native-firebase/firestore";
 import { FirebaseStorageTypes, getStorage } from "@react-native-firebase/storage";
@@ -71,14 +71,23 @@ export class IgPostLoader {
 
   static async getPosts(): Promise<void> {
 
-    const fetchGathrPostData: (mediaId: string) => Promise<GathrPostData | null> = async (mediaId) => {
+    const fetchGathrPostData: (mediaId: string) => Promise<[GathrPostData | null, AttendanceItem | null]> = async (mediaId) => {
       const snapshot = await this.firestore.collection("posts").where("igMediaId", "==", mediaId).get();
-      if (snapshot.docs.length !== 1) return null;
-      return snapshot.docs[0].data() as GathrPostData;
+      if (snapshot.docs.length !== 1) return [null, null];
+      const gathrPostData = snapshot.docs[0].data() as GathrPostData;
+      const doc = await this.firestore.collection("attendances").doc(snapshot.docs[0].id).get();
+      const data = doc.data();
+      const attendanceItem: AttendanceItem = {
+        accepted: data?.accepted ?? [],
+        declined: data?.declined ?? [],
+        tentative: data?.tentative ?? [],
+      };
+      return [gathrPostData, attendanceItem];
     }
 
+
     const fetchPostAsync: (mediaId: string, igRespJson: any) => Promise<IgGathrPostData> = async (mediaId, igRespJson) => {
-      const gathrPostData = await fetchGathrPostData(mediaId);
+      const [gathrPostData, attendanceItem] = await fetchGathrPostData(mediaId);
       let igMediaUrls: string[] | undefined = igRespJson.children?.data?.map((child: any) => child.thumbnail_url ?? child.media_url);
       if (!igMediaUrls?.length) {
         igMediaUrls = [igRespJson.thumbnail_url ?? igRespJson.media_url];
@@ -91,7 +100,7 @@ export class IgPostLoader {
         igPermalink: igRespJson.permalink,
         igMediaUrls: igMediaUrls,
       };
-      return { igPostData, gathrPostData };
+      return { igPostData, gathrPostData, attendanceItem };
     };
 
     try {

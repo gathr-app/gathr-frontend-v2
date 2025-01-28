@@ -31,7 +31,6 @@ export class CalendarLocalLoader {
     }
     let isExchangeFound = false;
     const calendars = await getCalendarsAsync(EntityTypes.EVENT);
-    console.log(calendars)
     this.calendarIds = calendars.map((calendar) => calendar.id);
     for (const calendar of calendars) {
       if (calendar.type === CalendarType.EXCHANGE) {
@@ -81,9 +80,9 @@ export class CalendarLocalLoader {
 };
 
 export class CalendarRemoteLoader {
-  static azureToken: string = "...";
+  static azureToken = "";
   static events: (string | RemoteEventItem)[] = [];
-  static batchSize = 1;
+  static batchSize = 5;
   static nextLink: string | null = null;
   static noMoreLeft = false;
   static isLoading = false;
@@ -139,6 +138,7 @@ export class CalendarRemoteLoader {
                 id: event.id,
                 docId: eventId,
                 attendanceStatus: attendanceStatus,
+                isCancelled: event.isCancelled,
               }
             });
           });

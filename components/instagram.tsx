@@ -4,16 +4,16 @@ import { useRouter } from "expo-router";
 import { Image } from "expo-image";
 
 import { useGlobalContext } from "@/app/_layout";
+import { GlobalData } from "@/utils/cache";
 
 export const InstagramPost: React.FC<{ post: IgGathrPostData, imgSize: number }> = ({ post, imgSize }) => {
 
   const router = useRouter();
-  const { tempData } = useGlobalContext();
 
   return (
     <Pressable
       onPress={() => {
-        tempData.postData = post;
+        GlobalData.postData = post;
         router.push("createPostFromIg");
       }}
       style={({ pressed }) => ({opacity: pressed ? 0.7 : 1})}
