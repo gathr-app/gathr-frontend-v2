@@ -14,6 +14,7 @@ import "@/utils/interopCssHelper";
 
 import "../global.css";
 import { InstagramProfileCache } from "@/utils/cache";
+import { getFirestore } from "@react-native-firebase/firestore";
 
 const GlobalContext = createContext<GlobalContextProps | undefined>(undefined);
 
@@ -30,7 +31,6 @@ export const useGlobalContext: () => GlobalContextProps = () => {
   return context;
 };
 
-const tempData = {};
 global.Buffer = require("buffer").Buffer;
 
 const RootLayout: React.FC = () => {
@@ -64,7 +64,10 @@ const RootLayout: React.FC = () => {
         if (userOnboardingComplete === "true") {
           router.replace("/userOnboarding1?hasConnectedBefore=true");
         } else {
-          router.replace("userOnboarding0");
+          const uid = auth().currentUser?.uid!;
+          getFirestore().collection("users").doc(uid).get().then((doc) => {
+            router.replace(doc.exists ? "/userOnboarding1?hasConnectedBefore=true" : "userOnboarding0");
+          });
         }
       });
     } else if (isLoggedIn === "yes") {
@@ -120,7 +123,6 @@ const RootLayout: React.FC = () => {
             setNavigationDismissDisabled,
             isCreateOptionHidden,
             setIsCreateOptionHidden,
-            tempData,
           }}
         >
           <Stack screenOptions={{

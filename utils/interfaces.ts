@@ -35,7 +35,6 @@ export interface GlobalContextProps {
   setNavigationDismissDisabled: React.Dispatch<React.SetStateAction<boolean>>;
   isCreateOptionHidden: boolean;
   setIsCreateOptionHidden: React.Dispatch<React.SetStateAction<boolean>>;
-  tempData: { [key: string]: any };
 }
 
 export interface InstagramOAuthResponse {
@@ -98,6 +97,7 @@ export interface GathrPostData {
 export interface IgGathrPostData {
   igPostData: IgPostData;
   gathrPostData: GathrPostData | null;
+  attendanceItem: AttendanceItem | null;
 }
 
 export interface BasePostInternalProps {
@@ -177,4 +177,11 @@ export interface RemoteEventItem {
   docId: string;
   id: string;
   attendanceStatus: AttendanceStatus;
+  isCancelled: boolean;
+}
+
+export interface AttendanceItem {
+  accepted: string[];
+  declined: string[];
+  tentative: string[];
 }
