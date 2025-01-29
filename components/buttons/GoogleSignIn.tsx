@@ -4,11 +4,11 @@ import { useRouter, Router } from "expo-router";
 import { GoogleSignin } from '@react-native-google-signin/google-signin';
 
 import { useGlobalContext } from "@/app/_layout";
+import { GlobalData } from "@/utils/globalData";
 import { handleError } from "@/utils/helpers";
 import { IsLoggedIn, UserProps } from "@/utils/interfaces";
 import { StackAnimationTypes } from "react-native-screens";
 import PossiblyDisabledButton from "./PossiblyDisabledButton";
-import { GlobalData } from "@/utils/cache";
 
 const buttonTexts = [
   "Continue",

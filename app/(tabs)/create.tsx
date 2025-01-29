@@ -1,6 +1,7 @@
 import { View, Text, useWindowDimensions, TouchableOpacity } from "react-native"
 import React, { useEffect, useMemo, useState } from "react";
 import { useGlobalContext } from "@/app/_layout";
+import { GlobalData } from "@/utils/globalData";
 import { Image } from "expo-image";
 import auth from "@react-native-firebase/auth";
 import { useIsFocused } from "@react-navigation/native";
@@ -16,7 +17,7 @@ import { setUserFromAuthUser } from "@/utils/user";
 import { Icon } from "@rneui/themed";
 import { showAlert } from "@/utils/helpers";
 import { ScrollView } from "react-native-gesture-handler";
-import { InstagramMemberListCache, InstagramProfileCache, GlobalData } from "@/utils/cache";
+import { InstagramMemberListCache, InstagramProfileCache } from "@/utils/cache";
 import { useRouter } from "expo-router";
 
 const tailwindConfig = require("@/tailwind.config");
@@ -48,6 +49,7 @@ const Create = () => {
     const runAsync = async () => {
       if (user.igUserId === null || user.igToken === null) { return; }
       const profile = await InstagramProfileCache.getProfileById(user.igUserId, true);
+      if (!profile) return;
       if (profile.tags.length === 0) {
         router.push("orgOnboarding");
       }

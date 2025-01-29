@@ -3,8 +3,7 @@ import { View, Text, Pressable } from "react-native";
 import { useRouter } from "expo-router";
 import { Image } from "expo-image";
 
-import { useGlobalContext } from "@/app/_layout";
-import { GlobalData } from "@/utils/cache";
+import { GlobalData } from "@/utils/globalData";
 
 export const InstagramPost: React.FC<{ post: IgGathrPostData, imgSize: number }> = ({ post, imgSize }) => {
 

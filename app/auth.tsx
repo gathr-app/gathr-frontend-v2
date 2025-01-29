@@ -2,7 +2,7 @@ import GoogleSignIn from "@/components/buttons/GoogleSignIn";
 import React, { useEffect, useRef, useState } from "react";
 import { View, Text, Button, Animated, StyleSheet, Easing, Image, TouchableWithoutFeedback } from "react-native";
 import { Dropdown } from "@/components/dropdown";
-import { GlobalData } from "@/utils/cache";
+import { GlobalData } from "@/utils/globalData";
 
 const Auth: React.FC = () => {
   const reviewPressCount = useRef(0);

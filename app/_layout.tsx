@@ -4,7 +4,7 @@ import { Stack, useRouter, useNavigationContainerRef } from "expo-router";
 import { StackActions } from "@react-navigation/native";
 import auth from "@react-native-firebase/auth";
 import "expo-dev-client";
-import { GlobalContextProps, IsLoggedIn, UserProps } from "@/utils/interfaces";
+import { GlobalContextProps, IgGathrPostData, IsLoggedIn, UserProps } from "@/utils/interfaces";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { refreshAzureToken } from "@/utils/api/azure";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
