@@ -93,7 +93,6 @@ const SearchFocused: React.FC<{ isFocused: boolean, setIsFocused: React.Dispatch
   }, [isFocused]);
 
   useEffect(() => {
-    if (!searchQuery) return;
     SearchManager.fetchOrgs(searchQuery).then((searchResult) => {
       if (searchResult === null) return;
       console.log(searchResult)

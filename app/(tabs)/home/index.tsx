@@ -83,7 +83,7 @@ const Home: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", ...orgPr
 
   useEffect(() => {
     InstagramProfileCache.setEmail(user.email);
-    loadPosts();
+    //loadPosts();
     filterType === "_org" && InstagramProfileCache.getProfileById(filterKey).then((profile) => {
       if (!profile) return;
       setIsJoined(profile.isMember);

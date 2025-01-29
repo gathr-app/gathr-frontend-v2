@@ -47,30 +47,43 @@ export class InstagramProfileCache {
       if (igIds.length === 0) return [];
       if (this.userEmail === null) throw new Error("Email not initialized");
       if (igIds.length > 30) throw new Error("Search query too long");
-      const result: { idx: number; val: IgProfileCacheItem }[] = [];
-      const firestore = getFirestore();
-      const [profileSnapshot, memberSnapshot] = await Promise.all([
-        firestore.collection("igProfileMappings")
-          .where("__name__", "in", igIds)
-          .get(),
-        firestore.collection("memberMappings")
-          .where("by", "==", this.userEmail)
-          .where("on", "in", igIds)
-          .get()
-      ]);
-      if (memberSnapshot.docs.length > igIds.length) throw new Error(`Inconsistent member mapping length ${memberSnapshot.docs.length}`);
-      if (profileSnapshot.docs.length !== igIds.length) throw new Error("At least one profile does not exist");
       const joinedIds = new Set<string>();
       const igProfilePartialMappings: { [key: string]: Partial<IgProfileCacheItem> } = {};
-      memberSnapshot.docs.forEach((doc) => { joinedIds.add(doc.data().on); });
-      profileSnapshot.docs.forEach((doc) => {
-        igProfilePartialMappings[doc.id] = doc.data() as Partial<IgProfileCacheItem>;
-      });
-      return igIds.map((igId) => ({
-        ...igProfilePartialMappings[igId],
-        profilePicUrl: this.makePfpUrl(igId),
-        isMember: joinedIds.has(igId),
-      } as IgProfileCacheItem));
+      const nonCachedIds = igIds.filter((igId) => !this.cache.hasOwnProperty(igId));
+      const firestore = getFirestore();
+      if (nonCachedIds.length > 0) {
+        const [profileSnapshot, memberSnapshot] = await Promise.all([
+          firestore.collection("igProfileMappings")
+            .where("__name__", "in", nonCachedIds)
+            .get(),
+          firestore.collection("memberMappings")
+            .where("by", "==", this.userEmail)
+            .where("on", "in", nonCachedIds)
+            .get()
+        ]);
+        if (memberSnapshot.docs.length > nonCachedIds.length) throw new Error(`Inconsistent member mapping length ${memberSnapshot.docs.length}`);
+        if (profileSnapshot.docs.length !== nonCachedIds.length) throw new Error("At least one profile does not exist");
+        memberSnapshot.docs.forEach((doc) => { joinedIds.add(doc.data().on); });
+        profileSnapshot.docs.forEach((doc) => {
+          igProfilePartialMappings[doc.id] = doc.data() as Partial<IgProfileCacheItem>;
+        });
+      }
+      return igIds.map((igId) => {
+        if (this.cache.hasOwnProperty(igId)) {
+          return this.cache[igId];
+        } else {
+          const cacheItem = {
+            memberCount: 0,
+            majors: [],
+            tags: [], // above 3 properties need to be defaulted as not set server side on first sign in
+            ...igProfilePartialMappings[igId],
+            profilePicUrl: this.makePfpUrl(igId),
+            isMember: joinedIds.has(igId),
+          } as IgProfileCacheItem;
+          this.cache[igId] = cacheItem;
+          return cacheItem;
+        }
+      })
     } catch (error) {
       handleError(error);
       return null;

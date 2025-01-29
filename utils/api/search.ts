@@ -28,6 +28,7 @@ export class SearchManager {
   };
 
   static fetchOrgs = async (search: string): Promise<InstagramProfileCache[] | null> => {
+    if (search === "") return [];
     const igIds = this.getIdsWithSimilarityThreshold(search, 5);
     return await InstagramProfileCache.getProfilesByIds(igIds);
   }
