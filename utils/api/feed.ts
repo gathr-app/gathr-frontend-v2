@@ -65,6 +65,7 @@ export class GathrPostLoader {
       const postPromises = snapshot.docs.map(async (doc, idx) => {
         const postData = doc.data() as GathrPostData;
         const profileCache = await InstagramProfileCache.getProfileById(postData.igUserId);
+        if (!profileCache) throw new Error("Failed to retrieve profile");
         return { idx, docId: doc.id, profileCache, postData };
       });
       const postItems = await Promise.all(postPromises);

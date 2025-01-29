@@ -29,7 +29,7 @@ const animationDuration = 300;
 const Home: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", ...orgProps }) => {
   const [zoomImageData, setZoomImageData] = useState<ZoomImageProps | null>(null);
   const [filterChoice, setFilterChoice] = useState<FeedFilterChoice>(filterType);
-  const [isJoined, setIsJoined] = useState(false); // has subscribed to org
+  const [isJoined, setIsJoined] = useState(InstagramProfileCache.cache.hasOwnProperty(filterKey)); // has subscribed to org
   const [isOrgJoinLeaveDisabled, setIsOrgJoinLeaveDisabled] = useState(false);
   const [showScreenBlock, setShowScreenBlock] = useState(false); // context menu dismisses and activates pressable in one click. Workaround is to block the screen when menu is active.
   const [isPostsLoading, setIsPostsLoading] = useState(false);
@@ -84,8 +84,9 @@ const Home: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", ...orgPr
   useEffect(() => {
     InstagramProfileCache.setEmail(user.email);
     loadPosts();
-    InstagramProfileCache.getProfileById(filterKey).then(({ isMember }) => {
-      setIsJoined(isMember);
+    filterType === "_org" && InstagramProfileCache.getProfileById(filterKey).then((profile) => {
+      if (!profile) return;
+      setIsJoined(profile.isMember);
     });
   }, []);
 

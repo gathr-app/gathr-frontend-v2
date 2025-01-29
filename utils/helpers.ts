@@ -4,11 +4,13 @@ import { ExtendedPermissionStatus, IcsParticipant } from "./interfaces";
 import { CalendarType, EntityTypes, getCalendarPermissionsAsync, getCalendarsAsync } from "expo-calendar";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { getFirestore } from "@react-native-firebase/firestore";
-import { GlobalData } from "./cache";
+import { GlobalData } from "@/utils/globalData";
 //import * as Application from "expo-application";
 
 const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
+
+export const getCategoryImage = (fileName: string) => `https://firebasestorage.googleapis.com/v0/b/gathr-v2-3afca.appspot.com/o/categories%2F${fileName}.jpg?alt=media`;
 
 export const showAlert = (message: string, color: string = "success") => {
   Notifier.showNotification({

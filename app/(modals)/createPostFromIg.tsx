@@ -11,6 +11,7 @@ import { Keyboard } from "react-native";
 import PagerView from 'react-native-pager-view';
 
 import { useGlobalContext } from "@/app/_layout";
+import { GlobalData } from "@/utils/globalData";
 import { TagsPill } from "@/components/interestsPill";
 import PossiblyDisabledButton from "@/components/buttons/PossiblyDisabledButton";
 import { FixedSafeAreaView } from "@/components/fixedSafeAreaView";
@@ -19,7 +20,7 @@ import { IgGathrPostData } from "@/utils/interfaces";
 import { createOrUpdatePost, deletePost } from "@/utils/api/feed";
 import { IgPostLoader } from "@/utils/api/instagram";
 import { sendInviteEmail } from "@/utils/api/azure";
-import { InstagramMemberListCache, InstagramProfileCache, GlobalData } from "@/utils/cache";
+import { InstagramMemberListCache, InstagramProfileCache } from "@/utils/cache";
 import CreateUpdateDeletePost from "@/components/createPostTabs/createUpdateDelete";
 import Analytics from "@/components/createPostTabs/analytics";
 
