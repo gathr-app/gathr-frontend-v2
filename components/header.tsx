@@ -19,7 +19,7 @@ export const BasicHeader: React.FC<{ headerName: string }> = ({ headerName }) =>
   );
 };
 
-export const DismissHeader: React.FC<{ headerName: string }> = ({ headerName }) => {
+export const DismissHeader: React.FC<{ headerName: string, destination?: string }> = ({ headerName, destination }) => {
 
   const router = useRouter();
   const { navigationDismissDisabled } = useGlobalContext()
@@ -30,7 +30,13 @@ export const DismissHeader: React.FC<{ headerName: string }> = ({ headerName }) 
       <TouchableOpacity
         disabled={navigationDismissDisabled}
         className="absolute left-0 top-1/2 pt-1 px-2"
-        onPress={() => { router.dismiss(); }}
+        onPress={() => {
+          if (destination) {
+            router.replace(destination);
+          } else {
+            router.dismiss();
+          }
+        }}
       >
         <Icon
           color={colors.appPrimary}

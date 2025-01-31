@@ -42,7 +42,7 @@ const CalendarInstructions: React.FC<{ isReconnectMode: boolean }> = ({ isReconn
       [
         { text: "Open Settings", onPress: () => { Linking.openSettings(); }, style: "default" },
         isReconnectMode ?
-          { text: "Cancel", onPress: () => {}, style: "cancel" } :
+          { text: "Cancel", style: "cancel" } :
           { text: "Continue Without Connecting", onPress: () => { setIsLoggedIn("yes"); }, style: "destructive" },
       ],
     );
@@ -56,7 +56,7 @@ const CalendarInstructions: React.FC<{ isReconnectMode: boolean }> = ({ isReconn
         "We couldn't find your UF account. Are you sure you added it correctly?",
       [
         { text: "Open Settings", onPress: () => { Linking.openURL("App-prefs:"); }, style: "default" },
-        { text: "Close", onPress: () => {}, style: "cancel" },
+        { text: "Close", style: "cancel" },
       ],
     );
   };

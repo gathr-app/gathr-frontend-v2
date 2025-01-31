@@ -14,8 +14,10 @@ export class GathrPostLoader {
   feedFilterType: FeedFilterChoice;
   feedFilterKey: string;
   universityDomain: string;
+  orgs: string[];
+  tags: string[];
 
-  constructor(filter: FeedFilter, universityDomain: string) {
+  constructor(filter: FeedFilter, universityDomain: string, orgs: string[], tags: string[]) {
     this.lastDate = null;
     this.batchSize = 5;
     this.noMoreLeft = false;
@@ -25,6 +27,8 @@ export class GathrPostLoader {
     this.feedFilterType = filter.filterType;
     this.feedFilterKey = filter.filterKey;
     this.universityDomain = universityDomain;
+    this.orgs = orgs;
+    this.tags = tags;
   };
 
   reset(filter?: FeedFilter) {
@@ -39,30 +43,48 @@ export class GathrPostLoader {
   }
 
   async getPosts() {
-    //await new Promise((res) => setTimeout(res, 5000));
-
     try {
       if (this.noMoreLeft || this.isLoading) { return; }
       this.isLoading = true;
       const collection = this.firestore.collection("posts");
-      let query: FirebaseFirestoreTypes.Query;
-      if (this.feedFilterType === "_interest") {
-        query = collection.where("tags", "array-contains", this.feedFilterKey);
-      } else if (this.feedFilterType === "_org") {
-        query = collection.where("igUserId", "==", this.feedFilterKey);
+      let docs: FirebaseFirestoreTypes.QueryDocumentSnapshot<FirebaseFirestoreTypes.DocumentData>[];
+      if (this.feedFilterType === "Your Orgs") {
+        const snapshotPromises: Promise<FirebaseFirestoreTypes.QuerySnapshot<FirebaseFirestoreTypes.DocumentData>>[] = [];
+        for (let i = 0; i < this.orgs.length; i += 30) {
+          let query = collection.where("igUserId", "in", this.orgs.slice(i, i + 30)).orderBy("createdAt", "desc")
+          if (this.lastDate) {
+            query = query.startAfter(this.lastDate);
+          }
+          snapshotPromises.push(query.limit(this.batchSize).get());
+        }
+        const snapshots = await Promise.all(snapshotPromises);
+        docs = [];
+        snapshots.forEach((snapshot) => {
+          docs.push(...snapshot.docs);
+        })
       } else {
-        query = collection;
+        let query: FirebaseFirestoreTypes.Query;
+        if (this.feedFilterType === "_interest") {
+          query = collection.where("tags", "array-contains", this.feedFilterKey);
+        } else if (this.feedFilterType === "_org") {
+          query = collection.where("igUserId", "==", this.feedFilterKey);
+        } else if (this.feedFilterType === "Your Interests") {
+          query = collection.where("tags", "array-contains-any", this.tags);
+        } else {
+          query = collection;
+        }
+        query = query.where("universityDomain", "==", this.universityDomain).orderBy("createdAt", "desc");
+        if (this.lastDate) {
+          query = query.startAfter(this.lastDate);
+        }
+        const snapshot = await query.limit(this.batchSize).get();
+        docs = snapshot.docs;
       }
-      query = query.where("universityDomain", "==", this.universityDomain).orderBy("createdAt", "desc");
-      if (this.lastDate) {
-        query = query.startAfter(this.lastDate);
-      }
-      const snapshot = await query.limit(this.batchSize).get();
-      if (snapshot.empty) {
+      if (docs.length === 0) {
         this.noMoreLeft = true;
         return;
       }
-      const postPromises = snapshot.docs.map(async (doc, idx) => {
+      const postPromises = docs.map(async (doc, idx) => {
         const postData = doc.data() as GathrPostData;
         const profileCache = await InstagramProfileCache.getProfileById(postData.igUserId);
         if (!profileCache) throw new Error("Failed to retrieve profile");

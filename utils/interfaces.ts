@@ -13,6 +13,10 @@ export type AttendanceStatus = "accepted" | "declined" | "tentative" | "notRespo
 export interface UserProps {
   name: string;
   email: string;
+  gradYear: string;
+  major: string;
+  tags: string[];
+  following: string[];
   igUserId: string | null;
   igDisplayName: string | null;
   igUsername: string | null;
@@ -20,6 +24,13 @@ export interface UserProps {
   igToken: string | null;
   azureAccessToken: string | null;
   azureRefreshToken: string | null;
+}
+
+export interface UserRemoteDetails {
+  gradYear: string;
+  major: string;
+  tags: string[];
+  following: string[];
 }
 
 export interface GlobalContextProps {
@@ -122,7 +133,7 @@ export interface BasePostExternalProps {
   otherAttendees: string[];
 }
 
-export interface BasePostProps extends BasePostInternalProps, BasePostExternalProps {}
+export interface BasePostProps extends BasePostInternalProps, BasePostExternalProps { }
 
 export interface ZoomImageProps {
   idx: number;
@@ -139,6 +150,7 @@ export interface OrgProps {
   pfpUrl?: string | null;
   filterType?: FeedFilterChoice;
   filterKey?: string;
+  isHomePage?: boolean;
 }
 
 export interface IgProfileCacheItem {

@@ -102,7 +102,7 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, tit
                 "",
                 "Use the Calendar tab to manage your RSVPs",
                 [
-                  { text: "Got it", onPress: () => {}, style: "cancel" },
+                  { text: "Got it", style: "cancel" },
                 ],
               );
               return;
