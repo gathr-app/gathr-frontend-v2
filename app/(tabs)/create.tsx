@@ -4,7 +4,10 @@ import { useGlobalContext } from "@/app/_layout";
 import { GlobalData } from "@/utils/globalData";
 import { Image } from "expo-image";
 import auth from "@react-native-firebase/auth";
+import { useRouter } from "expo-router";
 import { useIsFocused } from "@react-navigation/native";
+import { Icon } from "@rneui/themed";
+import { ScrollView } from "react-native-gesture-handler";
 
 import { IgGathrPostData } from "@/utils/interfaces";
 import { BasicHeader } from "@/components/header";
@@ -14,29 +17,25 @@ import { IgPostLoader, unlinkInstagram } from "@/utils/api/instagram";
 import { Spinner } from "@/components/progress";
 import InstagramPost from "@/components/instagram";
 import { setUserFromAuthUser } from "@/utils/user";
-import { Icon } from "@rneui/themed";
 import { showAlert } from "@/utils/helpers";
-import { ScrollView } from "react-native-gesture-handler";
 import { InstagramMemberListCache, InstagramProfileCache } from "@/utils/cache";
-import { useRouter } from "expo-router";
 
 const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
-
 const Create = () => {
 
   const { width } = useWindowDimensions();
-  const imgSize = useMemo(() => Math.floor((width - 35) / 3), [width]);
+  const imgSize = useMemo(() => Math.floor((width - 35) / 3), [width]); // the 3 images' width together plus 35 padding add up to screen width
   const isFocused = useIsFocused();
   const router = useRouter();
   const { setIsCreateOptionHidden, user, setUser } = useGlobalContext();
 
   const [postData, setPostData] = useState<IgGathrPostData[]>([]);
-  const [igLogoutLoading, setIgLogoutLoading] = useState(false);
-  const [isIgFetchLoading, setIsIgFetchLoading] = useState(true);
-  const [isIgLoginLoading, setIsIgLoginLoading] = useState(false);
+  const [igLogoutLoading, setIgLogoutLoading] = useState(false); // show spinner on logout
+  const [isIgFetchLoading, setIsIgFetchLoading] = useState(true); // on load more button pressed
+  const [isIgLoginLoading, setIsIgLoginLoading] = useState(false); // on IG auth, spinner on button
 
-  const loadIgPosts = () => {
+  const loadIgPosts = () => { // load and set state
     if (IgPostLoader.isLoading || IgPostLoader.noMoreLeft) { return; }
     setIsIgFetchLoading(true);
     IgPostLoader.getPosts().then(() => {
@@ -45,22 +44,22 @@ const Create = () => {
     });
   }
 
-  useEffect(() => {
+  useEffect(() => { // on auth success, the user ig id changes, so we run this
     const runAsync = async () => {
       if (user.igUserId === null || user.igToken === null) { return; }
       const profile = await InstagramProfileCache.getProfileById(user.igUserId, true);
       if (!profile) return;
       if (profile.tags.length === 0) {
-        router.push("orgOnboarding");
+        router.push("orgOnboarding"); // need to onboard org if profile not set up
       }
       InstagramMemberListCache.setIgId(user.igUserId);
       IgPostLoader.reset();
       IgPostLoader.setCredentials(user.igUserId, user.igToken);
-      loadIgPosts();
+      loadIgPosts(); // load posts on auth success
     };
     runAsync();
   }, [user.igUserId]);
-  useEffect(() => {
+  useEffect(() => { // on create post view dismiss, we need to show an alert
     if (GlobalData.writePostFlag) {
       setPostData(IgPostLoader.postData);
       let message;
@@ -112,7 +111,7 @@ const Create = () => {
               }
               <View className="flex-1 gap-1">
                 <Text className="text-appPrimary font-semibold">{user.igUsername}</Text>
-                <Text className="text-appSecondary font-light">0 upcoming events</Text>
+                <Text className="text-appSecondary font-light">0 upcoming events</Text> {/* TODO */}
               </View>
               <TouchableOpacity
                 className="pl-4 pr-1"
@@ -121,8 +120,8 @@ const Create = () => {
                     const authUser = auth().currentUser;
                     if (authUser === null) { return; }
                     setIgLogoutLoading(true);
-                    await unlinkInstagram(authUser);
-                    await setUserFromAuthUser(authUser, setUser);
+                    await unlinkInstagram(authUser); // removes auth token custom claims on server
+                    await setUserFromAuthUser(authUser, setUser); // remove token from global user
                     setIgLogoutLoading(false);
                   };
                   runAsync();
@@ -137,6 +136,7 @@ const Create = () => {
               </TouchableOpacity>
             </View>
           </FixedSafeAreaView>
+          {/* Didn't realize FlatList had columns prop lol, so columns implemented manually */}
           <ScrollView showsVerticalScrollIndicator={false}>
             <View className="flex-row flex-wrap py-1 px-2 justify-between">
               {

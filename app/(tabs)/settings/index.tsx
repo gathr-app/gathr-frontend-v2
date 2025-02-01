@@ -4,11 +4,14 @@ import { useGlobalContext } from "../../_layout";
 import { Avatar, Icon } from "@rneui/themed";
 import auth from "@react-native-firebase/auth";
 import { useRouter, useLocalSearchParams } from "expo-router";
+
 import { FixedSafeAreaView } from "@/components/fixedSafeAreaView";
 
 const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
 
+// isDanger displays in red
+// isNotNavigator hides the faint right caret symbol (meaning that its an option that does not take you to another view on the stack)
 const SettingsItem: React.FC<{ text: string; icon: string, onPress: () => void, isDanger?: boolean, isNotNavigator?: boolean }> = ({ text, icon, onPress, isDanger = false, isNotNavigator = false }) => (
   <View>
     <TouchableOpacity onPress={onPress}>
@@ -28,9 +31,10 @@ const Settings = () => {
 
   const router = useRouter();
   const { user } = useGlobalContext();
+  // first name of the user, since Google returns name as "Last, First"
   const givenName = useMemo(() => user.name.split(",")[1]?.trim() ?? user.name, []);
 
-  const handleLogout = () => {
+  const handleLogout = () => { // Alert for logout
     Alert.alert(
       "Confirm Log Out",
       "Are you sure you want to log out?",
@@ -42,7 +46,7 @@ const Settings = () => {
     );
   };
 
-  const handleDeleteAccount = () => {
+  const handleDeleteAccount = () => { // Alert for delete account
     Alert.alert(
       "Delete Account",
       "This action is irreversible. Are you sure you want to delete your account?",

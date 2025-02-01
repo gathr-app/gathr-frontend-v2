@@ -1,17 +1,19 @@
 import { View, Text, FlatList, TouchableOpacity, BackHandler, TextInput } from "react-native";
-import React, { useState, useRef, useEffect, useMemo, memo } from "react";
+import React, { useState, useRef, useEffect, useMemo } from "react";
 import { Icon, SearchBar } from "@rneui/themed";
-import { FixedSafeAreaView } from "@/components/fixedSafeAreaView";
-
-const tailwindConfig = require("@/tailwind.config");
-const { colors } = tailwindConfig.theme.extend;
-import { displayCategories } from "@/utils/constants";
-import { useRouter, useLocalSearchParams } from "expo-router";
-import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import { Image } from "expo-image";
+import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
+import { displayCategories } from "@/utils/constants";
+import { useRouter } from "expo-router";
+
+import { FixedSafeAreaView } from "@/components/fixedSafeAreaView";
 import { getCategoryImage } from "@/utils/helpers";
 import { SearchManager } from "@/utils/api/search";
 
+const tailwindConfig = require("@/tailwind.config");
+const { colors } = tailwindConfig.theme.extend;
+
+// blank search query, or no results
 const EmptySearch: React.FC<{ text1: string, text2: string }> = ({ text1, text2 }) => (
   <View className="mt-7">
     <Text className="font-semibold text-xl text-appPrimary text-center">
@@ -23,6 +25,8 @@ const EmptySearch: React.FC<{ text1: string, text2: string }> = ({ text1, text2 
   </View>
 );
 
+// Main search view with category list, on which actual search results view is superimposed absolutely
+// for fade animation purposes
 const SearchRoot: React.FC<{ onSearchPress: () => void }> = ({ onSearchPress }) => {
   const router = useRouter();
   return (
@@ -78,27 +82,30 @@ const SearchRoot: React.FC<{ onSearchPress: () => void }> = ({ onSearchPress }) 
   )
 };
 
+// When fake search bar clicked, focus the real one on this view
 const SearchFocused: React.FC<{ isFocused: boolean, setIsFocused: React.Dispatch<React.SetStateAction<boolean>> }> = ({ isFocused, setIsFocused }) => {
 
-  const searchBarRef = useRef<TextInput>(null);
-  const [searchQuery, setSearchQuery] = useState("");
+  const searchBarRef = useRef<TextInput>(null); // automatically focuses the actual search bar
+  const [searchQuery, setSearchQuery] = useState(""); // state to store the value of search 
   const router = useRouter();
 
   useEffect(() => {
     if (isFocused) {
-      searchBarRef.current?.focus();
+      searchBarRef.current?.focus(); // focus on mount
     } else {
-      setSearchQuery("");
+      setSearchQuery(""); // reset search query on dismiss
     }
   }, [isFocused]);
 
-  useEffect(() => {
+  useEffect(() => { // fetch org list when search query changes
     SearchManager.fetchOrgs(searchQuery).then((searchResult) => {
       if (searchResult === null) return;
       console.log(searchResult)
     });
   }, [searchQuery])
 
+  // filter categories based on search query
+  // need to be deleted 
   const filteredCategories = useMemo(() => displayCategories.filter((category) =>
     category.name.toLowerCase().includes(searchQuery.toLowerCase())
   ), [searchQuery]);
@@ -181,9 +188,9 @@ const SearchFocused: React.FC<{ isFocused: boolean, setIsFocused: React.Dispatch
 
 const Search = () => {
 
-  const [isFocused, setIsFocused] = useState(false);
+  const [isFocused, setIsFocused] = useState(false); // state to determine if search bar is focused
 
-  const handleBackPress = () => {
+  const handleBackPress = () => { // handles search cancel and navigates to search root
     if (isFocused) {
       setIsFocused(false);
       return true;
@@ -192,8 +199,10 @@ const Search = () => {
   };
 
   useEffect(() => {
+    // on search root view mount, we need to retrieve the list of all organizations
+    // as firebase does not support full text search
     SearchManager.preloadOrgNames();
-    BackHandler.addEventListener("hardwareBackPress", handleBackPress);
+    BackHandler.addEventListener("hardwareBackPress", handleBackPress); // android hardware back button
     return () => {
       BackHandler.removeEventListener("hardwareBackPress", handleBackPress);
     };

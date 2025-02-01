@@ -2,14 +2,13 @@ import { View, Text, FlatList, TouchableOpacity } from "react-native";
 import React, { useState, useEffect } from "react";
 import { Icon } from "@rneui/themed";
 import { Image, ImageRef } from "expo-image";
+import { useRouter, useLocalSearchParams } from "expo-router";
+
+import { getCategoryImage } from "@/utils/helpers";
 
 const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
-import { getCategoryImage } from "@/utils/helpers";
 
-import { useRouter, useLocalSearchParams } from "expo-router";
-import { useGlobalContext } from "@/app/_layout";
-import { getFirestore } from "@react-native-firebase/firestore";
 
 const instaProfiles = [
     {

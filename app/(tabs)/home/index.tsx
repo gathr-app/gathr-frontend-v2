@@ -23,21 +23,30 @@ import { joinLeaveOrg } from "@/utils/api/user";
 
 const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
-const filterOptions: FeedFilterChoice[] = ["Your Interests", "Your Orgs", "All"];
-const animationDuration = 300;
+
+// TAGS = INTERESTS (we're too far into development to rename everything)
+// options for the filter dropdown
+// "Your Interests": All interests under the global context user tags
+// "Your Orgs": All followed orgs under the global context user following
+// "All": All posts (no filter)
+// "_org": Filter for particular org (not available on root home view, but rather pushed onto orgPage.js which routes back here)
+// "_interest": Filter for a particular interest
+const filterOptions: FeedFilterChoice[] = ["Your Interests", "Your Orgs", "All"]; 
+const animationDuration = 300; // animation duration for image zoom
 
 const Home: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHomePage = true, ...orgProps }) => {
-  const [zoomImageData, setZoomImageData] = useState<ZoomImageProps | null>(null);
-  const [filterTypeState, setFilterTypeState] = useState<FeedFilterChoice>(filterType);
-  const [filterKeyState, setFilterKeyState] = useState<string>(filterKey);
+  const [zoomImageData, setZoomImageData] = useState<ZoomImageProps | null>(null); // zoom images are absolutely postioned on the actual post image, so we need to store the dimensions, location, and image itself
+  const [filterTypeState, setFilterTypeState] = useState<FeedFilterChoice>(filterType); // filter types as described above, but _org and _interest require a filter key
+  const [filterKeyState, setFilterKeyState] = useState<string>(filterKey); // for type _org and _interest, the string that represents the respective org or interest we filter by
   const [isJoined, setIsJoined] = useState(InstagramProfileCache.cache.hasOwnProperty(filterKeyState)); // has subscribed to org
-  const [isOrgJoinLeaveDisabled, setIsOrgJoinLeaveDisabled] = useState(false);
-  const [showScreenBlock, setShowScreenBlock] = useState(false); // context menu dismisses and activates pressable in one click. Workaround is to block the screen when menu is active.
-  const [isPostsLoading, setIsPostsLoading] = useState(false);
-  const [isPullRefreshing, setIsPullRefreshing] = useState(false);
-  const [postPropsList, setPostPropsList] = useState<BasePostExternalProps[]>([]);
-  const [isOrgDescriptionHidden, setIsOrgDescriptionHidden] = useState(false);
-  const [orgDescriptionHeight, setOrgDescriptionHeight] = useState(0);
+  const [isOrgJoinLeaveDisabled, setIsOrgJoinLeaveDisabled] = useState(false); // clicking on join/leave, we need to wait for api call response before we enable button again to prevent race condition (prevent spam button)
+  // Context Menu (for feed filter), when tap somewhere else to dismiss, can activate image zoom as well in the same press. Workaround is to block the screen when menu is active, so when clicked out, the screen block goes away and we can zoom the image in the next click
+  const [showScreenBlock, setShowScreenBlock] = useState(false);
+  const [isPostsLoading, setIsPostsLoading] = useState(false); // posts paginated by post loader batch size
+  const [isPullRefreshing, setIsPullRefreshing] = useState(false); // pull to refresh
+  const [postPropsList, setPostPropsList] = useState<BasePostExternalProps[]>([]); // the posts in the post loader need to be assigned a state
+  const [isOrgDescriptionHidden, setIsOrgDescriptionHidden] = useState(false); // when scroll down on filter _org, hide org description
+  const [orgDescriptionHeight, setOrgDescriptionHeight] = useState(0); // need to measure the view that contains the org description dynamically, so we know how far to move to hide it
 
   const { height } = useWindowDimensions();
   const { user } = useGlobalContext();
@@ -46,9 +55,11 @@ const Home: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHomePa
   const widthAnim = useRef(new Animated.Value(0)).current;
   const heightAnim = useRef(new Animated.Value(0)).current;
   const router = useRouter();
+  // We instantiate a post loader for every feed on the stack (for example, we navigate from home to org page, now there are 2 post loaders)
+  // Need to instantiate with feed filter and key if needed (if key not needed, use empty string), as well as university domain, following list, and interest list
   const postLoader = useRef(new GathrPostLoader({ filterType: filterTypeState, filterKey: filterKeyState }, getUniversityDomain(user.email), user.following, user.tags)).current;
 
-  const loadPosts = async () => {
+  const loadPosts = async () => { // load posts and then set state to the loaded posts
     if (postLoader.isLoading || postLoader.noMoreLeft) return;
     setIsPostsLoading(true);
     await postLoader.getPosts();
@@ -56,7 +67,7 @@ const Home: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHomePa
     setIsPostsLoading(false);
   };
 
-  const reloadFeed = async () => {
+  const reloadFeed = async () => { // reset post loader list and load again
     setIsPullRefreshing(true);
     postLoader.reset();
     postLoader.orgs = user.following;
@@ -65,15 +76,15 @@ const Home: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHomePa
     setIsPullRefreshing(false);
   };
 
-  const joinLeaveOrgHelper = (isJoining: boolean) => {
+  const joinLeaveOrgHelper = (isJoining: boolean) => { // join or leave org depending on state
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
     setIsJoined(isJoining);
-    InstagramProfileCache.cache[filterKeyState].isMember = isJoining;
-    setIsOrgJoinLeaveDisabled(true);
+    InstagramProfileCache.cache[filterKeyState].isMember = isJoining; // need to cache this action
+    setIsOrgJoinLeaveDisabled(true); // set state pre-emptively assuming API call success
     joinLeaveOrg(isJoining, filterKeyState).then((isSuccess) => {
       setIsOrgJoinLeaveDisabled(false);
       if (!isSuccess) {
-        setIsJoined(!isJoining);
+        setIsJoined(!isJoining); // but if failed, fall back
         InstagramProfileCache.cache[filterKeyState].isMember = !isJoining;
       }
     });
@@ -81,21 +92,23 @@ const Home: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHomePa
 
   const loadPostsIfLastPostInView = useCallback(({ viewableItems }: { viewableItems: ViewToken<BasePostExternalProps>[] }) => {
     if (viewableItems.length === 0 || postLoader.postPropsList.length === 0) return;
+    // if last post is visible in the flatlist, then call the post loader
     if (viewableItems[viewableItems.length - 1].index === postLoader.postPropsList.length - 1) loadPosts();
   }, []);
 
   useEffect(() => {
-    InstagramProfileCache.setEmail(user.email);
-    loadPosts();
+    InstagramProfileCache.setEmail(user.email); // set email on mount
+    loadPosts(); // initial post load on mount
+    // if we are on an org page, then we need to retrieve whether we are a member or not (this is cached)
     filterTypeState === "_org" && InstagramProfileCache.getProfileById(filterKeyState).then((profile) => {
       if (!profile) return;
       setIsJoined(profile.isMember);
     });
   }, []);
 
-  useEffect(() => {
+  useEffect(() => { // zoom in image
     if (!zoomImageData?.imageSource?.height || !zoomImageData.imageSource.width) return;
-
+    // clamp image aspect ratio so images that are too tall don't take up entire screen
     const aspectRatio = Math.min(zoomImageData.imageSource.height / zoomImageData.imageSource.width, FEED_IMAGE_MAX_ASPECT_RATIO);
     positionAnim.setValue({ x: zoomImageData.startX, y: zoomImageData.startY });
     widthAnim.setValue(zoomImageData.size);
@@ -130,11 +143,9 @@ const Home: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHomePa
     ]).start();
   }, [zoomImageData]);
 
-  const handleZoomDismiss = () => {
+  const handleZoomDismiss = () => { // zoom out
     if (!zoomImageData?.imageSource?.height || !zoomImageData.imageSource.width) return;
-
     const aspectRatio = Math.min(zoomImageData.imageSource.height / zoomImageData.imageSource.width, FEED_IMAGE_MAX_ASPECT_RATIO);
-
     Animated.parallel([
       Animated.timing(positionAnim, {
         toValue: { x: zoomImageData.startX, y: zoomImageData.startY },
@@ -160,13 +171,15 @@ const Home: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHomePa
         useNativeDriver: false,
       }),
     ]).start(() => {
-      setZoomImageData(null);
+      setZoomImageData(null); // on animation complete, reset zoom image data
     });
   };
 
   return (
     <>
+      {/* HEADER */}
       <FixedSafeAreaView className="bg-appBackground2 z-10" disableBottomSafeArea>
+        {/* ORGANIZATION FILTER NOT ON ROOT HOME VIEW */}
         {filterTypeState === "_org" && !isHomePage ?
           <View>
             <View className="flex-row items-center justify-center pr-3 w-screen pb-3">
@@ -223,6 +236,7 @@ const Home: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHomePa
                 <Text className={`${isJoined ? "text-appForeground" : "text-appPrimary"} font-medium text-lg ml-1`}>{isJoined ? "Joined" : "Join"}</Text>
               </TouchableOpacity>
             </View>
+            {/* INTEREST FILTER NOT ON ROOT HOME VIEW (Currently unused since interest filters are directly accessed on root home view)*/}
           </View> : filterTypeState === "_interest" && !isHomePage ?
             <View className="flex-row items-center justify-center h-10 w-screen">
               <TouchableOpacity
@@ -240,27 +254,30 @@ const Home: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHomePa
               <Text className="text-appPrimary font-bold text-2xl ml-1 mr-auto">{filterKeyState}</Text>
             </View> :
             <View className="flex-row items-center justify-center px-4 h-12 w-screen">
+            {/* MAIN HOME HEADER */}
               <Text className="text-appPrimary font-bold text-3xl mr-auto">Gathr</Text>
+              {/* Options for dropdown */}
               <ContextMenu
                 dropdownMenuMode
                 disabled={zoomImageData !== null}
                 actions={filterOptions.map((option) => ({
-                  title: option,
-                  selected: option === filterTypeState,
+                  title: option, // the 3 options defined above
+                  selected: option === filterTypeState, // show check mark (ios)
+                  // actions: For "Your Interest", we need a sub-menu, in which we map over the interests (plus "All")
                   actions: option !== "Your Interests" ? undefined : (["All"]).concat(user.tags).map((tag) => ({
-                    title: tag,
-                    selected: (filterTypeState === "Your Interests" && tag === "All") || filterKeyState === tag,
+                    title: tag, // interest name
+                    selected: (filterTypeState === "Your Interests" && tag === "All") || filterKeyState === tag, // the filter key is equal to the interest if in _interest type
                   }))
                 }))}
                 onPress={((e) => {
-                  setShowScreenBlock(false);
-                  if (e.nativeEvent.indexPath.length > 1) {
-                    if (e.nativeEvent.name === "All") {
+                  setShowScreenBlock(false); // to allow zoom image to be pressed
+                  if (e.nativeEvent.indexPath.length > 1) { // in sub-menu, so "_interest" or "Your Interests"
+                    if (e.nativeEvent.name === "All") { // all interests, so "Your Interest" filter
                       if (filterTypeState === "Your Interests") return;
                       setFilterTypeState("Your Interests");
                       setFilterKeyState("");
                       postLoader.reset({ filterType: "Your Interests", filterKey: "" });
-                    } else {
+                    } else { // specific interest, so "_interest"
                       if (e.nativeEvent.name === filterKeyState) return;
                       setFilterTypeState("_interest");
                       setFilterKeyState(e.nativeEvent.name);
@@ -268,13 +285,13 @@ const Home: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHomePa
                     }
                     loadPosts();
                   } else {
-                    if (e.nativeEvent.name === filterTypeState) return;
+                    if (e.nativeEvent.name === filterTypeState) return; // either "All" or "Your Orgs"
                     setFilterTypeState(e.nativeEvent.name as FeedFilterChoice);
                     postLoader.reset({ filterType: e.nativeEvent.name as FeedFilterChoice, filterKey: "" });
                     loadPosts();
                   }
                 })}
-                onCancel={() => { setShowScreenBlock(false); }}
+                onCancel={() => { setShowScreenBlock(false); }} // hide screen block so we can interact again
               >
                 <Pressable onPress={() => { setShowScreenBlock(true); }} className="h-full flex-row items-center justify-center">
                   <Text className="text-appSecondary text-sm mr-2">{filterTypeState === "_interest" ? filterKeyState : filterTypeState}</Text>
@@ -290,11 +307,11 @@ const Home: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHomePa
       </FixedSafeAreaView>
       <View className="relative flex-1">
         <FlatList
-          style={{ paddingTop: orgDescriptionHeight + 16 }}
+          style={{ paddingTop: orgDescriptionHeight + 16 }} // if in "_org" filter, need extra padding at top since description is absolutely positioned
           className="bg-appBackground"
           showsVerticalScrollIndicator={false}
           data={postPropsList}
-          keyExtractor={(_, index) => index.toString()} // Ensure unique keys for items
+          keyExtractor={(_, index) => index.toString()}
           renderItem={({ item, index }) => (
             <BasePost
               key={index}
@@ -304,7 +321,7 @@ const Home: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHomePa
               setZoomImageData={setZoomImageData}
             />
           )}
-          ListEmptyComponent={
+          ListEmptyComponent={ // shows a spinner on the first load
             isPostsLoading && !isPullRefreshing ? (
               <View className="mt-6">
                 <Spinner />
@@ -321,6 +338,7 @@ const Home: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHomePa
           }
           onViewableItemsChanged={loadPostsIfLastPostInView}
           onScroll={(e) => {
+            // hide organization description if scrolled down
             if (!orgDescriptionHeight || filterTypeState !== "_org") return;
             const { y } = e.nativeEvent.contentOffset;
             const shouldBeHidden = y > orgDescriptionHeight;
@@ -334,6 +352,7 @@ const Home: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHomePa
             setIsOrgDescriptionHidden(filterTypeState === "_org" && y > orgDescriptionHeight);
           }}
         />
+        {/* Org description */}
         {filterTypeState === "_org" &&
           <View
             onLayout={(e) => {
@@ -347,6 +366,7 @@ const Home: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHomePa
         }
       </View>
 
+      {/* Show zoomable image if present */}
       {zoomImageData && (
         <>
           <Animated.View
@@ -377,7 +397,7 @@ const Home: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHomePa
           </Pressable>
         </>
       )}
-      {showScreenBlock && <View className="absolute bg-transparent w-screen h-screen" />}
+      {showScreenBlock && <View className="absolute bg-transparent w-screen h-screen" />} {/* Block the screen when context menu active */}
     </>
   );
 };

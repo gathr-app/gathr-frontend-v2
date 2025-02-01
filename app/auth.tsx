@@ -1,8 +1,11 @@
 import GoogleSignIn from "@/components/buttons/GoogleSignIn";
 import React, { useEffect, useRef, useState } from "react";
 import { View, Text, Button, Animated, StyleSheet, Easing, Image, TouchableWithoutFeedback } from "react-native";
+
 import { Dropdown } from "@/components/dropdown";
 import { GlobalData } from "@/utils/globalData";
+
+// show logo and google oauth button
 
 const Auth: React.FC = () => {
   const reviewPressCount = useRef(0);
@@ -57,7 +60,7 @@ const Auth: React.FC = () => {
       <Animated.View className="absolute w-screen bottom-0 items-center" style={[
         {
           transform: [{ translateY: buttonPosition }],
-          opacity: opacityVal, // Ensure opacity is handled directly in `style`
+          opacity: opacityVal,
         },
       ]}>
         {isReview &&
