@@ -156,7 +156,7 @@ const Calendar = () => {
     <View className="bg-appBackground flex-1">
       <FixedSafeAreaView className="bg-appBackground2" disableBottomSafeArea>
         <View className="flex-row items-center h-12 px-4 w-screen">
-          <Text className="text-appPrimary text-xl font-bold mr-auto">My Events</Text>
+          <Text className="text-appPrimary text-3xl font-bold mr-auto">My Events</Text>
           <TouchableOpacity className="bg-appForeground rounded py-1 px-2" onPress={() => {
             setIsDrawerOpen(!isDrawerOpen);
             CalendarRemoteLoader.azureToken = user.azureAccessToken!;
@@ -165,7 +165,7 @@ const Calendar = () => {
               loadMoreRemoteEvents();
             }
           }}>
-            <Text className="text-appPrimary text-xs italic">View Upcoming</Text>
+            <Text className="text-appPrimary text-xs">View Upcoming</Text>
           </TouchableOpacity>
         </View>
       </FixedSafeAreaView>

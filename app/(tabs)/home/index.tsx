@@ -239,8 +239,8 @@ const Home: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHomePa
               </TouchableOpacity>
               <Text className="text-appPrimary font-bold text-2xl ml-1 mr-auto">{filterKeyState}</Text>
             </View> :
-            <View className="flex-row items-center justify-center px-4 h-10 w-screen">
-              <Text className="text-appPrimary font-bold text-2xl mr-auto">Gathr</Text>
+            <View className="flex-row items-center justify-center px-4 h-12 w-screen">
+              <Text className="text-appPrimary font-bold text-3xl mr-auto">Gathr</Text>
               <ContextMenu
                 dropdownMenuMode
                 disabled={zoomImageData !== null}
