@@ -26,10 +26,11 @@ const { colors } = tailwindConfig.theme.extend;
 const filterOptions: FeedFilterChoice[] = ["Your Interests", "Your Orgs", "All"];
 const animationDuration = 300;
 
-const Home: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", ...orgProps }) => {
+const Home: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHomePage = true, ...orgProps }) => {
   const [zoomImageData, setZoomImageData] = useState<ZoomImageProps | null>(null);
-  const [filterChoice, setFilterChoice] = useState<FeedFilterChoice>(filterType);
-  const [isJoined, setIsJoined] = useState(InstagramProfileCache.cache.hasOwnProperty(filterKey)); // has subscribed to org
+  const [filterTypeState, setFilterTypeState] = useState<FeedFilterChoice>(filterType);
+  const [filterKeyState, setFilterKeyState] = useState<string>(filterKey);
+  const [isJoined, setIsJoined] = useState(InstagramProfileCache.cache.hasOwnProperty(filterKeyState)); // has subscribed to org
   const [isOrgJoinLeaveDisabled, setIsOrgJoinLeaveDisabled] = useState(false);
   const [showScreenBlock, setShowScreenBlock] = useState(false); // context menu dismisses and activates pressable in one click. Workaround is to block the screen when menu is active.
   const [isPostsLoading, setIsPostsLoading] = useState(false);
@@ -45,7 +46,7 @@ const Home: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", ...orgPr
   const widthAnim = useRef(new Animated.Value(0)).current;
   const heightAnim = useRef(new Animated.Value(0)).current;
   const router = useRouter();
-  const postLoader = useRef(new GathrPostLoader({ filterType, filterKey }, getUniversityDomain(user.email))).current;
+  const postLoader = useRef(new GathrPostLoader({ filterType: filterTypeState, filterKey: filterKeyState }, getUniversityDomain(user.email), user.following, user.tags)).current;
 
   const loadPosts = async () => {
     if (postLoader.isLoading || postLoader.noMoreLeft) return;
@@ -58,6 +59,8 @@ const Home: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", ...orgPr
   const reloadFeed = async () => {
     setIsPullRefreshing(true);
     postLoader.reset();
+    postLoader.orgs = user.following;
+    postLoader.tags = user.tags;
     await loadPosts();
     setIsPullRefreshing(false);
   };
@@ -65,13 +68,13 @@ const Home: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", ...orgPr
   const joinLeaveOrgHelper = (isJoining: boolean) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
     setIsJoined(isJoining);
-    InstagramProfileCache.cache[filterKey].isMember = isJoining;
+    InstagramProfileCache.cache[filterKeyState].isMember = isJoining;
     setIsOrgJoinLeaveDisabled(true);
-    joinLeaveOrg(isJoining, filterKey).then((isSuccess) => {
+    joinLeaveOrg(isJoining, filterKeyState).then((isSuccess) => {
       setIsOrgJoinLeaveDisabled(false);
       if (!isSuccess) {
         setIsJoined(!isJoining);
-        InstagramProfileCache.cache[filterKey].isMember = !isJoining;
+        InstagramProfileCache.cache[filterKeyState].isMember = !isJoining;
       }
     });
   };
@@ -83,8 +86,8 @@ const Home: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", ...orgPr
 
   useEffect(() => {
     InstagramProfileCache.setEmail(user.email);
-    //loadPosts();
-    filterType === "_org" && InstagramProfileCache.getProfileById(filterKey).then((profile) => {
+    loadPosts();
+    filterTypeState === "_org" && InstagramProfileCache.getProfileById(filterKeyState).then((profile) => {
       if (!profile) return;
       setIsJoined(profile.isMember);
     });
@@ -164,7 +167,7 @@ const Home: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", ...orgPr
   return (
     <>
       <FixedSafeAreaView className="bg-appBackground2 z-10" disableBottomSafeArea>
-        {filterChoice === "_org" ?
+        {filterTypeState === "_org" && !isHomePage ?
           <View>
             <View className="flex-row items-center justify-center pr-3 w-screen pb-3">
               <TouchableOpacity
@@ -199,9 +202,11 @@ const Home: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", ...orgPr
                       "You will no longer receive notifications from this organization.",
                       [
                         { text: "Cancel", onPress: () => { }, style: "cancel" },
-                        { text: "Leave", onPress: () => {
-                          joinLeaveOrgHelper(false);
-                        }, style: "destructive" }
+                        {
+                          text: "Leave", onPress: () => {
+                            joinLeaveOrgHelper(false);
+                          }, style: "destructive"
+                        }
                       ]
                     );
                   } else {
@@ -218,7 +223,7 @@ const Home: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", ...orgPr
                 <Text className={`${isJoined ? "text-appForeground" : "text-appPrimary"} font-medium text-lg ml-1`}>{isJoined ? "Joined" : "Join"}</Text>
               </TouchableOpacity>
             </View>
-          </View> : filterChoice === "_interest" ?
+          </View> : filterTypeState === "_interest" && !isHomePage ?
             <View className="flex-row items-center justify-center h-10 w-screen">
               <TouchableOpacity
                 className="flex-row items-center pl-3 h-full"
@@ -232,22 +237,47 @@ const Home: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", ...orgPr
                   type="material"
                 />
               </TouchableOpacity>
-              <Text className="text-appPrimary font-bold text-2xl ml-1 mr-auto">{filterKey}</Text>
+              <Text className="text-appPrimary font-bold text-2xl ml-1 mr-auto">{filterKeyState}</Text>
             </View> :
-            <View className="flex-row items-center justify-center px-4 h-10 w-screen">
-              <Text className="text-appPrimary font-bold text-2xl mr-auto">Gathr</Text>
+            <View className="flex-row items-center justify-center px-4 h-12 w-screen">
+              <Text className="text-appPrimary font-bold text-3xl mr-auto">Gathr</Text>
               <ContextMenu
                 dropdownMenuMode
                 disabled={zoomImageData !== null}
-                actions={filterOptions.map((option) => ({ title: option, selected: option === filterChoice }))}
+                actions={filterOptions.map((option) => ({
+                  title: option,
+                  selected: option === filterTypeState,
+                  actions: option !== "Your Interests" ? undefined : (["All"]).concat(user.tags).map((tag) => ({
+                    title: tag,
+                    selected: (filterTypeState === "Your Interests" && tag === "All") || filterKeyState === tag,
+                  }))
+                }))}
                 onPress={((e) => {
                   setShowScreenBlock(false);
-                  setFilterChoice(filterOptions[e.nativeEvent.index]);
+                  if (e.nativeEvent.indexPath.length > 1) {
+                    if (e.nativeEvent.name === "All") {
+                      if (filterTypeState === "Your Interests") return;
+                      setFilterTypeState("Your Interests");
+                      setFilterKeyState("");
+                      postLoader.reset({ filterType: "Your Interests", filterKey: "" });
+                    } else {
+                      if (e.nativeEvent.name === filterKeyState) return;
+                      setFilterTypeState("_interest");
+                      setFilterKeyState(e.nativeEvent.name);
+                      postLoader.reset({ filterType: "_interest", filterKey: e.nativeEvent.name });
+                    }
+                    loadPosts();
+                  } else {
+                    if (e.nativeEvent.name === filterTypeState) return;
+                    setFilterTypeState(e.nativeEvent.name as FeedFilterChoice);
+                    postLoader.reset({ filterType: e.nativeEvent.name as FeedFilterChoice, filterKey: "" });
+                    loadPosts();
+                  }
                 })}
                 onCancel={() => { setShowScreenBlock(false); }}
               >
                 <Pressable onPress={() => { setShowScreenBlock(true); }} className="h-full flex-row items-center justify-center">
-                  <Text className="text-appSecondary text-sm mr-2">{filterChoice}</Text>
+                  <Text className="text-appSecondary text-sm mr-2">{filterTypeState === "_interest" ? filterKeyState : filterTypeState}</Text>
                   <Icon
                     color={colors.appSecondary}
                     name="caret-down" size={25}
@@ -260,7 +290,7 @@ const Home: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", ...orgPr
       </FixedSafeAreaView>
       <View className="relative flex-1">
         <FlatList
-          style={{paddingTop: orgDescriptionHeight + 16}}
+          style={{ paddingTop: orgDescriptionHeight + 16 }}
           className="bg-appBackground"
           showsVerticalScrollIndicator={false}
           data={postPropsList}
@@ -291,7 +321,7 @@ const Home: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", ...orgPr
           }
           onViewableItemsChanged={loadPostsIfLastPostInView}
           onScroll={(e) => {
-            if (!orgDescriptionHeight || filterType !== "_org") return;
+            if (!orgDescriptionHeight || filterTypeState !== "_org") return;
             const { y } = e.nativeEvent.contentOffset;
             const shouldBeHidden = y > orgDescriptionHeight;
             if (isOrgDescriptionHidden === shouldBeHidden) return;
@@ -301,16 +331,16 @@ const Home: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", ...orgPr
                 type: LayoutAnimation.Types.easeInEaseOut,
               },
             });
-            setIsOrgDescriptionHidden(filterType === "_org" && y > orgDescriptionHeight);
+            setIsOrgDescriptionHidden(filterTypeState === "_org" && y > orgDescriptionHeight);
           }}
         />
-        {filterChoice === "_org" &&
+        {filterTypeState === "_org" &&
           <View
             onLayout={(e) => {
               setOrgDescriptionHeight(e.nativeEvent.layout.height);
             }}
             className="absolute w-full left-0 bg-appBackground2"
-            style={{top: isOrgDescriptionHidden ? -orgDescriptionHeight : 0}}
+            style={{ top: isOrgDescriptionHidden ? -orgDescriptionHeight : 0 }}
           >
             <Text className="text-appPrimary font-light mx-4 mb-3">{orgProps.description}</Text>
           </View>

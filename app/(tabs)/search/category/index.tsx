@@ -1,9 +1,11 @@
-import { View, Text, FlatList, TouchableOpacity, ImageBackground, ImageSourcePropType, Image } from "react-native";
+import { View, Text, FlatList, TouchableOpacity } from "react-native";
 import React, { useState, useEffect } from "react";
 import { Icon } from "@rneui/themed";
+import { Image, ImageRef } from "expo-image";
 
 const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
+import { getCategoryImage } from "@/utils/helpers";
 
 import { useRouter, useLocalSearchParams } from "expo-router";
 import { useGlobalContext } from "@/app/_layout";
@@ -46,6 +48,50 @@ const instaProfiles = [
         username: "adventure_addict",
         profilePic: "https://randomuser.me/api/portraits/women/99.jpg",
     },
+    {
+        username: "adventure_addict",
+        profilePic: "https://randomuser.me/api/portraits/women/99.jpg",
+    },
+    {
+        username: "adventure_addict",
+        profilePic: "https://randomuser.me/api/portraits/women/99.jpg",
+    },
+    {
+        username: "adventure_addict",
+        profilePic: "https://randomuser.me/api/portraits/women/99.jpg",
+    },
+    {
+        username: "adventure_addict",
+        profilePic: "https://randomuser.me/api/portraits/women/99.jpg",
+    },
+    {
+        username: "adventure_addict",
+        profilePic: "https://randomuser.me/api/portraits/women/99.jpg",
+    },
+    {
+        username: "adventure_addict",
+        profilePic: "https://randomuser.me/api/portraits/women/99.jpg",
+    },
+    {
+        username: "adventure_addict",
+        profilePic: "https://randomuser.me/api/portraits/women/99.jpg",
+    },
+    {
+        username: "adventure_addict",
+        profilePic: "https://randomuser.me/api/portraits/women/99.jpg",
+    },
+    {
+        username: "adventure_addict",
+        profilePic: "https://randomuser.me/api/portraits/women/99.jpg",
+    },
+    {
+        username: "adventure_addict",
+        profilePic: "https://randomuser.me/api/portraits/women/99.jpg",
+    },
+    {
+        username: "adventure_addict",
+        profilePic: "https://randomuser.me/api/portraits/women/99.jpg",
+    },
 ];
 
 
@@ -54,19 +100,20 @@ const Category = () => {
     const { name, imageUrl } = useLocalSearchParams();
 
     return (
-        <View className="flex-1 bg-appBackground2">
-            <View>
-                <ImageBackground className="w-full h-24" source={imageUrl as ImageSourcePropType} style={{ justifyContent: "center" }}>
+        <View className="flex-1 bg-black">
+            <View className="flex-row items-center relative">
+                <Image className="w-full h-40" source={getCategoryImage(imageUrl as string)} style={{ justifyContent: "center" }} />
+                <View className="w-full h-full absolute bg-black opacity-50" />
+                <View className="flex-row items-center absolute p-2 bottom-0">
                     <Icon
                         color={colors.appPrimary}
                         name="arrow-back-ios-new"
                         size={25}
                         type="material"
                         onPress={() => router.back()}
-                        containerStyle={{ position: "absolute", zIndex: 10 }}
                     />
-                    <Text className="font-bold text-4xl text-center p-2 text-appPrimary bottom-0">{name}</Text>
-                </ImageBackground>
+                    <Text className="font-bold text-4xl ml-2 text-appPrimary">{name}</Text>
+                </View>
             </View>
 
             <View className="flex-1 mt-8">
@@ -74,10 +121,10 @@ const Category = () => {
                     data={instaProfiles}
                     keyExtractor={(item, index) => index.toString()}
                     renderItem={({ item }) => (
-                        <TouchableOpacity className="flex-1 items-center justify-center p-4">
+                        <TouchableOpacity className="flex-1 items-start justify-center p-4">
                             <Image
                                 source={{ uri: item.profilePic }}
-                                className="w-16 h-16 rounded-full"
+                                className="w-24 h-24 rounded-xl"
                             />
                             <Text className="text-center text-xs mt-2 font-semibold text-appPrimary">{item.username}</Text>
                         </TouchableOpacity>

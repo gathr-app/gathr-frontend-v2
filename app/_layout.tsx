@@ -38,6 +38,10 @@ const RootLayout: React.FC = () => {
   const [user, setUser] = useState<UserProps>({
     name: "",
     email: "",
+    gradYear: "",
+    major: "",
+    tags: [],
+    following: [],
     igUserId: null,
     igToken: null,
     igPictureUrl: null,
@@ -135,7 +139,10 @@ const RootLayout: React.FC = () => {
               presentation: "modal",
               gestureEnabled: false
             }} />
-            <Stack.Screen name="(modals)/calendarReconnectHelp" options={{ presentation: "modal" }} />
+            <Stack.Screen name="(modals)/calendarReconnectHelp" options={{
+              presentation: "modal",
+              gestureEnabled: false,
+            }} />
           </Stack>
         </GlobalContext.Provider>
       </NotifierWrapper>

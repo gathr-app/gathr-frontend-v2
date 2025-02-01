@@ -5,7 +5,7 @@ import { OrgProps } from "@/utils/interfaces";
 
 const OrgPage = () => {
     const orgProps = useLocalSearchParams() as unknown as OrgProps;
-    return <Home {...orgProps} />
+    return <Home isHomePage={false} {...orgProps} />
 };
 
 export default OrgPage;

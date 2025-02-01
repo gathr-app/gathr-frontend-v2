@@ -1,4 +1,4 @@
-import { View, Text, FlatList, TouchableOpacity, ImageBackground, BackHandler, TextInput } from "react-native";
+import { View, Text, FlatList, TouchableOpacity, BackHandler, TextInput } from "react-native";
 import React, { useState, useRef, useEffect, useMemo, memo } from "react";
 import { Icon, SearchBar } from "@rneui/themed";
 import { FixedSafeAreaView } from "@/components/fixedSafeAreaView";
@@ -57,7 +57,7 @@ const SearchRoot: React.FC<{ onSearchPress: () => void }> = ({ onSearchPress }) 
                 onPress={() =>
                   router.push({
                     pathname: "search/category",
-                    params: { name: item.name, imageUrl: getCategoryImage(item.fileName) },
+                    params: { name: item.name, imageUrl: item.fileName},
                   })
                 }
               >
@@ -156,7 +156,7 @@ const SearchFocused: React.FC<{ isFocused: boolean, setIsFocused: React.Dispatch
                   onPress={() =>
                     router.push({
                       pathname: "search/category",
-                      params: { name: item.name, imageUrl: getCategoryImage(item.fileName) },
+                      params: { name: item.name, imageUrl: item.fileName },
                     })
                   }
                 >
@@ -172,7 +172,7 @@ const SearchFocused: React.FC<{ isFocused: boolean, setIsFocused: React.Dispatch
             <EmptySearch text1="No Results Found" text2="Try searching something else" />
           )
         ) : (
-          <EmptySearch text1="Join Where You Fit" text2="Find student organizations on Gathr" />
+          <EmptySearch text1="Let's Gathr" text2="Search student organizations" />
         )}
       </FixedSafeAreaView>
     </Animated.View>

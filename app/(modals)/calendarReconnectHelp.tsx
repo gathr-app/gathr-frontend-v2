@@ -6,7 +6,7 @@ import { FixedSafeAreaView } from "@/components/fixedSafeAreaView";
 const CalendarReconnectHelp = () => {
   return (
     <FixedSafeAreaView disableTopSafeArea className="bg-appBackground flex-1">
-      <DismissHeader headerName="Connect Calendar" />
+      <DismissHeader headerName="Connect Calendar" destination="home" />
       <CalendarInstructions isReconnectMode />
     </FixedSafeAreaView>
   )
