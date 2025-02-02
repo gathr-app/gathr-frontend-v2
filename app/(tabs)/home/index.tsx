@@ -9,6 +9,7 @@ import { Image } from "expo-image";
 import { ViewToken } from "react-native";
 import { FlatList } from "react-native-gesture-handler";
 import * as Haptics from "expo-haptics";
+import messaging from "@react-native-firebase/messaging";
 
 import { FixedSafeAreaView } from "@/components/fixedSafeAreaView";
 import BasePost from "@/components/post/basePost";
@@ -175,9 +176,13 @@ const Home: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHomePa
     });
   };
 
+  useEffect(() => {
+    messaging().requestPermission();
+  }, []);
+
   return (
     <>
-      {/* HEADER */}
+    {/* HEADER */}
       <FixedSafeAreaView className="bg-appBackground2 z-10" disableBottomSafeArea>
         {/* ORGANIZATION FILTER NOT ON ROOT HOME VIEW */}
         {filterTypeState === "_org" && !isHomePage ?
@@ -254,7 +259,7 @@ const Home: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHomePa
               <Text className="text-appPrimary font-bold text-2xl ml-1 mr-auto">{filterKeyState}</Text>
             </View> :
             <View className="flex-row items-center justify-center px-4 h-12 w-screen">
-            {/* MAIN HOME HEADER */}
+              {/* MAIN HOME HEADER */}
               <Text className="text-appPrimary font-bold text-3xl mr-auto">Gathr</Text>
               {/* Options for dropdown */}
               <ContextMenu
@@ -365,7 +370,6 @@ const Home: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHomePa
           </View>
         }
       </View>
-
       {/* Show zoomable image if present */}
       {zoomImageData && (
         <>
@@ -397,7 +401,8 @@ const Home: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHomePa
           </Pressable>
         </>
       )}
-      {showScreenBlock && <View className="absolute bg-transparent w-screen h-screen" />} {/* Block the screen when context menu active */}
+      {/* Block the screen when context menu active */}
+      {showScreenBlock && <View className="absolute bg-transparent w-screen h-screen" />}
     </>
   );
 };

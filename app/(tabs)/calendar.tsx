@@ -172,8 +172,7 @@ const Calendar = () => {
 
 
   return (
-    <View className="bg-appBackground flex-1">
-      {/* Header */}
+    <View className="bg-appBackground flex-1">{/* Header */}
       <FixedSafeAreaView className="bg-appBackground2" disableBottomSafeArea>
         <View className="flex-row items-center h-12 px-4 w-screen">
           <Text className="text-appPrimary text-3xl font-bold mr-auto">My Events</Text>
@@ -188,8 +187,7 @@ const Calendar = () => {
             <Text className="text-appPrimary text-xs">View Upcoming</Text>
           </TouchableOpacity>
         </View>
-      </FixedSafeAreaView>
-      {/* Calendar */}
+      </FixedSafeAreaView>{/* Calendar */}
       <View className="flex-1 relative">
         <Drawer
           isOpen={isDrawerOpen}
@@ -223,8 +221,7 @@ const Calendar = () => {
                   <Text className="text-appSecondary italic font-light">{item.location}</Text>
                   <Text className="text-appSecondary font-light mb-2">{formatDate(item.start, item.end)}</Text>
                 </TouchableOpacity>
-                <View className="flex-row gap-2 mb-3">
-                  {/* Allow user to change their RSVP status */}
+                <View className="flex-row gap-2 mb-3">{/* Allow user to change their RSVP status */}
                   {attendanceStatuses.map(([attendanceStatus, attendanceButtonText], idx) =>
                     <TouchableOpacity disabled={item.isCancelled} key={idx} className={`${attendanceStatus === item.attendanceStatus ? "bg-appForeground" : ""} border-appForeground rounded-md px-2 py-1 border ${item.isCancelled ? "opacity-50" : ""}`} onPress={() => {
                       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);

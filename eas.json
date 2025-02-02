@@ -8,12 +8,12 @@
       "developmentClient": true,
       "distribution": "internal"
     },
-    "preview": {
+    "igReview": {
       "ios": {
         "simulator": true
       }
     },
-    "preProduction": {
+    "preview": {
       "distribution": "internal"
     },
     "production": {

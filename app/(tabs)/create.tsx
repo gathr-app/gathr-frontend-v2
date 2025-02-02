@@ -1,5 +1,5 @@
 import { View, Text, useWindowDimensions, TouchableOpacity } from "react-native"
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useGlobalContext } from "@/app/_layout";
 import { GlobalData } from "@/utils/globalData";
 import { Image } from "expo-image";
@@ -59,8 +59,9 @@ const Create = () => {
     };
     runAsync();
   }, [user.igUserId]);
-  useEffect(() => { // on create post view dismiss, we need to show an alert
-    if (GlobalData.writePostFlag) {
+
+  useEffect(() => {
+    if (GlobalData.writePostFlag) { // on create post view dismiss, we need to show an alert
       setPostData(IgPostLoader.postData);
       let message;
       if (GlobalData.writePostFlag === "delete") {
@@ -72,8 +73,23 @@ const Create = () => {
       }
       showAlert(message, "success");
       GlobalData.writePostFlag = null;
+    } else if (GlobalData.createPostFromNotifId !== null) {
+      if (user.igUserId === null || user.igToken === null) { return; }
+      IgPostLoader.setCredentials(user.igUserId, user.igToken); // set credentials again on the chance that nofication clicked before first load
+      setIsIgFetchLoading(true);
+      IgPostLoader.getOnePost(GlobalData.createPostFromNotifId).then((postItem) => {
+        GlobalData.createPostFromNotifId = null;
+        GlobalData.postData = postItem;
+        setIsIgFetchLoading(false);
+        router.push("createPostFromIg");
+      });
+    } else {
+      GlobalData.writePostFlag = null;
+      GlobalData.createPostFromNotifId = null;
     }
   }, [isFocused]);
+
+
 
   return (
     <View className="bg-appBackground flex-1">
@@ -111,7 +127,7 @@ const Create = () => {
               }
               <View className="flex-1 gap-1">
                 <Text className="text-appPrimary font-semibold">{user.igUsername}</Text>
-                <Text className="text-appSecondary font-light">0 upcoming events</Text> {/* TODO */}
+                <Text className="text-appSecondary font-light">0 upcoming events</Text>{/* TODO */}
               </View>
               <TouchableOpacity
                 className="pl-4 pr-1"
@@ -135,8 +151,7 @@ const Create = () => {
                 />
               </TouchableOpacity>
             </View>
-          </FixedSafeAreaView>
-          {/* Didn't realize FlatList had columns prop lol, so columns implemented manually */}
+          </FixedSafeAreaView>{/* Didn't realize FlatList had columns prop lol, so columns implemented manually */}
           <ScrollView showsVerticalScrollIndicator={false}>
             <View className="flex-row flex-wrap py-1 px-2 justify-between">
               {

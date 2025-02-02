@@ -5,7 +5,6 @@ import { CalendarType, EntityTypes, getCalendarPermissionsAsync, getCalendarsAsy
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { getFirestore } from "@react-native-firebase/firestore";
 import { GlobalData } from "@/utils/globalData";
-//import * as Application from "expo-application";
 
 const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
@@ -24,6 +23,8 @@ export const showAlert = (message: string, color: string = "success") => {
 };
 
 export const handleError: (err: unknown) => void = (err) => {
+  // disable errors in review mode because we are breaking
+  // the azure apis that the reviewers don't have access to lol
   if (GlobalData.isReview) return;
   if (typeof err === "string") {
     console.error(err);

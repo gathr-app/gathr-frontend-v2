@@ -5,6 +5,18 @@ import { handleError } from "../helpers";
 import { AttendanceStatus, BasePostExternalProps, GathrPostData } from "../interfaces";
 import { getFunctions, httpsCallable } from "@react-native-firebase/functions";
 
+export const uploadFcm = async (tok: string): Promise<boolean> => {
+  const functions = getFunctions();
+  const uploadFcmFunc = httpsCallable(functions, "uploadFcm");
+  try {
+    await uploadFcmFunc({ tok });
+    return true;
+  } catch (error) {
+    handleError(error);
+    return false;
+  }
+};
+
 export const onboardUser = async (major: string, gradYear: string, tags: string[]): Promise<boolean> => {
   const functions = getFunctions();
   const onboardUserFunc = httpsCallable(functions, "onboardUser");

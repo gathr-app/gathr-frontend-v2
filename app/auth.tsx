@@ -4,11 +4,11 @@ import { View, Text, Button, Animated, StyleSheet, Easing, Image, TouchableWitho
 
 import { Dropdown } from "@/components/dropdown";
 import { GlobalData } from "@/utils/globalData";
+import { isReviewMode } from "@/utils/api/metadata";
 
 // show logo and google oauth button
 
 const Auth: React.FC = () => {
-  const reviewPressCount = useRef(0);
   const logoPosition = useRef(new Animated.Value(0)).current;
   const buttonPosition = useRef(new Animated.Value(50)).current;
   const opacityVal = useRef(new Animated.Value(0)).current;
@@ -17,6 +17,15 @@ const Auth: React.FC = () => {
   const [selectedIdx, setSelectedIdx] = useState<number | null>(0);
 
   useEffect(() => {
+
+    // lazily fetch review mode and set if found
+    isReviewMode().then((isReview_) => {
+      if (isReview_) {
+        setIsReview(true);
+        setSelectedIdx(null); // 0 refers to UF so set to null to deselect the dropdown
+      }
+    });
+
     setTimeout(() => {
       Animated.timing(buttonPosition, {
         toValue: -80,
@@ -42,20 +51,13 @@ const Auth: React.FC = () => {
   return (
     <View className="flex-1 justify-center items-center bg-appBackground">
       <Animated.View style={{ transform: [{ translateY: logoPosition }] }}>
-        <TouchableWithoutFeedback onPress={() => {
-          reviewPressCount.current += 1;
-          if (reviewPressCount.current >= 10) {
-            GlobalData.isReview = true;
-            setIsReview(true);
-            setSelectedIdx(null);
-          }
-        }}>
+        <View>
           <Image
             className="w-[calc(100vw/3)]"
             source={require("@/assets/splash.png")}
             resizeMode="contain"
           />
-        </TouchableWithoutFeedback>
+        </View>
       </Animated.View>
       <Animated.View className="absolute w-screen bottom-0 items-center" style={[
         {

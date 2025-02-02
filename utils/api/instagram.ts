@@ -8,7 +8,7 @@ import { InstagramProfileCache } from "../cache";
 
 export const retrieveInstagramProfile: (igTok: string) => Promise<InstagramDetails | null> = async (igTok) => {
   try {
-    const profileUrl = `https://graph.instagram.com/v20.0/me?fields=user_id,username,name,profile_picture_url&access_token=${igTok}`;
+    const profileUrl = `https://graph.instagram.com/v22.0/me?fields=user_id,username,name,profile_picture_url&access_token=${igTok}`;
     const respJson = await fetchJson(profileUrl);
     if (respJson?.user_id === undefined) {
       throw new Error("Failed to retrieve Instagram profile");
@@ -66,8 +66,26 @@ export class IgPostLoader {
   }
 
   static paginateMediaUrl() {
-    return `https://graph.instagram.com/v20.0/${this.igUserId}/media?limit=${this.batchSize}&fields=id,caption,media_product_type,media_type,media_url,permalink,thumbnail_url,children{id,media_type,media_url,thumbnail_url}&access_token=${this.igToken}`;
+    return `https://graph.instagram.com/v22.0/me/media?limit=${this.batchSize}&fields=id,caption,media_product_type,media_type,media_url,permalink,thumbnail_url,children{id,media_type,media_url,thumbnail_url}&access_token=${this.igToken}`;
   };
+
+  static async getOnePost(mediaId: string): Promise<IgGathrPostData> {
+    const mediaUrl = `https://graph.instagram.com/v22.0/${mediaId}?fields=id,caption,media_product_type,media_type,media_url,permalink,thumbnail_url&access_token=${this.igToken}`;
+    const igRespJson = await fetchJson(mediaUrl);
+    const igPostData: IgPostData = {
+      igId: mediaId,
+      igCaption: igRespJson.caption ?? null,
+      igMediaType: igRespJson.media_type,
+      igMediaProductType: igRespJson.media_product_type,
+      igPermalink: igRespJson.permalink,
+      igMediaUrls: [igRespJson.thumbnail_url ?? igRespJson.media_url],
+    };
+    return {
+      igPostData,
+      gathrPostData: null,
+      attendanceItem: null,
+    };
+  }
 
   static async getPosts(): Promise<void> {
 

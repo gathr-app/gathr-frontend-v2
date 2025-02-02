@@ -1,7 +1,8 @@
 import { IgGathrPostData } from "./interfaces";
 
-export class GlobalData {
-  static writePostFlag: "create" | "update" | "delete" | null = null;
-  static postData: IgGathrPostData | null = null;
-  static isReview = false;
+export class GlobalData { // placed in separate file to avoid cyclic imports
+  static writePostFlag: "create" | "update" | "delete" | null = null; // when post created, updated, deleted, set flag to display banner alert
+  static postData: IgGathrPostData | null = null; // on click post to create, set this data to read in the next view
+  static isReview = false; // during ios/instagram app review, we need to expose a "test university" with gmail login so that the reviewers can access the app
+  static createPostFromNotifId: string | null = null; // on click create from instagram notification, save the id and access it in create view
 };
