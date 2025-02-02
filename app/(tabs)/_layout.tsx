@@ -42,12 +42,12 @@ const TabLayout = () => {
           const capitalizedTab = tabName.charAt(0).toUpperCase() + tabName.slice(1);
           return (
             <Tabs.Screen
-              redirect={tab === "create" && isCreateOptionHidden}
               key={idx}
               name={tab}
               options={{
                 headerShown: false,
                 title: capitalizedTab,
+                href: tab === "create" && isCreateOptionHidden ? null : undefined,
                 tabBarIcon: ({ color }) => (
                   <TabIcon
                     iconStr={tab}

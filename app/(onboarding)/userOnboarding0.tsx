@@ -57,9 +57,7 @@ const UserOnboarding0 = () => {
         const selectedTags = tags.filter((_, idx) => tagSelectionState[idx]);
         const isSuccess = await onboardUser(majors[selectedMajorIdx], years[selectedYearIdx], selectedTags);
         if (!isSuccess) return;
-        AsyncStorage.setItem("userOnboardingComplete", "true", () => {
-          router.replace("/userOnboarding1?hasConnectedBefore=false");
-        });
+        router.replace("/userOnboarding1?hasConnectedBefore=false");
       }} />
     </FixedSafeAreaView>
   )

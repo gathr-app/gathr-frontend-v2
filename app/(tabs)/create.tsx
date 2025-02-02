@@ -28,39 +28,41 @@ const Create = () => {
   const imgSize = useMemo(() => Math.floor((width - 35) / 3), [width]); // the 3 images' width together plus 35 padding add up to screen width
   const isFocused = useIsFocused();
   const router = useRouter();
-  const { setIsCreateOptionHidden, user, setUser } = useGlobalContext();
+  const { setIsCreateOptionHidden, user, setUser } = useGlobalContext(); 
+  const isReadyFromIgAuth = useRef(false);
 
   const [postData, setPostData] = useState<IgGathrPostData[]>([]);
   const [igLogoutLoading, setIgLogoutLoading] = useState(false); // show spinner on logout
   const [isIgFetchLoading, setIsIgFetchLoading] = useState(true); // on load more button pressed
   const [isIgLoginLoading, setIsIgLoginLoading] = useState(false); // on IG auth, spinner on button
 
-  const loadIgPosts = () => { // load and set state
-    if (IgPostLoader.isLoading || IgPostLoader.noMoreLeft) { return; }
-    setIsIgFetchLoading(true);
-    IgPostLoader.getPosts().then(() => {
-      setPostData(IgPostLoader.postData);
-      setIsIgFetchLoading(false);
-    });
-  }
+  const loadIgPosts = async (alterState: boolean = true) => { // load and set state (there is one case where we don't want to alter state though)
+    alterState && setIsIgFetchLoading(true);
+    await IgPostLoader.getPosts();
+    setPostData(IgPostLoader.postData);
+    alterState && setIsIgFetchLoading(false);
+  };
 
-  useEffect(() => { // on auth success, the user ig id changes, so we run this
+  useEffect(() => {
     const runAsync = async () => {
-      if (user.igUserId === null || user.igToken === null) { return; }
-      const profile = await InstagramProfileCache.getProfileById(user.igUserId, true);
-      if (!profile) return;
-      if (profile.tags.length === 0) {
-        router.push("orgOnboarding"); // need to onboard org if profile not set up
-      }
-      InstagramMemberListCache.setIgId(user.igUserId);
-      IgPostLoader.reset();
+      if (user.igUserId === null || user.igToken === null) return;
       IgPostLoader.setCredentials(user.igUserId, user.igToken);
-      loadIgPosts(); // load posts on auth success
+      InstagramMemberListCache.setIgId(user.igUserId); // set credentials this class is used later down the navigation stack
+      if (isReadyFromIgAuth.current) {
+        const profile = await InstagramProfileCache.getProfileById(user.igUserId, true);
+        if (!profile) return;
+        if (profile.tags.length === 0) {
+          router.push("orgOnboarding"); // need to onboard org if profile not set up
+        }
+        IgPostLoader.resetPosts();
+        await loadIgPosts(); // load posts on auth success
+      }
     };
     runAsync();
   }, [user.igUserId]);
 
-  useEffect(() => {
+  useEffect(() => { // on view focus 1 of 3 things may happen
+    if (!isFocused) return;
     if (GlobalData.writePostFlag) { // on create post view dismiss, we need to show an alert
       setPostData(IgPostLoader.postData);
       let message;
@@ -73,23 +75,28 @@ const Create = () => {
       }
       showAlert(message, "success");
       GlobalData.writePostFlag = null;
-    } else if (GlobalData.createPostFromNotifId !== null) {
-      if (user.igUserId === null || user.igToken === null) { return; }
-      IgPostLoader.setCredentials(user.igUserId, user.igToken); // set credentials again on the chance that nofication clicked before first load
+    } else if (GlobalData.createPostFromNotifId !== null) { // else if opening from notification create post
+      if (user.igUserId === null || user.igToken === null) return;
       setIsIgFetchLoading(true);
-      IgPostLoader.getOnePost(GlobalData.createPostFromNotifId).then((postItem) => {
+      IgPostLoader.setCredentials(user.igUserId, user.igToken); // redundantly set credentials from useEffect just in case
+      Promise.all([
+        IgPostLoader.getOnePost(GlobalData.createPostFromNotifId),
+        loadIgPosts(false), // we don't want to set loading state here as it is being set above and below
+      ]).then(([postItem, _]) => {
         GlobalData.createPostFromNotifId = null;
-        GlobalData.postData = postItem;
         setIsIgFetchLoading(false);
+        if (postItem === null) return; // the post was already posted before clicking the notification
+        GlobalData.postData = postItem;
         router.push("createPostFromIg");
       });
-    } else {
+    } else if (IgPostLoader.postData.length === 0) { // else if focusing from tab navigation load initial posts
+      if (user.igUserId === null || user.igToken === null) return;
+      loadIgPosts();
+    } else { // else reset flags
       GlobalData.writePostFlag = null;
       GlobalData.createPostFromNotifId = null;
     }
   }, [isFocused]);
-
-
 
   return (
     <View className="bg-appBackground flex-1">
@@ -101,7 +108,10 @@ const Create = () => {
         <>
           <BasicHeader headerName="Create Post" />
           <View className="my-auto" />
-          <InstagramSignIn isLoading={isIgLoginLoading} setIsLoading={setIsIgLoginLoading} />
+          <InstagramSignIn isLoading={isIgLoginLoading} setIsLoading={setIsIgLoginLoading} onBeforeSetUserState={() => {
+            setPostData([]);
+            isReadyFromIgAuth.current = true;
+          }} />
           <View className="w-screen mt-4">
             <Text className="text-xs italic w-4/5 mx-auto text-appSecondary">
               Only student organizations with Instagram Business or Creator accounts can post to Gathr.
@@ -155,7 +165,7 @@ const Create = () => {
           <ScrollView showsVerticalScrollIndicator={false}>
             <View className="flex-row flex-wrap py-1 px-2 justify-between">
               {
-                postData.map((post, idx) => <InstagramPost key={idx} post={post} imgSize={imgSize} />)
+                postData.map((post, idx) => <InstagramPost key={idx} post={post} imgSize={imgSize} isDisabled={isIgFetchLoading} />)
               }
               {postData.length % 3 === 1 &&
                 <>

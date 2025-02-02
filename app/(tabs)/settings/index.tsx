@@ -1,9 +1,11 @@
-import { View, ScrollView, Alert, Text, TouchableOpacity } from "react-native";
-import React, { useMemo } from "react";
+import { View, ScrollView, Alert, Text, TouchableOpacity, Switch } from "react-native";
+import React, { useMemo, useState } from "react";
+import Animated, { useSharedValue, useAnimatedStyle, withTiming, LinearTransition } from "react-native-reanimated";
 import { useGlobalContext } from "../../_layout";
 import { Avatar, Icon } from "@rneui/themed";
 import auth from "@react-native-firebase/auth";
-import { useRouter, useLocalSearchParams } from "expo-router";
+import { useRouter } from "expo-router";
+import * as Haptics from "expo-haptics";
 
 import { FixedSafeAreaView } from "@/components/fixedSafeAreaView";
 
@@ -15,9 +17,9 @@ const { colors } = tailwindConfig.theme.extend;
 const SettingsItem: React.FC<{ text: string; icon: string, onPress: () => void, isDanger?: boolean, isNotNavigator?: boolean }> = ({ text, icon, onPress, isDanger = false, isNotNavigator = false }) => (
   <View>
     <TouchableOpacity onPress={onPress}>
-      <View className="flex-row items-center px-5 py-4">
+      <View className="flex-row items-center px-5 h-14">
         <Icon className="mr-2" size={20} name={icon} color={isDanger ? colors.appDanger : colors.appPrimary} type="material" />
-        <Text className={`mr-auto ${isDanger ? "text-appDanger" : "text-appPrimary"}`}>{text}</Text>
+        <Text className={`font-semibold mr-auto ${isDanger ? "text-appDanger" : "text-appPrimary"}`}>{text}</Text>
         {!isNotNavigator &&
           <Icon size={20} name="arrow-forward-ios" color={isDanger ? colors.appDanger : colors.appBackground2} type="material" />
         }
@@ -27,14 +29,51 @@ const SettingsItem: React.FC<{ text: string; icon: string, onPress: () => void, 
   </View>
 );
 
-const Settings = () => {
+const SettingsGroup: React.FC<{ heading: string, children: React.ReactNode }> = ({ heading, children }) => (
+  <Animated.View layout={LinearTransition}>
+    <Text className="text-appSecondary ml-4 mt-6">{heading}</Text>
+    <View className="h-[1] bg-appBackground2 mt-1" />
+    {children}
+  </Animated.View>
+)
 
+const SettingsToggleItem: React.FC<{ text: string, description?: string, icon: string, isSelected: boolean, onPress: () => void }> = ({ text, description, icon, isSelected, onPress }) => (
+  <View>
+    <View className="flex-row items-center px-5 h-14">
+      <Icon className="mr-2" size={20} name={icon} color={colors.appPrimary} type="material" />
+      <Text className="font-semibold mr-auto text-appPrimary">{text}</Text>
+      <Switch
+        value={isSelected}
+        onChange={onPress}
+        trackColor={{true: colors.appForeground, false: colors.appBackground2}}
+      />
+    </View>
+    {description &&
+      <Text className="text-appSecondary mx-6 font-light mb-5 text-xs leading-4">{description}</Text>
+    }
+    <View className="h-[1] bg-appBackground2" />
+  </View>
+);
+
+const Settings = () => {
   const router = useRouter();
-  const { user } = useGlobalContext();
-  // first name of the user, since Google returns name as "Last, First"
+  const { user, isCreateOptionHidden, setIsCreateOptionHidden } = useGlobalContext();
   const givenName = useMemo(() => user.name.split(",")[1]?.trim() ?? user.name, []);
 
-  const handleLogout = () => { // Alert for logout
+  const [isIgCreateNotifEnabled, setIsIgCreateNotifEnabled] = useState(true);
+  
+  // Animation values
+  const toggleHeight = useSharedValue(0);
+  const toggleOpacity = useSharedValue(0);
+
+  // Animate toggle appearance/disappearance
+  const animatedStyle = useAnimatedStyle(() => ({
+    height: withTiming(isCreateOptionHidden ? 0 : "auto", { duration: 300 }),
+    opacity: withTiming(isCreateOptionHidden ? 0 : 1, { duration: 300 }),
+    overflow: "hidden",
+  }));
+
+  const handleLogout = () => {
     Alert.alert(
       "Confirm Log Out",
       "Are you sure you want to log out?",
@@ -46,7 +85,7 @@ const Settings = () => {
     );
   };
 
-  const handleDeleteAccount = () => { // Alert for delete account
+  const handleDeleteAccount = () => {
     Alert.alert(
       "Delete Account",
       "This action is irreversible. Are you sure you want to delete your account?",
@@ -61,13 +100,35 @@ const Settings = () => {
   return (
     <FixedSafeAreaView className="bg-appBackground flex-1">
       <ScrollView showsVerticalScrollIndicator={false}>
-        <Text className="text-appPrimary font-bold text-3xl ml-4 mt-6">{givenName}</Text>
+        <Text className="text-appPrimary font-bold text-3xl ml-4 mt-6 mb-1">{givenName}</Text>
         <Text className="text-appSecondary ml-4 font-semibold">{user.major}</Text>
-        <Text className="text-appSecondary ml-4 font-light italic mb-2">{`Class of ${user.gradYear}`}</Text>
-        <View className="h-[1] bg-appBackground2 mt-4" />
-        <SettingsItem text="Edit Profile" icon="edit" onPress={() => { router.push("settings/edit"); }} />
-        <SettingsItem text="Log Out" icon="logout" onPress={handleLogout} />
-        <SettingsItem text="Delete Account" icon="delete-forever" onPress={handleDeleteAccount} isDanger isNotNavigator />
+        <Text className="text-appSecondary ml-4 font-light italic">{`Class of ${user.gradYear}`}</Text>
+        <SettingsGroup heading="Account">
+          <SettingsItem text="Edit Profile" icon="edit" onPress={() => { router.push("settings/edit"); }} />
+          <SettingsItem text="Manage Joined Organizations" icon="manage-accounts" onPress={() => { router.push("settings/edit"); }} />
+        </SettingsGroup>
+        <SettingsGroup heading="Organization">
+          <SettingsToggleItem text="Organization Mode" icon="group" isSelected={!isCreateOptionHidden} onPress={() => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Rigid);
+            setIsCreateOptionHidden(!isCreateOptionHidden);
+          }} />
+          <Animated.View layout={LinearTransition} className={`overflow-hidden ${isCreateOptionHidden ? "h-0" : "h-auto"}`}>
+            <SettingsToggleItem
+              text="Instagram Event Reminders"
+              description="When enabled, subsequent posts to Instagram will prompt a push notification that can be clicked to automatically post to Gathr"
+              icon="notification-add"
+              isSelected={isIgCreateNotifEnabled}
+              onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Rigid);
+                setIsIgCreateNotifEnabled(!isIgCreateNotifEnabled);
+              }}
+            />
+          </Animated.View>
+        </SettingsGroup>
+        <SettingsGroup heading="Exit">
+          <SettingsItem text="Log Out" icon="logout" onPress={handleLogout} />
+          <SettingsItem text="Delete Account" icon="delete-forever" onPress={handleDeleteAccount} isDanger isNotNavigator />
+        </SettingsGroup>
       </ScrollView>
     </FixedSafeAreaView>
   );

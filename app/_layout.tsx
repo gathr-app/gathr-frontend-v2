@@ -1,4 +1,4 @@
-import React, { useState, useContext, createContext, useEffect, useRef } from "react";
+import React, { useState, useContext, createContext, useEffect, useRef, useCallback } from "react";
 import { StackAnimationTypes } from "react-native-screens";
 import { Stack, useRouter, useNavigationContainerRef } from "expo-router";
 import { StackActions } from "@react-navigation/native";
@@ -8,7 +8,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { NotifierWrapper } from "react-native-notifier";
 import { configureReanimatedLogger, ReanimatedLogLevel } from "react-native-reanimated";
-import messaging from "@react-native-firebase/messaging";
+import messaging, { FirebaseMessagingTypes } from "@react-native-firebase/messaging";
 
 import "@/utils/interopCssHelper";
 import "../global.css";
@@ -68,7 +68,7 @@ const RootLayout: React.FC = () => {
   const router = useRouter();
   const navigationContainerRef = useNavigationContainerRef();
 
-  const fcmInitUploaded = useRef(false); // when the firebase auth is available, the fcm must be uploaded only once per app open
+  const fcmInitUploaded = useRef(false); // the fcm must be uploaded only once per app open
 
   useEffect(() => {
     if (isLoggedIn === "unknown") { return; } // do not do anything on mount
@@ -76,22 +76,28 @@ const RootLayout: React.FC = () => {
       navigationContainerRef.dispatch(StackActions.popToTop()); // when auth state changed, start from beginning of stack
     }
     if (isLoggedIn === "partial") { // firebase auth is successful but not azure
-      AsyncStorage.getItem("userOnboardingComplete", (_, userOnboardingComplete) => {
-        const uid = auth().currentUser?.uid!;
-        getFirestore().collection("users").doc(uid).get().then((doc) => {
-          // if user had uninstalled app, we need to check from server whether onboarded
-          // we know the user has onboarded if their doc exist and does not contain the "isInit" flag that is set by the onCreate server trigger
-          router.replace(doc.exists && !doc.data()!.isInit ? "/userOnboarding1?hasConnectedBefore=true" : "userOnboarding0");
-        });
+      const uid = auth().currentUser?.uid!;
+      getFirestore().collection("users").doc(uid).get().then((doc) => {
+        // if user had uninstalled app, we need to check from server whether onboarded
+        // we know the user has onboarded if their doc exist and does not contain the "isInit" flag that is set by the onCreate server trigger
+        router.replace(doc.exists && !doc.data()!.isInit ? "/userOnboarding1?hasConnectedBefore=true" : "userOnboarding0");
       });
-    } else if (isLoggedIn === "yes") {
-      router.replace("home"); // fully authenticated
+    } else if (isLoggedIn === "yes") { // fully authenticated
+      messaging().getInitialNotification().then((initMessage) => {
+        if (initMessage === null) { // the app wasn't opened from a push notif so go home as usual
+          router.replace("home");
+        } else { // the app was opened from a push notif so go to the relevent view now that we are authenticated
+          handlePushNotif(initMessage, isLoggedIn);
+        }
+      });
     } else {
       router.replace("auth"); // need to authenticate firebase, will force azure re-auth
     }
     setTimeout(() => {
       setNavigationAnimation("default");
     }, 200); // after fade into home, reset animation
+    // handle notification press when app opened from background state, updating isLoggedIn arg as needed
+    return messaging().onNotificationOpenedApp((message) => { handlePushNotif(message, isLoggedIn); });
   }, [isLoggedIn]);
 
   useEffect(() => {
@@ -99,25 +105,10 @@ const RootLayout: React.FC = () => {
       if (user === null) { // track the sign out of the firebase auth user and go to auth screen
         setIsLoggedIn("no");
       } else {
-        const EXPIRATION_TIME = 21600000000; // 1000 * 60 * 60 * 24 * 250
-        // when the firebase auth is available upload the token once per app open
-        if (fcmInitUploaded.current) return;
+        if (fcmInitUploaded.current) return; // the fcm must be uploaded only once per app open, work around for auth listener sometimes firing more than once
         fcmInitUploaded.current = true;
-        Promise.all([
-          AsyncStorage.getItem("fcmToken"),
-          AsyncStorage.getItem("lastFcmUpload"), // seconds since 1970 (unix epoch)
-          messaging().getToken(),
-        ]).then(([currentToken, lastFcmUpload, newToken]) => {
-          // upload token to Firestore if a new one is detected from FCM server
-          // or if its been 250 days since last upload (because server will delete it after 270)
-          if (true || currentToken !== newToken || lastFcmUpload === null || Number(lastFcmUpload) < Date.now() - EXPIRATION_TIME) {
-            uploadFcm(newToken).then((isSuccess) => {
-              if (isSuccess) {
-                AsyncStorage.setItem("fcmToken", newToken);
-                AsyncStorage.setItem("lastFcmUpload", String(Date.now()));
-              }
-            });
-          }
+        messaging().getToken().then((newToken) => {
+          uploadFcm(newToken);
         });
       }
     });
@@ -145,23 +136,21 @@ const RootLayout: React.FC = () => {
     // subscribe to token refresh events as there is a rare chance tokens can be invalidated
     return messaging().onTokenRefresh(async (tok) => {
       await uploadFcm(tok);
-      await AsyncStorage.setItem("fcmToken", tok);
     });
   }, []);
 
-  useEffect(() => {
-    messaging().onNotificationOpenedApp((message) => {
-      const data = message.data;
-      if (data === undefined) return;
-      if (data.mode === "create" && typeof data.postId === "string") {
-        GlobalData.createPostFromNotifId = data.postId;
-        if (router.canDismiss()) {
-          navigationContainerRef.dispatch(StackActions.popToTop());
-        }
-        router.replace("create");
+  const handlePushNotif = (message: FirebaseMessagingTypes.RemoteMessage, isLoggedIn_: IsLoggedIn) => {
+    if (isLoggedIn_ !== "yes") return;
+    const data = message.data;
+    if (data === undefined) return;
+    if (data.mode === "create" && typeof data.postId === "string") {
+      GlobalData.createPostFromNotifId = data.postId;
+      if (router.canDismiss()) {
+        navigationContainerRef.dispatch(StackActions.popToTop());
       }
-    })
-  }, []);
+      router.replace("create");
+    }
+  };
 
   return (
     <GestureHandlerRootView>{/* React Native Gesture Handler */}

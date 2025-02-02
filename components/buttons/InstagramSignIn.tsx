@@ -11,7 +11,7 @@ import { Icon } from "@rneui/themed";
 const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
 
-const InstagramSignIn: React.FC<{ isLoading: boolean, setIsLoading: React.Dispatch<React.SetStateAction<boolean>> }> = ({ isLoading, setIsLoading }) => {
+const InstagramSignIn: React.FC<{ isLoading: boolean, setIsLoading: React.Dispatch<React.SetStateAction<boolean>>, onBeforeSetUserState: () => void  }> = ({ isLoading, setIsLoading, onBeforeSetUserState }) => {
 
   const { setUser } = useGlobalContext();
 
@@ -26,6 +26,7 @@ const InstagramSignIn: React.FC<{ isLoading: boolean, setIsLoading: React.Dispat
             if (igOauthResponse === null) { return; }
             const igProfileDetails = await retrieveInstagramProfile(igOauthResponse.access_token);
             if (igProfileDetails === null) { return; }
+            onBeforeSetUserState(); // prepare to load fresh posts
             setUser((current) => ({
               ...current,
               igUserId: igProfileDetails.userId,
@@ -35,7 +36,6 @@ const InstagramSignIn: React.FC<{ isLoading: boolean, setIsLoading: React.Dispat
               igDisplayName: igProfileDetails.name,
             }));
           };
-          if (isLoading) { return; }
           handleAsync().then(() => {
             setIsLoading(false);
             auth().currentUser?.getIdTokenResult(true); // force token update for next app load
