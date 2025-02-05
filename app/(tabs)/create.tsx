@@ -8,6 +8,7 @@ import { useRouter } from "expo-router";
 import { useIsFocused } from "@react-navigation/native";
 import { Icon } from "@rneui/themed";
 import { ScrollView } from "react-native-gesture-handler";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 
 import { IgGathrPostData } from "@/utils/interfaces";
 import { BasicHeader } from "@/components/header";
@@ -121,6 +122,7 @@ const Create = () => {
               <Text className="text-appForeground text-xs" onPress={() => {
                 if (isIgLoginLoading) { return; }
                 setIsCreateOptionHidden(true);
+                AsyncStorage.setItem("pref_isCreateOptionHidden", "true");
               }}>
                 Hide this tab.{" "}
               </Text>

@@ -1,4 +1,4 @@
-import { View, ScrollView, Alert, Text, TouchableOpacity, Switch } from "react-native";
+import { View, ScrollView, Alert, Text, TouchableOpacity, Switch, Linking, Platform } from "react-native";
 import React, { useMemo, useState } from "react";
 import Animated, { useSharedValue, useAnimatedStyle, withTiming, LinearTransition } from "react-native-reanimated";
 import { useGlobalContext } from "../../_layout";
@@ -6,8 +6,11 @@ import { Avatar, Icon } from "@rneui/themed";
 import auth from "@react-native-firebase/auth";
 import { useRouter } from "expo-router";
 import * as Haptics from "expo-haptics";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 
 import { FixedSafeAreaView } from "@/components/fixedSafeAreaView";
+import ContextMenu from "react-native-context-menu-view";
+import { MetadataHandler } from "@/utils/api/metadata";
 
 const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
@@ -97,20 +100,32 @@ const Settings = () => {
     );
   };
 
+  const currentlyNotAvailable = () => {
+    Alert.alert(
+      "Well, that's awkward...",
+      "This option is not available at the moment. We may have temporarily disabled it.",
+      [
+        { text: "Cancel", style: "cancel" },
+      ],
+      { cancelable: true }
+    );
+  };
+
   return (
-    <FixedSafeAreaView className="bg-appBackground flex-1">
+    <FixedSafeAreaView disableBottomSafeArea className="bg-appBackground flex-1">
       <ScrollView showsVerticalScrollIndicator={false}>
         <Text className="text-appPrimary font-bold text-3xl ml-4 mt-6 mb-1">{givenName}</Text>
         <Text className="text-appSecondary ml-4 font-semibold">{user.major}</Text>
         <Text className="text-appSecondary ml-4 font-light italic">{`Class of ${user.gradYear}`}</Text>
         <SettingsGroup heading="Account">
           <SettingsItem text="Edit Profile" icon="edit" onPress={() => { router.push("settings/edit"); }} />
-          <SettingsItem text="Manage Joined Organizations" icon="manage-accounts" onPress={() => { router.push("settings/edit"); }} />
+          <SettingsItem text="Manage Joined Organizations" icon="manage-accounts" onPress={() => { router.push("settings/manageOrgs"); }} />
         </SettingsGroup>
         <SettingsGroup heading="Organization">
           <SettingsToggleItem text="Organization Mode" icon="group" isSelected={!isCreateOptionHidden} onPress={() => {
             Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Rigid);
             setIsCreateOptionHidden(!isCreateOptionHidden);
+            AsyncStorage.setItem("pref_isCreateOptionHidden", String(!isCreateOptionHidden));
           }} />
           <Animated.View layout={LinearTransition} className={`overflow-hidden ${isCreateOptionHidden ? "h-0" : "h-auto"}`}>
             <SettingsToggleItem
@@ -125,8 +140,39 @@ const Settings = () => {
             />
           </Animated.View>
         </SettingsGroup>
+        <SettingsGroup heading="Let's Talk">
+          <SettingsItem text="Leave a Review" icon="star" onPress={() => { Linking.openURL("https://apps.apple.com/app/id6569248386?action=write-review"); }} isNotNavigator />
+          <ContextMenu
+            dropdownMenuMode
+            actions={[
+              { title: "Call" },
+              { title: "Message" },
+            ]}
+            onPress={(e) => {
+              const idx = e.nativeEvent.index;
+              MetadataHandler.getMetadataItem("contactNumber").then((contactNumber) => {
+                if (contactNumber === null) {
+                  currentlyNotAvailable();
+                  return;
+                };
+                Linking.openURL(`${idx === 0 ? "tel" : "sms"}:${contactNumber}`);
+              });
+            }}
+          >
+            <SettingsItem text="Talk to a Founder" icon="call" onPress={() => {}} isNotNavigator />
+          </ContextMenu>
+          <SettingsItem text="Report a Bug" icon="bug-report" onPress={() => {
+            MetadataHandler.getMetadataItem("reportBug").then((reportBug) => {
+              if (reportBug === null) {
+                currentlyNotAvailable();
+                return;
+              };
+              Linking.openURL(reportBug);
+            });
+          }} isNotNavigator />
+        </SettingsGroup>
         <SettingsGroup heading="Exit">
-          <SettingsItem text="Log Out" icon="logout" onPress={handleLogout} />
+          <SettingsItem text="Log Out" icon="logout" onPress={handleLogout} isNotNavigator />
           <SettingsItem text="Delete Account" icon="delete-forever" onPress={handleDeleteAccount} isDanger isNotNavigator />
         </SettingsGroup>
       </ScrollView>

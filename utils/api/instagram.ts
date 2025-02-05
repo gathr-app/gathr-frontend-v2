@@ -4,7 +4,7 @@ import { AttendanceItem, BasePostExternalProps, BasePostProps, GathrPostData, Ig
 import { FirebaseAuthTypes } from "@react-native-firebase/auth";
 import { FirebaseFirestoreTypes, getFirestore } from "@react-native-firebase/firestore";
 import { FirebaseStorageTypes, getStorage } from "@react-native-firebase/storage";
-import { InstagramProfileCache } from "../cache";
+import { AttendanceCache, InstagramProfileCache } from "../cache";
 
 export const retrieveInstagramProfile: (igTok: string) => Promise<InstagramDetails | null> = async (igTok) => {
   try {
@@ -92,14 +92,11 @@ export class IgPostLoader {
     const fetchGathrPostData: (mediaId: string) => Promise<[GathrPostData | null, AttendanceItem | null]> = async (mediaId) => {
       const snapshot = await this.firestore.collection("posts").where("igMediaId", "==", mediaId).get();
       if (snapshot.docs.length !== 1) return [null, null];
-      const gathrPostData = snapshot.docs[0].data() as GathrPostData;
-      const doc = await this.firestore.collection("attendances").doc(snapshot.docs[0].id).get();
-      const data = doc.data();
-      const attendanceItem: AttendanceItem = {
-        accepted: data?.accepted ?? [],
-        declined: data?.declined ?? [],
-        tentative: data?.tentative ?? [],
-      };
+      const gathrPostData = {
+        ...snapshot.docs[0].data(),
+        iCalUid: snapshot.docs[0].id,
+      } as GathrPostData;
+      const attendanceItem = await AttendanceCache.fetchAttendanceItem(snapshot.docs[0].id);
       return [gathrPostData, attendanceItem];
     }
 

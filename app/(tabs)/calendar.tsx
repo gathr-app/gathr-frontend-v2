@@ -10,11 +10,12 @@ import { Icon } from "@rneui/themed";
 import { CalendarLocalLoader, CalendarRemoteLoader } from "@/utils/calendar";
 import { FixedSafeAreaView } from "@/components/fixedSafeAreaView";
 import Drawer from "@/components/drawer";
-import { formatDate } from "@/utils/helpers";
+import { formatDate, handleError } from "@/utils/helpers";
 import { AttendanceStatus, ExtendedPermissionStatus, RemoteEventItem } from "@/utils/interfaces";
 import { useGlobalContext } from "../_layout";
 import { Spinner } from "@/components/progress";
 import { rsvpEvent } from "@/utils/api/user";
+import { AttendanceCache } from "@/utils/cache";
 
 const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
@@ -57,7 +58,7 @@ const Calendar = () => {
   const [isExpandEventContentShown, setIsExpandEventContentShown] = useState(false); // show the expanded content partway during animation
   const [isDrawerOpen, setIsDrawerOpen] = useState(false); // side drawer to display upcoming events
   const [expandEventDimensions, setExpandEventDimensions] = useState<Layout>({ width: 0, height: 0, x: 0, y: 0, color: "", evtId: "" });
-  const [remoteCalendarData, setRemoteCalendarData] = useState<(string | RemoteEventItem)[]>([]); // REMOTE calendar data fetched from azure API
+  const [remoteCalendarData, setRemoteCalendarData] = useState<(string | RemoteEventItem)[] | null>(null); // REMOTE calendar data fetched from azure API
 
   // every time we click on an event in the calendar, the dimensions to expand are set, and we retrieve the event data of that tapped event
   const tappedEventData = useMemo(() => CalendarLocalLoader.eventMappings[expandEventDimensions.evtId], [expandEventDimensions]);
@@ -196,7 +197,7 @@ const Calendar = () => {
           <FlatList
             className="pt-2 px-3"
             showsVerticalScrollIndicator={false}
-            data={remoteCalendarData}
+            data={remoteCalendarData ?? []}
             keyExtractor={(_, index) => index.toString()}
             renderItem={({ item, index }) =>
               typeof item === "string" ?
@@ -230,6 +231,7 @@ const Calendar = () => {
                       (newCalendarEvents[index] as RemoteEventItem).attendanceStatus = attendanceStatus;
                       CalendarRemoteLoader.events = newCalendarEvents; // reassign data in the loader
                       LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+                      AttendanceCache.setAttendanceCacheForEmail(item.docId, user.email, attendanceStatus); // need to update cached attendance state
                       setRemoteCalendarData(newCalendarEvents); // and then set it to the state
                     }}>
                       <Text className={attendanceStatus === item.attendanceStatus ? "text-appPrimary" : "text-appForeground"}>{attendanceButtonText}</Text>
@@ -240,7 +242,7 @@ const Calendar = () => {
               </View>
             }
             ListEmptyComponent={
-              !CalendarRemoteLoader.isLoading ?
+              remoteCalendarData?.length === 0 ?
                 <Text className="text-appPrimary italic font-light mx-auto my-8">No upcoming events</Text> :
                 <View className="mt-6">
                   <Spinner />

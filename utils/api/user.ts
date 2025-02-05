@@ -53,7 +53,7 @@ export const addEvent = async (iCalUid: string): Promise<boolean> => {
   }
 };
 
-export const rsvpEvent = async (id: string, docId: string, tok: string, rsvpStatus: AttendanceStatus) => {
+export const rsvpEvent = async (id: string, docId: string, tok: string, rsvpStatus: AttendanceStatus): Promise<boolean> => {
   try {
     const urlSlug =
       rsvpStatus === "accepted" ? "accept" :
@@ -78,7 +78,9 @@ export const rsvpEvent = async (id: string, docId: string, tok: string, rsvpStat
     });
     const p2 = httpsCallable(getFunctions(), "rsvpManual")({ docId, rsvpStatus });
     await Promise.all([p1, p2]);
+    return true;
   } catch (error) {
     handleError(error);
+    return false;
   }
 }

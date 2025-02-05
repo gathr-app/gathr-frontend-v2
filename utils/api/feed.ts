@@ -1,6 +1,6 @@
 import { FirebaseFirestoreTypes, getFirestore } from "@react-native-firebase/firestore";
-import { InstagramProfileCache } from "../cache";
-import { handleError } from "../helpers";
+import { AttendanceCache, InstagramProfileCache } from "../cache";
+import { getUniversityDomain, handleError } from "../helpers";
 import { BasePostExternalProps, FeedFilter, FeedFilterChoice, GathrPostData } from "../interfaces";
 import { getFunctions, httpsCallable } from "@react-native-firebase/functions";
 
@@ -13,11 +13,12 @@ export class GathrPostLoader {
   firestore: FirebaseFirestoreTypes.Module;
   feedFilterType: FeedFilterChoice;
   feedFilterKey: string;
+  email: string;
   universityDomain: string;
   orgs: string[];
   tags: string[];
 
-  constructor(filter: FeedFilter, universityDomain: string, orgs: string[], tags: string[]) {
+  constructor(filter: FeedFilter, email: string, orgs: string[], tags: string[]) {
     this.lastDate = null;
     this.batchSize = 5;
     this.noMoreLeft = false;
@@ -26,7 +27,8 @@ export class GathrPostLoader {
     this.firestore = getFirestore();
     this.feedFilterType = filter.filterType;
     this.feedFilterKey = filter.filterKey;
-    this.universityDomain = universityDomain;
+    this.email = email;
+    this.universityDomain = getUniversityDomain(email);
     this.orgs = orgs;
     this.tags = tags;
   };
@@ -85,14 +87,21 @@ export class GathrPostLoader {
         return;
       }
       const postPromises = docs.map(async (doc, idx) => {
-        const postData = doc.data() as GathrPostData;
-        const profileCache = await InstagramProfileCache.getProfileById(postData.igUserId);
+        const postData = {
+          ...doc.data(),
+          iCalUid: doc.id,
+        } as GathrPostData;
+        const [profileCache, attendanceStatus] = await Promise.all([
+          InstagramProfileCache.getProfileById(postData.igUserId),
+          AttendanceCache.getAttendanceStatusForEmail(doc.id, this.email),
+        ]);
+        if (!attendanceStatus) throw new Error("Failed to retrieve attendance status")
         if (!profileCache) throw new Error("Failed to retrieve profile");
-        return { idx, docId: doc.id, profileCache, postData };
+        return { idx, docId: doc.id, profileCache, postData, attendanceStatus };
       });
       const postItems = await Promise.all(postPromises);
       postItems.sort((a, b) => a.idx - b.idx);
-      this.lastDate = postItems[postItems.length - 1].postData.createdAt!
+      this.lastDate = postItems[postItems.length - 1].postData.createdAt!;
       const newPosts: BasePostExternalProps[] = postItems.map((postItem) => ({
         profileCache: postItem.profileCache,
         title: postItem.postData.title,
@@ -106,7 +115,7 @@ export class GathrPostLoader {
         permalink: postItem.postData.permalink,
         iCalUid: postItem.docId,
         iCalSequence: postItem.postData.iCalSequence,
-        otherAttendees: postItem.postData.otherAttendees,
+        attendanceStatus: postItem.attendanceStatus,
       }));
       this.postPropsList = [...this.postPropsList, ...newPosts];
     } catch (error) {

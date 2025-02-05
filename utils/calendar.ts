@@ -5,6 +5,7 @@ import { CalendarType, Event, EntityTypes, getCalendarPermissionsAsync, getCalen
 import { EventItem } from "@howljs/calendar-kit";
 import { handleError } from "./helpers";
 import { getFirestore } from "@react-native-firebase/firestore";
+import { AttendanceCache } from "./cache";
 
 const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
@@ -122,13 +123,9 @@ export class CalendarRemoteLoader {
           this.lastLocalString = newLocaleString;
         }
         newEventPromises.push(new Promise((res) => {
-          const eventId = event.uid?.split("@getgathr.app")[0];
-          this.firestore.collection("attendances").doc(eventId).get().then((doc) => {
-            const attendanceData = doc.data();
-            const attendanceStatus: AttendanceStatus =
-              attendanceData?.accepted?.includes(this.email) ? "accepted" :
-              attendanceData?.declined?.includes(this.email) ? "declined" :
-              attendanceData?.tentative?.includes(this.email) ? "tentative" : "notResponded";
+          const eventId = event.uid?.split("@getgathr.app")?.[0];
+          console.log(eventId);
+          AttendanceCache.getAttendanceStatusForEmail(eventId, this.email, true).then((attendanceStatus) => {
             res({
               idx, val: {
                 title: event.subject ?? "",
@@ -137,7 +134,7 @@ export class CalendarRemoteLoader {
                 end: new Date(`${event.end.dateTime}Z`),
                 id: event.id,
                 docId: eventId,
-                attendanceStatus: attendanceStatus,
+                attendanceStatus: attendanceStatus ?? "notResponded",
                 isCancelled: event.isCancelled,
               }
             });
@@ -150,11 +147,39 @@ export class CalendarRemoteLoader {
       this.events = [...this.events, ...sortedNewEvents];
       this.nextLink = data["@odata.nextLink"] ?? null;
       if (!this.nextLink) this.noMoreLeft = true;
-
     } catch (error) {
       handleError(error);
     } finally {
       this.isLoading = false;
     }
   };
+};
+
+export const findEventFromAzure = async (tok: string, startDate: Date, endDate: Date, verifyUid: string, ): Promise<string | null> => {
+  const searchStart = startDate.toISOString();
+  const searchEnd = endDate.toISOString();
+  const url = `https://graph.microsoft.com/v1.0/me/events?$filter=start/dateTime eq '${searchStart}' and end/dateTime eq '${searchEnd}'`;
+  try {
+    const response = await fetch(url, {
+      method: "GET",
+      headers: {
+        Authorization: `Bearer ${tok}`,
+        "Content-Type": "application/json",
+      },
+    });
+    if (!response.ok) {
+      throw new Error("Failed to fetch events");
+    }
+    const data = await response.json();
+    console.log(data)
+    const fetchedEvents = data.value ?? [];
+    const targetEvt = fetchedEvents.find((evt: any) => evt.uid?.split("@getgathr.app")?.[0] === verifyUid);
+    if (!targetEvt) {
+      return null;
+    }
+    return targetEvt.id;
+  } catch (error) {
+    handleError(error);
+    return null;
+  }
 }

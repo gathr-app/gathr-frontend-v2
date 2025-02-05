@@ -58,7 +58,7 @@ const Home: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHomePa
   const router = useRouter();
   // We instantiate a post loader for every feed on the stack (for example, we navigate from home to org page, now there are 2 post loaders)
   // Need to instantiate with feed filter and key if needed (if key not needed, use empty string), as well as university domain, following list, and interest list
-  const postLoader = useRef(new GathrPostLoader({ filterType: filterTypeState, filterKey: filterKeyState }, getUniversityDomain(user.email), user.following, user.tags)).current;
+  const postLoader = useRef(new GathrPostLoader({ filterType: filterTypeState, filterKey: filterKeyState }, user.email, user.following, user.tags)).current;
 
   const loadPosts = async () => { // load posts and then set state to the loaded posts
     if (postLoader.isLoading || postLoader.noMoreLeft) return;
@@ -79,9 +79,9 @@ const Home: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHomePa
 
   const joinLeaveOrgHelper = (isJoining: boolean) => { // join or leave org depending on state
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
-    setIsJoined(isJoining);
+    setIsJoined(isJoining); // set state pre-emptively assuming API call success
     InstagramProfileCache.cache[filterKeyState].isMember = isJoining; // need to cache this action
-    setIsOrgJoinLeaveDisabled(true); // set state pre-emptively assuming API call success
+    setIsOrgJoinLeaveDisabled(true);
     joinLeaveOrg(isJoining, filterKeyState).then((isSuccess) => {
       setIsOrgJoinLeaveDisabled(false);
       if (!isSuccess) {

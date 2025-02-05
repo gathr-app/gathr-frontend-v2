@@ -3,7 +3,6 @@ import { Text } from "react-native"
 import { FixedSafeAreaView } from "@/components/fixedSafeAreaView";
 import AzureSignIn from "@/components/buttons/AzureSignIn";
 import { router, useLocalSearchParams } from "expo-router";
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useEffect, useRef, useState } from "react";
 import { Spinner } from "@/components/progress";
 

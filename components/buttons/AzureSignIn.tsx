@@ -11,14 +11,63 @@ import {
 } from "expo-auth-session";
 import auth from "@react-native-firebase/auth";
 
-import { azure } from "@/utils/constants";
+import { azure, INVITE_SENDER_ADDRESS } from "@/utils/constants";
 import { useGlobalContext } from "@/app/_layout";
 import { handleError } from "@/utils/helpers";
 import { setItemAsync } from "expo-secure-store";
 import { getCalendarPermissionsAsync, PermissionStatus } from "expo-calendar";
 import { setUserFromAuthUser } from "@/utils/user";
+
 const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
+
+const setupMailFolderAndRule = async (tok: string) => {
+  try {
+    // Step 1: Check if the folder exists
+    let folderResponse = await fetch(`https://graph.microsoft.com/v1.0/me/mailFolders?$filter=displayName eq 'Gathr'`, {
+        method: "GET",
+        headers: {
+            "Authorization": `Bearer ${tok}`,
+            "Content-Type": "application/json"
+        }
+    });
+    let folderData = await folderResponse.json();
+    let folderId = folderData.value.length > 0 ? folderData.value[0].id : null;
+    // Step 2: Create the folder if it does not exist
+    if (!folderId) {
+        let createFolderResponse = await fetch(`https://graph.microsoft.com/v1.0/me/mailFolders`, {
+            method: "POST",
+            headers: {
+                "Authorization": `Bearer ${tok}`,
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({ displayName: "Gathr" })
+        });
+
+        let createdFolder = await createFolderResponse.json();
+        folderId = createdFolder.id;
+    }
+    // Step 3: Set the inbox rule to move emails into the folder
+    let ruleResponse = await fetch(`https://graph.microsoft.com/v1.0/me/mailFolders/inbox/messageRules`, {
+        method: "POST",
+        headers: {
+            "Authorization": `Bearer ${tok}`,
+            "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          displayName: "Move Event Invites",
+          sequence: 1,
+          conditions: {
+            bodyContains: ["Powered by Gathr"],
+          },
+          actions: { moveToFolder: folderId },
+          isEnabled: true,
+        })
+    });
+  } catch (error) {
+    handleError(error);
+  }
+}
 
 const AzureSignIn = () => {
 
@@ -34,13 +83,13 @@ const AzureSignIn = () => {
   //   path: "userOnboarding1",
   // });
 
-  const redirectUri = "gathr://userOnboarding1"
+  const redirectUri = "gathr://userOnboarding1";
   const clientId = azure.CLIENT_ID;
 
   const [request, , promptAsync] = useAuthRequest(
     {
       clientId,
-      scopes: ["openid", "profile", "email", "offline_access", "Calendars.ReadWrite.Shared", "Mail.Send"],
+      scopes: ["openid", "profile", "email", "offline_access", "Calendars.ReadWrite.Shared", "Mail.Send", "MailboxSettings.ReadWrite", "Mail.ReadWrite"],
       redirectUri,
       extraParams: {
         domain_hint: "ufl.edu",
@@ -75,6 +124,7 @@ const AzureSignIn = () => {
               if (azureAccessToken === null || azureRefreshToken === null) {
                 throw new Error("Failed to sign in");
               }
+              await setupMailFolderAndRule(azureAccessToken);
               const user = auth().currentUser;
               if (!user) {
                 throw new Error("User not found");
@@ -93,6 +143,7 @@ const AzureSignIn = () => {
           } catch (error_) {
             const error = error_ as Error;
             if (error.message === "cancel" || error.message === "error") { // retarded error messages by Microsoft
+              setIsLoading(false);
               return;
             }
             handleError(error);

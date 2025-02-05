@@ -4,11 +4,11 @@ import { Stack, useRouter, useNavigationContainerRef } from "expo-router";
 import { StackActions } from "@react-navigation/native";
 import auth from "@react-native-firebase/auth";
 import "expo-dev-client";
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { NotifierWrapper } from "react-native-notifier";
 import { configureReanimatedLogger, ReanimatedLogLevel } from "react-native-reanimated";
 import messaging, { FirebaseMessagingTypes } from "@react-native-firebase/messaging";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 
 import "@/utils/interopCssHelper";
 import "../global.css";
@@ -84,8 +84,11 @@ const RootLayout: React.FC = () => {
       });
     } else if (isLoggedIn === "yes") { // fully authenticated
       messaging().getInitialNotification().then((initMessage) => {
-        if (initMessage === null) { // the app wasn't opened from a push notif so go home as usual
-          router.replace("home");
+        if (initMessage === null) { // the app wasn't opened from a push notif so go to app as usual
+          AsyncStorage.getItem("pref_isCreateOptionHidden", (_, isCreateOptionHidden_) => {
+            setIsCreateOptionHidden(isCreateOptionHidden_ === "true");
+            router.replace(isCreateOptionHidden_ === "true" ? "home" : "create");
+          });
         } else { // the app was opened from a push notif so go to the relevent view now that we are authenticated
           handlePushNotif(initMessage, isLoggedIn);
         }

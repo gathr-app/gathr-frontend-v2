@@ -2,7 +2,6 @@ import { Notifier, NotifierComponents } from "react-native-notifier";
 import { getRandomBytes } from "expo-crypto";
 import { ExtendedPermissionStatus, IcsParticipant } from "./interfaces";
 import { CalendarType, EntityTypes, getCalendarPermissionsAsync, getCalendarsAsync } from "expo-calendar";
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import { getFirestore } from "@react-native-firebase/firestore";
 import { GlobalData } from "@/utils/globalData";
 
@@ -215,6 +214,10 @@ export const createMimeText = (method: "create" | "update" | "delete" | "send_yo
             color: #555;
             text-decoration: none;
         }
+
+        .footer p {
+            margin: 5px;
+        }
     </style>
 </head>
 
@@ -247,8 +250,8 @@ export const createMimeText = (method: "create" | "update" | "delete" | "send_yo
             </tr>
             <tr>
                 <td class="footer">
-                    <p>Powered by&nbsp;<a href="https://getgathr.app">Gathr</a></p>
-                    <p><a href="https://getgathr.app/app/unsubscribe?org=${igId}">Unsubscribe</a></p>
+                    <p>Powered by Gathr</p>
+                    <p><a href="https://getgathr.app/app/unsubscribe">Manage Notifications</a></p>
                 </td>
             </tr>
         </table>

@@ -1,9 +1,11 @@
 import { getItemAsync, setItemAsync } from "expo-secure-store";
 import { refreshAsync, fetchDiscoveryAsync } from "expo-auth-session";
-import { azure } from "@/utils/constants";
+import { azure, INVITE_SENDER_ADDRESS } from "@/utils/constants";
 import { TokenResponse } from "expo-auth-session";
 import { createMimeText, handleError } from "../helpers";
 import { IcsParticipant } from "../interfaces";
+import { getFirestore } from "@react-native-firebase/firestore";
+import { AttendanceCache } from "../cache";
 
 export const refreshAzureToken: () => Promise<TokenResponse | null> = async () => {
 
@@ -31,10 +33,19 @@ export const refreshAzureToken: () => Promise<TokenResponse | null> = async () =
   }
 };
 
-export const sendInviteEmail = async (method: "create" | "update" | "delete" | "send_yourself", tok: string | null, orgName: string, igId: string, title: string, description: string | null, recipients: string[], startDate: Date, endDate: Date, location: string, imageUrl: string, iCalUid: string, iCalSequence: number, otherAttendees: string[], updateMessage: string) => {
+export const sendInviteEmail = async (method: "create" | "update" | "delete" | "send_yourself", tok: string | null, orgName: string, igId: string, title: string, description: string | null, startDate: Date, endDate: Date, location: string, imageUrl: string, iCalUid: string, iCalSequence: number, updateMessage: string, overrideRecipients?: string[]): Promise<boolean> => {
   try {
-    const allRecipients = [...new Set([...recipients, ...otherAttendees])];
-    if (allRecipients.length === 0) return;
+    let allRecipients: string[] = [];
+    if (overrideRecipients === undefined) {
+      const attendanceData = await AttendanceCache.fetchAttendanceItem(iCalUid, true);
+      allRecipients.push(...attendanceData.accepted);
+      allRecipients.push(...attendanceData.declined);
+      allRecipients.push(...attendanceData.tentative);
+      allRecipients.push(...attendanceData.notResponded);
+    } else {
+      allRecipients.push(...overrideRecipients);
+    }
+    if (allRecipients.length === 0) return true;
     const mimeText = createMimeText(
       method,
       igId,
@@ -42,7 +53,7 @@ export const sendInviteEmail = async (method: "create" | "update" | "delete" | "
       description ?? "",
       startDate,
       endDate,
-      { name: orgName, email: "gathr-events@proxiedmail.com" },
+      { name: orgName, email: INVITE_SENDER_ADDRESS.address },
       allRecipients,
       location,
       imageUrl,
@@ -61,8 +72,10 @@ export const sendInviteEmail = async (method: "create" | "update" | "delete" | "
     if (!resp.ok) {
       throw new Error((await resp.json())?.error?.message ?? "Failed to send invite");
     }
+    return true;
   } catch (err) {
     handleError(err);
+    return false;
   }
 };
 
@@ -79,17 +92,17 @@ export const sendAnalyticsMail = async (tok: string, title: string, email: strin
           subject: `${title} - Attendance`,
           toRecipients: [
             {
-              "emailAddress": {
-                "address": email,
+              emailAddress: {
+                address: email,
               },
             },
           ],
           attachments: [
             {
               "@odata.type": "#microsoft.graph.fileAttachment",
-              "name": `${title.toLowerCase().replaceAll(" ", "-")}.csv`,
-              "contentType": "text/csv",
-              "contentBytes": Buffer.from(csvContent).toString("base64"),
+              name: `${title.toLowerCase().replaceAll(" ", "-")}.csv`,
+              contentType: "text/csv",
+              contentBytes: Buffer.from(csvContent).toString("base64"),
             },
           ],
         },

@@ -8,7 +8,7 @@ import { StackAnimationTypes } from "react-native-screens";
 export type IsLoggedIn = "yes" | "no" | "partial" | "unknown";
 export type FeedFilterChoice = "Your Interests" | "Your Orgs" | "All" | "_org" | "_interest";
 export type ExtendedPermissionStatus = "granted" | "denied" | "undetermined" | "full";
-export type AttendanceStatus = "accepted" | "declined" | "tentative" | "notResponded";
+export type AttendanceStatus = "accepted" | "declined" | "tentative" | "notResponded" | "notInvited";
 
 export interface UserProps {
   name: string;
@@ -102,7 +102,7 @@ export interface GathrPostData {
   rsvpCount: number;
   createdAt?: FirebaseFirestoreTypes.Timestamp;
   iCalSequence: number;
-  otherAttendees: string[];
+  iCalUid: string;
 }
 
 export interface IgGathrPostData {
@@ -130,7 +130,7 @@ export interface BasePostExternalProps {
   permalink: string;
   iCalUid: string;
   iCalSequence: number;
-  otherAttendees: string[];
+  attendanceStatus: AttendanceStatus;
 }
 
 export interface BasePostProps extends BasePostInternalProps, BasePostExternalProps { }
@@ -196,4 +196,5 @@ export interface AttendanceItem {
   accepted: string[];
   declined: string[];
   tentative: string[];
+  notResponded: string[];
 }
