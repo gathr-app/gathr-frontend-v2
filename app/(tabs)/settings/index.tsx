@@ -1,5 +1,5 @@
 import { View, ScrollView, Alert, Text, TouchableOpacity, Switch, Linking, Platform } from "react-native";
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Animated, { useSharedValue, useAnimatedStyle, withTiming, LinearTransition } from "react-native-reanimated";
 import { useGlobalContext } from "../../_layout";
 import { Avatar, Icon } from "@rneui/themed";
@@ -11,6 +11,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { FixedSafeAreaView } from "@/components/fixedSafeAreaView";
 import ContextMenu from "react-native-context-menu-view";
 import { MetadataHandler } from "@/utils/api/metadata";
+import { updateOrg } from "@/utils/api/org";
 
 const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
@@ -20,7 +21,7 @@ const { colors } = tailwindConfig.theme.extend;
 const SettingsItem: React.FC<{ text: string; icon: string, onPress: () => void, isDanger?: boolean, isNotNavigator?: boolean }> = ({ text, icon, onPress, isDanger = false, isNotNavigator = false }) => (
   <View>
     <TouchableOpacity onPress={onPress}>
-      <View className="flex-row items-center px-5 h-14">
+      <View className="flex-row items-center px-5 py-4">
         <Icon className="mr-2" size={20} name={icon} color={isDanger ? colors.appDanger : colors.appPrimary} type="material" />
         <Text className={`font-semibold mr-auto ${isDanger ? "text-appDanger" : "text-appPrimary"}`}>{text}</Text>
         {!isNotNavigator &&
@@ -40,23 +41,30 @@ const SettingsGroup: React.FC<{ heading: string, children: React.ReactNode }> = 
   </Animated.View>
 )
 
-const SettingsToggleItem: React.FC<{ text: string, description?: string, icon: string, isSelected: boolean, onPress: () => void }> = ({ text, description, icon, isSelected, onPress }) => (
-  <View>
-    <View className="flex-row items-center px-5 h-14">
-      <Icon className="mr-2" size={20} name={icon} color={colors.appPrimary} type="material" />
-      <Text className="font-semibold mr-auto text-appPrimary">{text}</Text>
-      <Switch
-        value={isSelected}
-        onChange={onPress}
-        trackColor={{true: colors.appForeground, false: colors.appBackground2}}
-      />
+const SettingsToggleItem: React.FC<{ text: string, description?: string, icon: string, isSelected: boolean, onPress: () => Promise<void> }> = ({ text, description, icon, isSelected, onPress }) => {
+  const [isDisabled, setIsDisabled] = useState(false);
+  return (
+    <View>
+      <View className="flex-row items-center px-5 py-4">
+        <Icon className="mr-2" size={20} name={icon} color={colors.appPrimary} type="material" />
+        <Text className="font-semibold mr-auto text-appPrimary">{text}</Text>
+        <Switch
+          disabled={isDisabled}
+          value={isSelected}
+          onChange={() => {
+            setIsDisabled(true);
+            onPress().then(() => { setIsDisabled(false); })
+          }}
+          trackColor={{true: colors.appForeground, false: colors.appBackground2}}
+        />
+      </View>
+      {description &&
+        <Text className="text-appSecondary mx-6 font-light mb-5 text-xs leading-4">{description}</Text>
+      }
+      <View className="h-[1] bg-appBackground2" />
     </View>
-    {description &&
-      <Text className="text-appSecondary mx-6 font-light mb-5 text-xs leading-4">{description}</Text>
-    }
-    <View className="h-[1] bg-appBackground2" />
-  </View>
-);
+  )
+};
 
 const Settings = () => {
   const router = useRouter();
@@ -64,17 +72,13 @@ const Settings = () => {
   const givenName = useMemo(() => user.name.split(",")[1]?.trim() ?? user.name, []);
 
   const [isIgCreateNotifEnabled, setIsIgCreateNotifEnabled] = useState(true);
-  
-  // Animation values
-  const toggleHeight = useSharedValue(0);
-  const toggleOpacity = useSharedValue(0);
+  const [calendarAddAskEveryTime, setCalendarAddAskEveryTime] = useState(false);
 
-  // Animate toggle appearance/disappearance
-  const animatedStyle = useAnimatedStyle(() => ({
-    height: withTiming(isCreateOptionHidden ? 0 : "auto", { duration: 300 }),
-    opacity: withTiming(isCreateOptionHidden ? 0 : 1, { duration: 300 }),
-    overflow: "hidden",
-  }));
+  useEffect(() => {
+    AsyncStorage.getItem("pref_calendarAddAskEveryTime", (_, calendarAddAskEveryTime_) => {
+      setCalendarAddAskEveryTime(calendarAddAskEveryTime_ === "true");
+    });
+  }, []);
 
   const handleLogout = () => {
     Alert.alert(
@@ -121,8 +125,33 @@ const Settings = () => {
           <SettingsItem text="Edit Profile" icon="edit" onPress={() => { router.push("settings/edit"); }} />
           <SettingsItem text="Manage Joined Organizations" icon="manage-accounts" onPress={() => { router.push("settings/manageOrgs"); }} />
         </SettingsGroup>
+        <SettingsGroup heading="Preferences">
+            <View>
+              <ContextMenu
+                dropdownMenuMode
+                actions={[
+                  { title: "Always \"Going\"" },
+                  { title: "Ask Every Time" },
+                ]}
+                onPress={(e) => {
+                  if (calendarAddAskEveryTime === Boolean(e.nativeEvent.index)) return;
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Rigid);
+                  setCalendarAddAskEveryTime(e.nativeEvent.index === 1);
+                  AsyncStorage.setItem("pref_calendarAddAskEveryTime", String(e.nativeEvent.index === 1));
+                }}
+              >
+                <View className="flex-row items-center px-5 py-4">
+                  <Icon className="mr-2" size={20} name="edit-calendar" color={colors.appPrimary} type="material" />
+                  <Text className="font-semibold mr-auto text-appPrimary">{"Manual Calendar\nAdditions"}</Text>
+                  <Text className="text-appSecondary">{calendarAddAskEveryTime ? "Ask Every Time" : "Always \"Going\""}</Text>
+                </View>
+              </ContextMenu>
+              <Text className="text-appSecondary mx-6 font-light mb-5 text-xs leading-4">Set behavior when adding individual events via your feed. You can either have the choice to tell the organizer you are "Going" or "Maybe Going" each time, or simply indicate you're "Going" by default.</Text>
+              <View className="h-[1] bg-appBackground2" />
+            </View>
+        </SettingsGroup>
         <SettingsGroup heading="Organization">
-          <SettingsToggleItem text="Organization Mode" icon="group" isSelected={!isCreateOptionHidden} onPress={() => {
+          <SettingsToggleItem text="Organization Mode" icon="group" isSelected={!isCreateOptionHidden} onPress={async () => {
             Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Rigid);
             setIsCreateOptionHidden(!isCreateOptionHidden);
             AsyncStorage.setItem("pref_isCreateOptionHidden", String(!isCreateOptionHidden));
@@ -133,9 +162,10 @@ const Settings = () => {
               description="When enabled, subsequent posts to Instagram will prompt a push notification that can be clicked to automatically post to Gathr"
               icon="notification-add"
               isSelected={isIgCreateNotifEnabled}
-              onPress={() => {
+              onPress={async () => {
                 Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Rigid);
                 setIsIgCreateNotifEnabled(!isIgCreateNotifEnabled);
+                await updateOrg({createPostNotifs: !isIgCreateNotifEnabled});
               }}
             />
           </Animated.View>
@@ -170,6 +200,7 @@ const Settings = () => {
               Linking.openURL(reportBug);
             });
           }} isNotNavigator />
+          <SettingsItem text="RSVP Help" icon="info" onPress={() => { router.push("rsvpHelp"); }} isNotNavigator />
         </SettingsGroup>
         <SettingsGroup heading="Exit">
           <SettingsItem text="Log Out" icon="logout" onPress={handleLogout} isNotNavigator />

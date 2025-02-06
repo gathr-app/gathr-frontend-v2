@@ -188,6 +188,7 @@ const RootLayout: React.FC = () => {
               presentation: "modal",
               gestureEnabled: false,
             }} />{/* On click calendar in bottom tab, check if permissions available, else pop this modal */}
+            <Stack.Screen name="(modals)/rsvpHelp" options={{ presentation: "modal" }} />
           </Stack>
         </GlobalContext.Provider>
       </NotifierWrapper>

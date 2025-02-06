@@ -15,6 +15,8 @@ import { AttendanceCache } from "@/utils/cache";
 import { CalendarRemoteLoader, findEventFromAzure } from "@/utils/calendar";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import ContextMenu from "react-native-context-menu-view";
+import { useIsFocused } from "@react-navigation/native";
+import { showTutorialMessage } from "@/utils/helpers";
 
 const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
@@ -67,6 +69,7 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, tit
   const imgSourcesRef = useRef<ImageSource[]>([]);
   const router = useRouter();
   const isExpired = useRef(new Date() > endDate);
+  const isFocused = useIsFocused();
   
   useEffect(() => {
     Promise.all(imageUrls.map(async (imgUrl) => await Image.loadAsync(imgUrl))).then((imgSources) => { imgSourcesRef.current = imgSources; })
@@ -76,7 +79,7 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, tit
     AsyncStorage.getItem("pref_calendarAddAskEveryTime", (_, calendarAddAskEveryTime_) => {
       setCalendarAddAskEveryTime(calendarAddAskEveryTime_ === "true");
     });
-  }, []);
+  }, [isFocused]);
 
   const configureAnimation = useMemo(() => {
     return () => {
@@ -113,7 +116,19 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, tit
         res(isSuccess);
       }),
     ]).then(([s1, s2]) => {
-      if (!(s1 && s2)) {
+      if (s1 && s2) {
+        showTutorialMessage("firstCalendarAdd", "You can change your RSVP status to let the organizer know your intent on attending. You can even RSVP on your device's Calendar App! Head over to Settings to learn more.", undefined, [
+          { text: "Cancel", style: "cancel", onPress: () => {
+            Alert.alert("", "You can learn more about RSVPs anytime in Settings",
+              [{ text: "Got It", style: "cancel" }],
+              { cancelable: true }
+            );
+          }},
+          { text: "Learn More", style: "default", onPress: () => {
+            router.push("rsvpHelp");
+          }}
+        ]);
+      } else {
         AttendanceCache.setAttendanceCacheForEmail(iCalUid, user.email, oldAttendanceStatus);
         setAttendanceStatusState(oldAttendanceStatus);
       }
@@ -165,7 +180,7 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, tit
           {/* <Text className="text-appPrimary font-bold mx-1">{profileCache.username}</Text> */}
         </TouchableOpacity>
         <ContextMenu
-          disabled={!calendarAddAskEveryTime && attendanceStatusState === "notInvited"}
+          disabled={!calendarAddAskEveryTime && attendanceStatusState === "notInvited" || isExpired.current}
           dropdownMenuMode
           className="absolute bottom-0 left-0 p-2"
           actions={attendanceStatusState === "notInvited" ? [
@@ -181,7 +196,7 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, tit
           )}}
         >
           <TouchableOpacity
-            disabled={calendarAddAskEveryTime || attendanceStatusState !== "notInvited"} // negation of context menu disable
+            disabled={calendarAddAskEveryTime || attendanceStatusState !== "notInvited" || isExpired.current} // negation of context menu disable
             onPress={() => { eventAddHelper("accepted"); }}
           >
             <View className="rounded-full p-2 mr-3 mt-3 flex-row items-center bg-appBackground2/20">

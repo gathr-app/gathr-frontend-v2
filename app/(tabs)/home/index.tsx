@@ -17,7 +17,7 @@ import { BasePostExternalProps, FeedFilterChoice, OrgProps, ZoomImageProps } fro
 import { GathrPostLoader } from "@/utils/api/feed";
 import { Spinner } from "@/components/progress";
 import { useGlobalContext } from "@/app/_layout";
-import { getUniversityDomain } from "@/utils/helpers";
+import { getUniversityDomain, showTutorialMessage } from "@/utils/helpers";
 import { FEED_IMAGE_MAX_ASPECT_RATIO } from "@/utils/constants";
 import { InstagramProfileCache } from "@/utils/cache";
 import { joinLeaveOrg } from "@/utils/api/user";
@@ -105,6 +105,10 @@ const Home: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHomePa
       if (!profile) return;
       setIsJoined(profile.isMember);
     });
+    
+    setTimeout(() => {
+      showTutorialMessage("firstHomeLoad", "You can browse upcoming events on this page. Use the Calendar Button on each event to receive updates about it!", "Welcome to Gathr!")
+    }, 2000);
   }, []);
 
   useEffect(() => { // zoom in image

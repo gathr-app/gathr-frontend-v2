@@ -5,11 +5,11 @@ import { handleError } from "../helpers";
 import { BasePostExternalProps, GathrPostData, IgProfileCacheItem } from "../interfaces";
 import { getFunctions, httpsCallable } from "@react-native-firebase/functions";
 
-export const updateOrg = async (majors: string[], tags: string[]): Promise<boolean> => {
+export const updateOrg = async (obj: {[key: string]: any }): Promise<boolean> => {
   const functions = getFunctions();
   const updateOrgFunc = httpsCallable(functions, "updateOrg");
   try {
-    await updateOrgFunc({ majors, tags });
+    await updateOrgFunc(obj);
     return true;
   } catch (error) {
     handleError(error);
