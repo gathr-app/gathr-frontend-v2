@@ -69,7 +69,10 @@ const OrgOnboarding = () => {
         text="Finish"
         action={async () => {
           Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
-          const isSuccess = await updateOrg(noMajors ? [] : selectedMajors[0], selectedTags[0]);
+          const isSuccess = await updateOrg({
+            majors: noMajors ? [] : selectedMajors[0],
+            tags: selectedTags[0],
+          });
           if (!isSuccess) return;
           router.dismiss();
         }}

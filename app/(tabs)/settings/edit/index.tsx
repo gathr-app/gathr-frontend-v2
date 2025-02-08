@@ -1,7 +1,8 @@
-import { View, Text, FlatList, TouchableOpacity, ScrollView } from "react-native";
+import { View, Text, TouchableOpacity, ScrollView } from "react-native";
 import React, { useState, useEffect, useMemo } from "react";
-import { Avatar, Icon } from "@rneui/themed";
-import { useRouter, useLocalSearchParams } from "expo-router";
+import {  Icon } from "@rneui/themed";
+import { useRouter } from "expo-router";
+
 import { useGlobalContext } from "../../../_layout";
 import { tags, majors } from "@/utils/constants";
 import { TagsPill } from "@/components/interestsPill";
@@ -15,11 +16,13 @@ const years = Array.from({ length: 6 }, (_, idx) => String(idx + new Date().getF
 const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
 
+// get index of item in array or return null of not found
 const indexOfOrNull = (arr: string[], str: string): number | null => {
   const idx = arr.indexOf(str);
   return idx === -1 ? null : idx;
 };
 
+// returns list of booleans indicating whether that tag index is in user's current tags
 const getInitTagState = (currentTags: string[]): boolean[] => {
   const tagsSet = new Set(currentTags);
   return tags.map((tag) => tagsSet.has(tag));
@@ -28,17 +31,12 @@ const getInitTagState = (currentTags: string[]): boolean[] => {
 const Edit = () => {
 
   const { user, setUser, setNavigationDismissDisabled } = useGlobalContext();
-  const givenName = useMemo(() => user.name.split(",")[1]?.trim() ?? user.name, []);
   const router = useRouter();
 
   const [isLoading, setIsLoading] = useState(false);
-  const [selectedMajorIdx, setSelectedMajorIdx] = useState<null | number>(indexOfOrNull(majors, user.major));
-  const [selectedYearIdx, setSelectedYearIdx] = useState<null | number>(indexOfOrNull(years, user.gradYear));
-  const [tagSelectionState, setTagSelectionState] = useState<boolean[]>(getInitTagState(user.tags));
-
-  useEffect(() => {
-
-  }, [])
+  const [selectedMajorIdx, setSelectedMajorIdx] = useState<null | number>(indexOfOrNull(majors, user.major)); // fetches global user states for major
+  const [selectedYearIdx, setSelectedYearIdx] = useState<null | number>(indexOfOrNull(years, user.gradYear)); // fetches global user states for year
+  const [tagSelectionState, setTagSelectionState] = useState<boolean[]>(getInitTagState(user.tags)); // fetches global user states for tags
 
   return (
     <FixedSafeAreaView className="flex-1 bg-appBackground items-start w-full">
@@ -79,7 +77,7 @@ const Edit = () => {
         if (selectedMajorIdx === null || selectedYearIdx === null || isLoading) return;
         setIsLoading(true);
         const selectedTags = tags.filter((_, idx) => tagSelectionState[idx]);
-        setNavigationDismissDisabled(true);
+        setNavigationDismissDisabled(true); // do not allow swipe back gesture while loading
         const isSuccess = await onboardUser(majors[selectedMajorIdx], years[selectedYearIdx], selectedTags);
         setNavigationDismissDisabled(false);
         if (!isSuccess) return;

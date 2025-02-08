@@ -5,7 +5,6 @@ import { Image } from "expo-image";
 import { useRouter } from "expo-router";
 import { Icon } from "@rneui/themed";
 import ContextMenu from "react-native-context-menu-view";
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Haptics from "expo-haptics";
 import { Keyboard } from "react-native";
 import PagerView from 'react-native-pager-view';

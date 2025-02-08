@@ -13,6 +13,9 @@ module.exports = {
         appDanger: "#A80A0A",
         appSuccess: "#1B7808",
       },
+      fontFamily: {
+        MABlackItalic: ["MABlackItalic", "sans-serif"]
+      }
       // colors: {
       //   appPrimary: "#000000", // White
       //   appSecondary: "#898FAC", // Cool Gray

@@ -11,7 +11,7 @@ import { useRouter } from "expo-router";
 import { IgGathrPostData } from "@/utils/interfaces";
 import { useGlobalContext } from "@/app/_layout";
 import { GlobalData } from "@/utils/globalData";
-import { InstagramMemberListCache } from "@/utils/cache";
+import { AttendanceCache, InstagramMemberListCache } from "@/utils/cache";
 import { createOrUpdatePost, deletePost } from "@/utils/api/feed";
 import { sendInviteEmail } from "@/utils/api/azure";
 import * as Haptics from "expo-haptics";
@@ -172,7 +172,7 @@ const CreateUpdateDeletePost: React.FC<{ isUpdateMode: boolean, textInputsDisabl
               const memberList = await InstagramMemberListCache.getMemberList();
               const iCalUid = await createOrUpdatePost(gathrPostData === null ? "create" : "update", igId, eventTitle, igCaption, igMediaUrls, startDate.getTime(), endDate.getTime(), location, selectedTags, igPermalink);
               if (iCalUid === "") return;
-              await sendInviteEmail(gathrPostData === null ? "create" : "update", user.azureAccessToken, user.igUsername!, user.igUserId!, eventTitle, igCaption, memberList, startDate, endDate, location, igMediaUrls[0], iCalUid, newIcalSequence, postData.gathrPostData?.otherAttendees ?? [], updateMessage);
+              await sendInviteEmail(gathrPostData === null ? "create" : "update", user.azureAccessToken, user.igUsername!, user.igUserId!, eventTitle, igCaption, startDate, endDate, location, igMediaUrls[0], iCalUid, newIcalSequence, updateMessage);
               const newPosts: IgGathrPostData[] = IgPostLoader.postData.map((post) => {
                 if (post.igPostData.igId === igId) {
                   return {
@@ -190,7 +190,7 @@ const CreateUpdateDeletePost: React.FC<{ isUpdateMode: boolean, textInputsDisabl
                       permalink: igPermalink,
                       rsvpCount: newRsvpCount,
                       iCalSequence: newIcalSequence,
-                      otherAttendees: postData.gathrPostData?.otherAttendees ?? [],
+                      iCalUid: iCalUid,
                     },
                     attendanceItem: post.attendanceItem,
                   }
@@ -212,10 +212,11 @@ const CreateUpdateDeletePost: React.FC<{ isUpdateMode: boolean, textInputsDisabl
                       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
                       setNavigationDismissDisabled(true);
                       const newIcalSequence = (postData.gathrPostData?.iCalSequence ?? 0) + 1;
-                      const memberList = await InstagramMemberListCache.getMemberList();
-                      const iCalUid = await deletePost(igId);
-                      if (iCalUid === "") return;
-                      await sendInviteEmail("delete", user.azureAccessToken, user.igUsername!, user.igUserId!, eventTitle, igCaption, memberList, startDate, endDate, location, igMediaUrls[0], iCalUid, newIcalSequence, postData.gathrPostData?.otherAttendees ?? [], updateMessage);
+                      const attendanceItem = await AttendanceCache.fetchAttendanceItem(postData.gathrPostData!.iCalUid, true);
+                      const memberList = [...attendanceItem.accepted, ...attendanceItem.declined, ...attendanceItem.tentative, ...attendanceItem.notResponded];
+                      const iCalUidCheck = await deletePost(igId);
+                      if (iCalUidCheck === "") return;
+                      await sendInviteEmail("delete", user.azureAccessToken, user.igUsername!, user.igUserId!, eventTitle, igCaption, startDate, endDate, location, igMediaUrls[0], postData.gathrPostData!.iCalUid, newIcalSequence, updateMessage, memberList);
                       const newPosts: IgGathrPostData[] = IgPostLoader.postData.map((post) => {
                         if (post.igPostData.igId === igId) {
                           return {

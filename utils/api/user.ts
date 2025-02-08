@@ -5,6 +5,18 @@ import { handleError } from "../helpers";
 import { AttendanceStatus, BasePostExternalProps, GathrPostData } from "../interfaces";
 import { getFunctions, httpsCallable } from "@react-native-firebase/functions";
 
+export const uploadFcm = async (tok: string): Promise<boolean> => {
+  const functions = getFunctions();
+  const uploadFcmFunc = httpsCallable(functions, "uploadFcm");
+  try {
+    await uploadFcmFunc({ tok });
+    return true;
+  } catch (error) {
+    handleError(error);
+    return false;
+  }
+};
+
 export const onboardUser = async (major: string, gradYear: string, tags: string[]): Promise<boolean> => {
   const functions = getFunctions();
   const onboardUserFunc = httpsCallable(functions, "onboardUser");
@@ -41,7 +53,7 @@ export const addEvent = async (iCalUid: string): Promise<boolean> => {
   }
 };
 
-export const rsvpEvent = async (id: string, docId: string, tok: string, rsvpStatus: AttendanceStatus) => {
+export const rsvpEvent = async (id: string, docId: string, tok: string, rsvpStatus: AttendanceStatus): Promise<boolean> => {
   try {
     const urlSlug =
       rsvpStatus === "accepted" ? "accept" :
@@ -66,7 +78,9 @@ export const rsvpEvent = async (id: string, docId: string, tok: string, rsvpStat
     });
     const p2 = httpsCallable(getFunctions(), "rsvpManual")({ docId, rsvpStatus });
     await Promise.all([p1, p2]);
+    return true;
   } catch (error) {
     handleError(error);
+    return false;
   }
 }

@@ -12,15 +12,7 @@ import { CalendarLocalLoader } from "@/utils/calendar";
 const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
 
-const i1 = require("@/assets/calendarTutorial/1.png");
-const i2 = require("@/assets/calendarTutorial/2.png");
-const i3 = require("@/assets/calendarTutorial/3.png");
-const i4 = require("@/assets/calendarTutorial/4.png");
-const i5 = require("@/assets/calendarTutorial/5.png");
-const i6 = require("@/assets/calendarTutorial/6.png");
-const i7 = require("@/assets/calendarTutorial/7.png");
-const i8 = require("@/assets/calendarTutorial/8.png");
-const imageSources = [i1, i2, i3, i4, i5, i6, i7, i8];
+const getCalendarImage = (idx: number) => `https://firebasestorage.googleapis.com/v0/b/gathr-v2-3afca.appspot.com/o/calendarTutorial%2F${idx + 1}.png?alt=media`;
 
 const CalendarInstructions: React.FC<{ isReconnectMode: boolean }> = ({ isReconnectMode }) => {
 
@@ -82,12 +74,12 @@ const CalendarInstructions: React.FC<{ isReconnectMode: boolean }> = ({ isReconn
   return (
     <>
       <Carousel carouselIdx={carouselIdx} setCarouselIdx={setCarouselIdx} autoGap={false}>
-        {imageSources.map((source, idx) =>
+        {[...Array(8).keys()].map((idx) =>
           <Image
             className="rounded-lg border border-white"
             key={idx}
             style={{width: width - 8, height: width - 8, marginHorizontal: 4}}
-            source={source}
+            source={getCalendarImage(idx)}
           />
         )}
       </Carousel>

@@ -9,6 +9,7 @@ import { handleError } from "@/utils/helpers";
 import { IsLoggedIn, UserProps } from "@/utils/interfaces";
 import { StackAnimationTypes } from "react-native-screens";
 import PossiblyDisabledButton from "./PossiblyDisabledButton";
+import { setUserFromAuthUser } from "@/utils/user";
 
 const buttonTexts = [
   "Continue",
@@ -45,7 +46,10 @@ const GoogleSignIn: React.FC<{ textIdx: number | null }> = ({ textIdx }) => {
       if (currentUser === null) {
         throw new Error("Failed to retrieve user details");
       }
+      await setUserFromAuthUser(currentUser, setUser);
+      // bypass azure auth in review mode, this will cause errors in calendar functionality but we simply hide them lol
       setIsLoggedIn(GlobalData.isReview ? "yes" : "partial");
+      await new Promise((res) => setTimeout(res, 2000)); // persist the spinner a bit longer to prevent bug by click spam
     } catch (error) {
       handleError(error);
     }

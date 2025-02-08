@@ -1,10 +1,14 @@
 import { View, Text, useWindowDimensions, TouchableOpacity } from "react-native"
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useGlobalContext } from "@/app/_layout";
 import { GlobalData } from "@/utils/globalData";
 import { Image } from "expo-image";
 import auth from "@react-native-firebase/auth";
+import { useRouter } from "expo-router";
 import { useIsFocused } from "@react-navigation/native";
+import { Icon } from "@rneui/themed";
+import { ScrollView } from "react-native-gesture-handler";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 
 import { IgGathrPostData } from "@/utils/interfaces";
 import { BasicHeader } from "@/components/header";
@@ -14,54 +18,53 @@ import { IgPostLoader, unlinkInstagram } from "@/utils/api/instagram";
 import { Spinner } from "@/components/progress";
 import InstagramPost from "@/components/instagram";
 import { setUserFromAuthUser } from "@/utils/user";
-import { Icon } from "@rneui/themed";
 import { showAlert } from "@/utils/helpers";
-import { ScrollView } from "react-native-gesture-handler";
 import { InstagramMemberListCache, InstagramProfileCache } from "@/utils/cache";
-import { useRouter } from "expo-router";
 
 const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
-
 const Create = () => {
 
   const { width } = useWindowDimensions();
-  const imgSize = useMemo(() => Math.floor((width - 35) / 3), [width]);
+  const imgSize = useMemo(() => Math.floor((width - 35) / 3), [width]); // the 3 images' width together plus 35 padding add up to screen width
   const isFocused = useIsFocused();
   const router = useRouter();
-  const { setIsCreateOptionHidden, user, setUser } = useGlobalContext();
+  const { setIsCreateOptionHidden, user, setUser } = useGlobalContext(); 
+  const isReadyFromIgAuth = useRef(false); // whether we should perform some actions on load from ig sign in button
 
   const [postData, setPostData] = useState<IgGathrPostData[]>([]);
-  const [igLogoutLoading, setIgLogoutLoading] = useState(false);
-  const [isIgFetchLoading, setIsIgFetchLoading] = useState(true);
-  const [isIgLoginLoading, setIsIgLoginLoading] = useState(false);
+  const [igLogoutLoading, setIgLogoutLoading] = useState(false); // show spinner on logout
+  const [isIgFetchLoading, setIsIgFetchLoading] = useState(true); // on load more button pressed
+  const [isIgLoginLoading, setIsIgLoginLoading] = useState(false); // on IG auth, spinner on button
 
-  const loadIgPosts = () => {
-    if (IgPostLoader.isLoading || IgPostLoader.noMoreLeft) { return; }
-    setIsIgFetchLoading(true);
-    IgPostLoader.getPosts().then(() => {
-      setPostData(IgPostLoader.postData);
-      setIsIgFetchLoading(false);
-    });
-  }
+  const loadIgPosts = async (alterState: boolean = true) => { // load and set state (there is one case where we don't want to alter state though)
+    alterState && setIsIgFetchLoading(true);
+    await IgPostLoader.getPosts();
+    setPostData(IgPostLoader.postData);
+    alterState && setIsIgFetchLoading(false);
+  };
 
   useEffect(() => {
     const runAsync = async () => {
-      if (user.igUserId === null || user.igToken === null) { return; }
-      const profile = await InstagramProfileCache.getProfileById(user.igUserId, true);
-      if (!profile) return;
-      if (profile.tags.length === 0) {
-        router.push("orgOnboarding");
-      }
-      InstagramMemberListCache.setIgId(user.igUserId);
-      IgPostLoader.reset();
+      if (user.igUserId === null || user.igToken === null) return;
       IgPostLoader.setCredentials(user.igUserId, user.igToken);
-      loadIgPosts();
+      InstagramMemberListCache.setIgId(user.igUserId); // set credentials this class is used later down the navigation stack
+      if (isReadyFromIgAuth.current) {
+        const profile = await InstagramProfileCache.getProfileById(user.igUserId, true);
+        if (!profile) return;
+        if (profile.tags.length === 0) {
+          router.push("orgOnboarding"); // need to onboard org if profile not set up
+        }
+        IgPostLoader.resetPosts();
+        await loadIgPosts(); // load posts on auth success
+      }
     };
     runAsync();
   }, [user.igUserId]);
-  useEffect(() => {
-    if (GlobalData.writePostFlag) {
+
+  useEffect(() => { // on view focus 1 of 3 things may happen
+    if (!isFocused) return;
+    if (GlobalData.writePostFlag) { // on create post view dismiss, we need to show an alert
       setPostData(IgPostLoader.postData);
       let message;
       if (GlobalData.writePostFlag === "delete") {
@@ -73,6 +76,26 @@ const Create = () => {
       }
       showAlert(message, "success");
       GlobalData.writePostFlag = null;
+    } else if (GlobalData.createPostFromNotifId !== null) { // else if opening from notification create post
+      if (user.igUserId === null || user.igToken === null) return;
+      setIsIgFetchLoading(true);
+      IgPostLoader.setCredentials(user.igUserId, user.igToken); // redundantly set credentials from useEffect just in case
+      Promise.all([
+        IgPostLoader.getOnePost(GlobalData.createPostFromNotifId),
+        loadIgPosts(false), // we don't want to set loading state here as it is being set above and below
+      ]).then(([postItem, _]) => {
+        GlobalData.createPostFromNotifId = null;
+        setIsIgFetchLoading(false);
+        if (postItem === null) return; // the post was already posted before clicking the notification
+        GlobalData.postData = postItem;
+        router.push("createPostFromIg");
+      });
+    } else if (IgPostLoader.postData.length === 0) { // else if focusing from tab navigation load initial posts
+      if (user.igUserId === null || user.igToken === null) return;
+      loadIgPosts();
+    } else { // else reset flags
+      GlobalData.writePostFlag = null;
+      GlobalData.createPostFromNotifId = null;
     }
   }, [isFocused]);
 
@@ -86,7 +109,10 @@ const Create = () => {
         <>
           <BasicHeader headerName="Create Post" />
           <View className="my-auto" />
-          <InstagramSignIn isLoading={isIgLoginLoading} setIsLoading={setIsIgLoginLoading} />
+          <InstagramSignIn isLoading={isIgLoginLoading} setIsLoading={setIsIgLoginLoading} onBeforeSetUserState={() => {
+            setPostData([]);
+            isReadyFromIgAuth.current = true;
+          }} />
           <View className="w-screen mt-4">
             <Text className="text-xs italic w-4/5 mx-auto text-appSecondary">
               Only student organizations with Instagram Business or Creator accounts can post to Gathr.
@@ -96,6 +122,7 @@ const Create = () => {
               <Text className="text-appForeground text-xs" onPress={() => {
                 if (isIgLoginLoading) { return; }
                 setIsCreateOptionHidden(true);
+                AsyncStorage.setItem("pref_isCreateOptionHidden", "true");
               }}>
                 Hide this tab.{" "}
               </Text>
@@ -112,7 +139,7 @@ const Create = () => {
               }
               <View className="flex-1 gap-1">
                 <Text className="text-appPrimary font-semibold">{user.igUsername}</Text>
-                <Text className="text-appSecondary font-light">0 upcoming events</Text>
+                <Text className="text-appSecondary font-light">0 upcoming events</Text>{/* TODO */}
               </View>
               <TouchableOpacity
                 className="pl-4 pr-1"
@@ -121,8 +148,8 @@ const Create = () => {
                     const authUser = auth().currentUser;
                     if (authUser === null) { return; }
                     setIgLogoutLoading(true);
-                    await unlinkInstagram(authUser);
-                    await setUserFromAuthUser(authUser, setUser);
+                    await unlinkInstagram(authUser); // removes auth token custom claims on server
+                    await setUserFromAuthUser(authUser, setUser); // remove token from global user
                     setIgLogoutLoading(false);
                   };
                   runAsync();
@@ -136,11 +163,11 @@ const Create = () => {
                 />
               </TouchableOpacity>
             </View>
-          </FixedSafeAreaView>
+          </FixedSafeAreaView>{/* Didn't realize FlatList had columns prop lol, so columns implemented manually */}
           <ScrollView showsVerticalScrollIndicator={false}>
             <View className="flex-row flex-wrap py-1 px-2 justify-between">
               {
-                postData.map((post, idx) => <InstagramPost key={idx} post={post} imgSize={imgSize} />)
+                postData.map((post, idx) => <InstagramPost key={idx} post={post} imgSize={imgSize} isDisabled={isIgFetchLoading} />)
               }
               {postData.length % 3 === 1 &&
                 <>

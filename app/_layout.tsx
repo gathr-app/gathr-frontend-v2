@@ -1,20 +1,26 @@
-import React, { useState, useContext, createContext, useEffect } from "react";
+import React, { useState, useContext, createContext, useEffect, useRef, useCallback } from "react";
 import { StackAnimationTypes } from "react-native-screens";
-import { Stack, useRouter, useNavigationContainerRef } from "expo-router";
+import { Stack, useRouter, useNavigationContainerRef, useLocalSearchParams, useGlobalSearchParams } from "expo-router";
 import { StackActions } from "@react-navigation/native";
 import auth from "@react-native-firebase/auth";
 import "expo-dev-client";
-import { GlobalContextProps, IgGathrPostData, IsLoggedIn, UserProps } from "@/utils/interfaces";
-import AsyncStorage from "@react-native-async-storage/async-storage";
-import { refreshAzureToken } from "@/utils/api/azure";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { NotifierWrapper } from "react-native-notifier";
 import { configureReanimatedLogger, ReanimatedLogLevel } from "react-native-reanimated";
-import "@/utils/interopCssHelper";
+import messaging, { FirebaseMessagingTypes } from "@react-native-firebase/messaging";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import * as Font from "expo-font";
 
+import "@/utils/interopCssHelper";
 import "../global.css";
+import { refreshAzureToken } from "@/utils/api/azure";
+import { GlobalContextProps, IgGathrPostData, IsLoggedIn, UserProps } from "@/utils/interfaces";
 import { InstagramProfileCache } from "@/utils/cache";
 import { getFirestore } from "@react-native-firebase/firestore";
+import { uploadFcm } from "@/utils/api/user";
+import { GlobalData } from "@/utils/globalData";
+import { JoinedOrgLoader } from "@/utils/api/org";
+import { setUserFromAuthUser } from "@/utils/user";
 
 const GlobalContext = createContext<GlobalContextProps | undefined>(undefined);
 
@@ -34,7 +40,12 @@ export const useGlobalContext: () => GlobalContextProps = () => {
 global.Buffer = require("buffer").Buffer;
 
 const RootLayout: React.FC = () => {
-  const [isLoggedIn, setIsLoggedIn] = useState<IsLoggedIn>("unknown");
+  // can be "unknown", "partial", "no", or "yes"
+  // "unknown" is set initially
+  // "partial" means that the firebase auth user exists, but the azure token is either expired or not found
+  // "no" means that there is no firebase auth user (azure is not checked, and will be reauthenticated)
+  // "yes" means that both the firebase auth user and valid azure auth token are found
+  const [isLoggedIn, setIsLoggedIn] = useState<IsLoggedIn>("unknown"); // used for knowing if the user has logged in
   const [user, setUser] = useState<UserProps>({
     name: "",
     email: "",
@@ -50,52 +61,107 @@ const RootLayout: React.FC = () => {
     azureAccessToken: null,
     azureRefreshToken: null,
   });
-  const [rootLoading, setRootLoading] = useState(true);
+  // navigation animation, usually set to "fade" or "default" (fade is used for intro screen, and none is used to
+  // transition from the index.js screen to the auth.js screen if firebase auth not present)
   const [navigationAnimation, setNavigationAnimation] = useState<StackAnimationTypes>("none");
-  const [navigationDismissDisabled, setNavigationDismissDisabled] = useState(false);
-  const [isCreateOptionHidden, setIsCreateOptionHidden] = useState(false);
+  const [navigationDismissDisabled, setNavigationDismissDisabled] = useState(false); // during loading screens, we sometimes need to stop the user from breaking loading flow by dismiss gestures
+  const [isCreateOptionHidden, setIsCreateOptionHidden] = useState(false); // used to differentiate between user and creator mod by not providing create button
 
   const router = useRouter();
   const navigationContainerRef = useNavigationContainerRef();
 
+  const fcmInitUploaded = useRef(false); // the fcm must be uploaded only once per app open
+
   useEffect(() => {
-    if (isLoggedIn === "unknown") { return; }
+    if (isLoggedIn === "unknown") { return; } // do not do anything on mount
     if (router.canDismiss()) {
-      navigationContainerRef.dispatch(StackActions.popToTop());
+      navigationContainerRef.dispatch(StackActions.popToTop()); // when auth state changed, start from beginning of stack
     }
-    if (isLoggedIn === "partial") {
-      AsyncStorage.getItem("userOnboardingComplete", (_, userOnboardingComplete) => {
-        if (userOnboardingComplete === "true") {
-          router.replace("/userOnboarding1?hasConnectedBefore=true");
-        } else {
-          const uid = auth().currentUser?.uid!;
-          getFirestore().collection("users").doc(uid).get().then((doc) => {
-            router.replace(doc.exists ? "/userOnboarding1?hasConnectedBefore=true" : "userOnboarding0");
+    if (isLoggedIn === "partial") { // firebase auth is successful but not azure
+      const uid = auth().currentUser?.uid!;
+      getFirestore().collection("users").doc(uid).get().then((doc) => {
+        // if user had uninstalled app, we need to check from server whether onboarded
+        // we know the user has onboarded if their doc exist and does not contain the "isInit" flag that is set by the onCreate server trigger
+        router.replace(doc.exists && !doc.data()!.isInit ? "/userOnboarding1?hasConnectedBefore=true" : "userOnboarding0");
+      });
+    } else if (isLoggedIn === "yes") { // fully authenticated
+      // the below to loaders are used across many views and need to be initialzed with email at root level
+      InstagramProfileCache.setEmail(user.email);
+      JoinedOrgLoader.setEmail(user.email);
+      messaging().getInitialNotification().then((initMessage) => {
+        if (initMessage === null) { // the app wasn't opened from a push notif so go to app as usual
+          AsyncStorage.getItem("pref_isCreateOptionHidden", (_, isCreateOptionHidden_) => {
+            setIsCreateOptionHidden(isCreateOptionHidden_ === "true");
+            if (globalSearchParams.destination) { // deep link handling
+              router.replace(decodeURIComponent(globalSearchParams.destination as string));
+            } else {
+              router.replace(isCreateOptionHidden_ === "true" ? "home" : "create");
+            }
+            
           });
+        } else { // the app was opened from a push notif so go to the relevent view now that we are authenticated
+          handlePushNotif(initMessage, isLoggedIn);
         }
       });
-    } else if (isLoggedIn === "yes") {
-      router.replace("home");
     } else {
-      router.replace("auth");
+      router.replace("auth"); // need to authenticate firebase, will force azure re-auth
     }
     setTimeout(() => {
       setNavigationAnimation("default");
-    }, 200);
+    }, 200); // after fade into home, reset animation
+    // handle notification press when app opened from background state, updating isLoggedIn arg as needed
+    return messaging().onNotificationOpenedApp((message) => { handlePushNotif(message, isLoggedIn); });
   }, [isLoggedIn]);
 
   useEffect(() => {
-    const removeAuthListener = auth().onAuthStateChanged((user) => { // used for sign out only, not sign in
-      if (user === null) {
-        setIsLoggedIn("no");
+    let removeAuthListener: (() => void) | undefined = undefined;
+    const prepareAuth: () => Promise<IsLoggedIn | null> = async () => {
+      const user = auth().currentUser; // is firebase user available (is logged in?)
+      if (user !== null && user.email !== null) {
+        const azureTokenResponse = await refreshAzureToken(); // if firebase auth present, do we have azure token?
+        await setUserFromAuthUser(user, setUser, azureTokenResponse); // always use this function to set user details (3rd argument is optional)
+        setNavigationAnimation("fade");
+        if (azureTokenResponse === null) {
+          return "partial";
+        } else {
+          return "yes";
+        }
+      } else {
+        return null; // don't return "no" as the "no" state will be set by the auth listener below
+      };
+    }
+    const onAppStart = async () => {
+      const [isLoggedIn, _, __] = await Promise.all([
+        prepareAuth(),
+        Font.loadAsync("MABlackItalic", require("@/assets/fonts/MontserratAlternates-BlackItalic.ttf")),
+        new Promise((res) => setTimeout(res, 1000))
+      ]);
+      if (isLoggedIn !== null) {
+        setIsLoggedIn(isLoggedIn);
       }
-    });
-    return () => { removeAuthListener(); };
+      removeAuthListener = auth().onAuthStateChanged((user_) => {
+        if (user_ === null) { // track the sign out of the firebase auth user and go to auth screen
+          setIsLoggedIn("no");
+        } else {
+          if (fcmInitUploaded.current) return; // the fcm must be uploaded only once per app open, work around for auth listener sometimes firing more than once
+          fcmInitUploaded.current = true;
+          messaging().getToken().then((newToken) => {
+            uploadFcm(newToken);
+          });
+        }
+      });
+    };
+    onAppStart();
+    return () => {
+      if (removeAuthListener !== undefined) {
+        removeAuthListener();
+      }
+    };
   }, []);
 
-  useEffect(() => {
+  useEffect(() => { // the azure token might expire anytime while user is using the app
     const interval = setInterval(() => {
-      refreshAzureToken().then((tokenResponse) => {
+      refreshAzureToken().then((tokenResponse) => { // attempt refresh, if failed then pop entire stack, re-auth azure, and go back home
         if (tokenResponse === null) {
           setIsLoggedIn("partial");
         } else {
@@ -106,21 +172,41 @@ const RootLayout: React.FC = () => {
           }));
         }
       });
-    }, 1000 * 60 * 5);
+    }, 1000 * 60 * 5); // refresh token every 5 minutes
     return () => { clearInterval(interval); };
   }, []);
 
+  useEffect(() => {
+    // subscribe to token refresh events as there is a rare chance tokens can be invalidated
+    return messaging().onTokenRefresh(async (tok) => {
+      await uploadFcm(tok);
+    });
+  }, []);
+
+  const globalSearchParams = useGlobalSearchParams();
+
+  const handlePushNotif = (message: FirebaseMessagingTypes.RemoteMessage, isLoggedIn_: IsLoggedIn) => {
+    if (isLoggedIn_ !== "yes") return;
+    const data = message.data;
+    if (data === undefined) return;
+    if (data.mode === "create" && typeof data.postId === "string") {
+      GlobalData.createPostFromNotifId = data.postId;
+      if (router.canDismiss()) {
+        navigationContainerRef.dispatch(StackActions.popToTop());
+      }
+      router.replace("create");
+    }
+  };
+
   return (
-    <GestureHandlerRootView>
-      <NotifierWrapper useRNScreensOverlay>
+    <GestureHandlerRootView>{/* React Native Gesture Handler */}
+      <NotifierWrapper useRNScreensOverlay>{/* React Native Notifier (for banner notifications like create post success or errors)*/}
         <GlobalContext.Provider
           value={{
             isLoggedIn,
             setIsLoggedIn,
             user,
             setUser,
-            rootLoading,
-            setRootLoading,
             navigationAnimation,
             setNavigationAnimation,
             navigationDismissDisabled,
@@ -128,21 +214,22 @@ const RootLayout: React.FC = () => {
             isCreateOptionHidden,
             setIsCreateOptionHidden,
           }}
-        >
+        >{/* Global access to important values and state */}
           <Stack screenOptions={{
             headerShown: false,
             animation: navigationAnimation,
             gestureEnabled: !navigationDismissDisabled,
           }}>
-            <Stack.Screen name="(modals)/createPostFromIg" options={{ presentation: "modal" }} />
+            <Stack.Screen name="(modals)/createPostFromIg" options={{ presentation: "modal" }} />{/* Orgs create post */}
             <Stack.Screen name="(onboarding)/orgOnboarding" options={{
               presentation: "modal",
               gestureEnabled: false
-            }} />
+            }} />{/* Orgs onboard screen */}
             <Stack.Screen name="(modals)/calendarReconnectHelp" options={{
               presentation: "modal",
               gestureEnabled: false,
-            }} />
+            }} />{/* On click calendar in bottom tab, check if permissions available, else pop this modal */}
+            <Stack.Screen name="(modals)/rsvpHelp" options={{ presentation: "modal" }} />
           </Stack>
         </GlobalContext.Provider>
       </NotifierWrapper>

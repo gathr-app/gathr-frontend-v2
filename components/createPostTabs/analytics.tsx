@@ -20,6 +20,7 @@ const attendanceTextMappings = {
   declined: ["Declined", "text-appDanger"],
   tentative: ["Tentative", "text-appForeground"],
   notResponded: ["Not Responded", "text-appSecondary"],
+  notInvited: ["Not Invited", "text-appSecondary"], // not used, here to avoid ts error
 };
 
 const Analytics: React.FC<{ attendanceItem: AttendanceItem | null, title: string }> = ({ attendanceItem, title  }) => {
@@ -49,11 +50,6 @@ const Analytics: React.FC<{ attendanceItem: AttendanceItem | null, title: string
       }
       const memberList = await InstagramMemberListCache.getMemberList();
       const memberSet = new Set(memberList);
-      const notRespondedSet = new Set(memberList);
-      for (const item of [...attendanceItem.accepted, ...attendanceItem.declined, ...attendanceItem.tentative]) {
-        notRespondedSet.delete(item);
-      }
-      const notRespondedList = Array.from(notRespondedSet);
       const newList: AttendancePerson[] = [];
       csvContent.current = "Email,Attendance Status,Member Status\n";
       const addToList = (arr: string[], attendanceStatus: AttendanceStatus) => {
@@ -70,13 +66,13 @@ const Analytics: React.FC<{ attendanceItem: AttendanceItem | null, title: string
       addToList(attendanceItem.accepted, "accepted");
       addToList(attendanceItem.declined, "declined");
       addToList(attendanceItem.tentative, "tentative");
-      addToList(notRespondedList, "notResponded");
+      addToList(attendanceItem.notResponded, "notResponded");
       setAttendanceList({
         list: newList,
         accepted: attendanceItem.accepted.length,
         declined: attendanceItem.declined.length,
         tentative: attendanceItem.tentative.length,
-        notResponded: notRespondedList.length,
+        notResponded: attendanceItem.notResponded.length,
       });
     };
     runAsync();

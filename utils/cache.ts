@@ -1,5 +1,5 @@
 import { FieldPath, FieldValue, getFirestore } from "@react-native-firebase/firestore";
-import { IgGathrPostData, IgProfileCacheItem } from "./interfaces";
+import { AttendanceItem, AttendanceStatus, IgGathrPostData, IgProfileCacheItem } from "./interfaces";
 import { handleError } from "./helpers";
 
 export class InstagramProfileCache {
@@ -112,14 +112,44 @@ export class InstagramMemberListCache {
   }
 };
 
-export class PostInteractionManager {
-  static calendarAdds: Set<string> = new Set();
-  static getInitCalendarAddState = (iCalUid: string, otherAttendees: string[], email: string): boolean => {
-    if (this.calendarAdds.has(iCalUid)) return true;
-    if (otherAttendees.includes(email)) {
-      this.calendarAdds.add(iCalUid);
-      return true;
+export class AttendanceCache {
+  private static firestore = getFirestore();
+  static attendances: {[key: string]: AttendanceItem} = {};
+
+  static fetchAttendanceItem = async (id: string, forceRefresh?: boolean) => {
+    if (!forceRefresh && this.attendances.hasOwnProperty(id)) {
+      return this.attendances[id];
     }
-    return false;
+    const doc = await this.firestore.collection("attendances").doc(id).get();
+    const data = doc.data();
+    if (data === undefined) throw new Error("Failed to retrieve attendance data")
+    const attendanceItem = data as AttendanceItem;
+    this.attendances[id] = attendanceItem;
+    return attendanceItem;
+  }
+
+  static getAttendanceStatusForEmail = async (id: string, email: string, forceRefresh?: boolean): Promise<AttendanceStatus | null> => {
+    try {
+      const attendanceItem = await this.fetchAttendanceItem(id, forceRefresh);
+      const attendanceStatus: AttendanceStatus =
+        attendanceItem.accepted.includes(email) ? "accepted" :
+        attendanceItem.declined.includes(email) ? "declined" :
+        attendanceItem.tentative.includes(email) ? "tentative" :
+        attendanceItem.notResponded.includes(email) ? "notResponded" : "notInvited";
+      return attendanceStatus;
+    } catch {
+      return null;
+    }
+  }
+
+  static setAttendanceCacheForEmail = async (id: string, email: string, newStatus: AttendanceStatus) => {
+    const attendanceStatus = await this.getAttendanceStatusForEmail(id, email);
+    if (attendanceStatus === null || newStatus === "notInvited") {
+      return;
+    }
+    if (attendanceStatus !== "notInvited") {
+      this.attendances[id][attendanceStatus] = this.attendances[id][attendanceStatus].filter((item) => item !== email);
+    }
+    this.attendances[id][newStatus].push(email);
   }
 };

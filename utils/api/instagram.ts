@@ -4,11 +4,11 @@ import { AttendanceItem, BasePostExternalProps, BasePostProps, GathrPostData, Ig
 import { FirebaseAuthTypes } from "@react-native-firebase/auth";
 import { FirebaseFirestoreTypes, getFirestore } from "@react-native-firebase/firestore";
 import { FirebaseStorageTypes, getStorage } from "@react-native-firebase/storage";
-import { InstagramProfileCache } from "../cache";
+import { AttendanceCache, InstagramProfileCache } from "../cache";
 
 export const retrieveInstagramProfile: (igTok: string) => Promise<InstagramDetails | null> = async (igTok) => {
   try {
-    const profileUrl = `https://graph.instagram.com/v20.0/me?fields=user_id,username,name,profile_picture_url&access_token=${igTok}`;
+    const profileUrl = `https://graph.instagram.com/v22.0/me?fields=user_id,username,name,profile_picture_url&access_token=${igTok}`;
     const respJson = await fetchJson(profileUrl);
     if (respJson?.user_id === undefined) {
       throw new Error("Failed to retrieve Instagram profile");
@@ -51,13 +51,11 @@ export class IgPostLoader {
     return this.igUserId === "" || this.igToken === "";
   }
 
-  static reset() {
+  static resetPosts() {
     this.nextUrl = null;
     this.noMoreLeft = false;
     this.postData.length = 0;
     this.isLoading = false;
-    this.igUserId = "";
-    this.igToken = "";
   }
 
   static setCredentials(igUserId: string, igToken: string) {
@@ -66,22 +64,39 @@ export class IgPostLoader {
   }
 
   static paginateMediaUrl() {
-    return `https://graph.instagram.com/v20.0/${this.igUserId}/media?limit=${this.batchSize}&fields=id,caption,media_product_type,media_type,media_url,permalink,thumbnail_url,children{id,media_type,media_url,thumbnail_url}&access_token=${this.igToken}`;
+    return `https://graph.instagram.com/v22.0/me/media?limit=${this.batchSize}&fields=id,caption,media_product_type,media_type,media_url,permalink,thumbnail_url,children{id,media_type,media_url,thumbnail_url}&access_token=${this.igToken}`;
   };
+
+  static async getOnePost(mediaId: string): Promise<IgGathrPostData | null> { // create post from notificaction press
+    const snapshot = await this.firestore.collection("posts").where("igMediaId", "==", mediaId).get();
+    if (!snapshot.empty) return null; // do not get post if already posted
+    const mediaUrl = `https://graph.instagram.com/v22.0/${mediaId}?fields=id,caption,media_product_type,media_type,media_url,permalink,thumbnail_url&access_token=${this.igToken}`;
+    const igRespJson = await fetchJson(mediaUrl);
+    const igPostData: IgPostData = {
+      igId: mediaId,
+      igCaption: igRespJson.caption ?? null,
+      igMediaType: igRespJson.media_type,
+      igMediaProductType: igRespJson.media_product_type,
+      igPermalink: igRespJson.permalink,
+      igMediaUrls: [igRespJson.thumbnail_url ?? igRespJson.media_url],
+    };
+    return {
+      igPostData,
+      gathrPostData: null,
+      attendanceItem: null,
+    };
+  }
 
   static async getPosts(): Promise<void> {
 
     const fetchGathrPostData: (mediaId: string) => Promise<[GathrPostData | null, AttendanceItem | null]> = async (mediaId) => {
       const snapshot = await this.firestore.collection("posts").where("igMediaId", "==", mediaId).get();
       if (snapshot.docs.length !== 1) return [null, null];
-      const gathrPostData = snapshot.docs[0].data() as GathrPostData;
-      const doc = await this.firestore.collection("attendances").doc(snapshot.docs[0].id).get();
-      const data = doc.data();
-      const attendanceItem: AttendanceItem = {
-        accepted: data?.accepted ?? [],
-        declined: data?.declined ?? [],
-        tentative: data?.tentative ?? [],
-      };
+      const gathrPostData = {
+        ...snapshot.docs[0].data(),
+        iCalUid: snapshot.docs[0].id,
+      } as GathrPostData;
+      const attendanceItem = await AttendanceCache.fetchAttendanceItem(snapshot.docs[0].id);
       return [gathrPostData, attendanceItem];
     }
 

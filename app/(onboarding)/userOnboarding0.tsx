@@ -1,5 +1,4 @@
-import { View, Text, ScrollView } from "react-native"
-import AsyncStorage from "@react-native-async-storage/async-storage";
+import { View, Text, ScrollView, TouchableOpacity, LayoutAnimation } from "react-native"
 import React, { useMemo, useState } from "react";
 
 import { FixedSafeAreaView } from "@/components/fixedSafeAreaView";
@@ -10,8 +9,13 @@ import { useGlobalContext } from "../_layout";
 import { useRouter } from "expo-router";
 import PossiblyDisabledButton from "@/components/buttons/PossiblyDisabledButton";
 import { onboardUser } from "@/utils/api/user";
+import { Icon } from "@rneui/themed";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 
 const years = Array.from({ length: 6 }, (_, idx) => String(idx + new Date().getFullYear()));
+
+const tailwindConfig = require("@/tailwind.config");
+const { colors } = tailwindConfig.theme.extend;
 
 const UserOnboarding0 = () => {
 
@@ -20,7 +24,7 @@ const UserOnboarding0 = () => {
   const [tagSelectionState, setTagSelectionState] = useState<boolean[]>(Array(tags.length).fill(false));
   const [isLoading, setIsLoading] = useState(false);
 
-  const { user } = useGlobalContext();
+  const { user, isCreateOptionHidden, setIsCreateOptionHidden } = useGlobalContext();
   const givenName = useMemo(() => user.name.split(",")[1]?.trim() ?? user.name, []);
 
   const router = useRouter();
@@ -45,6 +49,22 @@ const UserOnboarding0 = () => {
           textPrefix="Class of "
         />
       </View>
+      <TouchableOpacity
+        className="flex-row items-center ml-2 gap-2 mt-2 mr-auto"
+        onPress={() => {
+          LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+          setIsCreateOptionHidden(!isCreateOptionHidden);
+          AsyncStorage.setItem("pref_isCreateOptionHidden", String(!isCreateOptionHidden));
+        }}
+      >
+        <Icon
+          color={isCreateOptionHidden ? colors.appSecondary : colors.appForeground}
+          name={isCreateOptionHidden ? "radio-button-unchecked" : "task-alt"}
+          size={20}
+          type="material"
+        />
+        <Text className={isCreateOptionHidden ? "text-appSecondary" : "text-appForeground"}>I Represent an Organization</Text>
+      </TouchableOpacity>
       <Text className="mt-4 mb-2 ml-2 text-lg text-center text-appPrimary">What are your interests?</Text>
       <ScrollView>
         <View className="flex-row flex-wrap px-2">
@@ -57,9 +77,7 @@ const UserOnboarding0 = () => {
         const selectedTags = tags.filter((_, idx) => tagSelectionState[idx]);
         const isSuccess = await onboardUser(majors[selectedMajorIdx], years[selectedYearIdx], selectedTags);
         if (!isSuccess) return;
-        AsyncStorage.setItem("userOnboardingComplete", "true", () => {
-          router.replace("/userOnboarding1?hasConnectedBefore=false");
-        });
+        router.replace("/userOnboarding1?hasConnectedBefore=false");
       }} />
     </FixedSafeAreaView>
   )
