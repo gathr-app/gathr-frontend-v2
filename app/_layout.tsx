@@ -1,6 +1,6 @@
 import React, { useState, useContext, createContext, useEffect, useRef, useCallback } from "react";
 import { StackAnimationTypes } from "react-native-screens";
-import { Stack, useRouter, useNavigationContainerRef } from "expo-router";
+import { Stack, useRouter, useNavigationContainerRef, useLocalSearchParams, useGlobalSearchParams } from "expo-router";
 import { StackActions } from "@react-navigation/native";
 import auth from "@react-native-firebase/auth";
 import "expo-dev-client";
@@ -9,6 +9,7 @@ import { NotifierWrapper } from "react-native-notifier";
 import { configureReanimatedLogger, ReanimatedLogLevel } from "react-native-reanimated";
 import messaging, { FirebaseMessagingTypes } from "@react-native-firebase/messaging";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import * as Font from "expo-font";
 
 import "@/utils/interopCssHelper";
 import "../global.css";
@@ -18,6 +19,8 @@ import { InstagramProfileCache } from "@/utils/cache";
 import { getFirestore } from "@react-native-firebase/firestore";
 import { uploadFcm } from "@/utils/api/user";
 import { GlobalData } from "@/utils/globalData";
+import { JoinedOrgLoader } from "@/utils/api/org";
+import { setUserFromAuthUser } from "@/utils/user";
 
 const GlobalContext = createContext<GlobalContextProps | undefined>(undefined);
 
@@ -58,7 +61,6 @@ const RootLayout: React.FC = () => {
     azureAccessToken: null,
     azureRefreshToken: null,
   });
-  const [rootLoading, setRootLoading] = useState(true); // used for preparing the app on index.js initial screen
   // navigation animation, usually set to "fade" or "default" (fade is used for intro screen, and none is used to
   // transition from the index.js screen to the auth.js screen if firebase auth not present)
   const [navigationAnimation, setNavigationAnimation] = useState<StackAnimationTypes>("none");
@@ -83,11 +85,19 @@ const RootLayout: React.FC = () => {
         router.replace(doc.exists && !doc.data()!.isInit ? "/userOnboarding1?hasConnectedBefore=true" : "userOnboarding0");
       });
     } else if (isLoggedIn === "yes") { // fully authenticated
+      // the below to loaders are used across many views and need to be initialzed with email at root level
+      InstagramProfileCache.setEmail(user.email);
+      JoinedOrgLoader.setEmail(user.email);
       messaging().getInitialNotification().then((initMessage) => {
         if (initMessage === null) { // the app wasn't opened from a push notif so go to app as usual
           AsyncStorage.getItem("pref_isCreateOptionHidden", (_, isCreateOptionHidden_) => {
             setIsCreateOptionHidden(isCreateOptionHidden_ === "true");
-            router.replace(isCreateOptionHidden_ === "true" ? "home" : "create");
+            if (globalSearchParams.destination) { // deep link handling
+              router.replace(decodeURIComponent(globalSearchParams.destination as string));
+            } else {
+              router.replace(isCreateOptionHidden_ === "true" ? "home" : "create");
+            }
+            
           });
         } else { // the app was opened from a push notif so go to the relevent view now that we are authenticated
           handlePushNotif(initMessage, isLoggedIn);
@@ -104,18 +114,49 @@ const RootLayout: React.FC = () => {
   }, [isLoggedIn]);
 
   useEffect(() => {
-    const removeAuthListener = auth().onAuthStateChanged((user) => {
-      if (user === null) { // track the sign out of the firebase auth user and go to auth screen
-        setIsLoggedIn("no");
+    let removeAuthListener: (() => void) | undefined = undefined;
+    const prepareAuth: () => Promise<IsLoggedIn | null> = async () => {
+      const user = auth().currentUser; // is firebase user available (is logged in?)
+      if (user !== null && user.email !== null) {
+        const azureTokenResponse = await refreshAzureToken(); // if firebase auth present, do we have azure token?
+        await setUserFromAuthUser(user, setUser, azureTokenResponse); // always use this function to set user details (3rd argument is optional)
+        setNavigationAnimation("fade");
+        if (azureTokenResponse === null) {
+          return "partial";
+        } else {
+          return "yes";
+        }
       } else {
-        if (fcmInitUploaded.current) return; // the fcm must be uploaded only once per app open, work around for auth listener sometimes firing more than once
-        fcmInitUploaded.current = true;
-        messaging().getToken().then((newToken) => {
-          uploadFcm(newToken);
-        });
+        return null; // don't return "no" as the "no" state will be set by the auth listener below
+      };
+    }
+    const onAppStart = async () => {
+      const [isLoggedIn, _, __] = await Promise.all([
+        prepareAuth(),
+        Font.loadAsync("MABlackItalic", require("@/assets/fonts/MontserratAlternates-BlackItalic.ttf")),
+        new Promise((res) => setTimeout(res, 1000))
+      ]);
+      if (isLoggedIn !== null) {
+        setIsLoggedIn(isLoggedIn);
       }
-    });
-    return () => { removeAuthListener(); };
+      removeAuthListener = auth().onAuthStateChanged((user_) => {
+        if (user_ === null) { // track the sign out of the firebase auth user and go to auth screen
+          setIsLoggedIn("no");
+        } else {
+          if (fcmInitUploaded.current) return; // the fcm must be uploaded only once per app open, work around for auth listener sometimes firing more than once
+          fcmInitUploaded.current = true;
+          messaging().getToken().then((newToken) => {
+            uploadFcm(newToken);
+          });
+        }
+      });
+    };
+    onAppStart();
+    return () => {
+      if (removeAuthListener !== undefined) {
+        removeAuthListener();
+      }
+    };
   }, []);
 
   useEffect(() => { // the azure token might expire anytime while user is using the app
@@ -142,6 +183,8 @@ const RootLayout: React.FC = () => {
     });
   }, []);
 
+  const globalSearchParams = useGlobalSearchParams();
+
   const handlePushNotif = (message: FirebaseMessagingTypes.RemoteMessage, isLoggedIn_: IsLoggedIn) => {
     if (isLoggedIn_ !== "yes") return;
     const data = message.data;
@@ -164,8 +207,6 @@ const RootLayout: React.FC = () => {
             setIsLoggedIn,
             user,
             setUser,
-            rootLoading,
-            setRootLoading,
             navigationAnimation,
             setNavigationAnimation,
             navigationDismissDisabled,

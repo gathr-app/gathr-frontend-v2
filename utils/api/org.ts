@@ -27,13 +27,16 @@ export class JoinedOrgLoader {
   static firestore = getFirestore();
   static email: string | null = null;
 
-  static resetWhileSettingEmail = (email: string) => {
+  static setEmail = (email: string) => {
+    this.email = email;
+  }
+
+  static reset = () => {
     this.orgs.length = 0;
     this.orgIds.length = 0;
     this.noMoreLeft = false;
     this.isLoading = false;
     this.lastDate = null;
-    this.email = email;
   }
 
   static loadOrgs = async () => {

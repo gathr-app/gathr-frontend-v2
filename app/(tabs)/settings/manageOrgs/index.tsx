@@ -6,7 +6,7 @@ import { Spinner } from "@/components/progress";
 import { FixedSafeAreaView } from "@/components/fixedSafeAreaView";
 import { useGlobalContext } from "@/app/_layout";
 import { Icon } from "@rneui/themed";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import * as Haptics from "expo-haptics";
 import { InstagramProfileCache } from "@/utils/cache";
 import { joinLeaveOrg } from "@/utils/api/user";
@@ -18,9 +18,10 @@ const ManageOrgs = () => {
 
   const router = useRouter();
   const { user } = useGlobalContext();
+  const params = useLocalSearchParams();
 
   useEffect(() => {
-    JoinedOrgLoader.resetWhileSettingEmail(user.email);
+    JoinedOrgLoader.reset();
     loadMoreOrgs();
   }, []);
 

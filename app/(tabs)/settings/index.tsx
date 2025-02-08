@@ -12,6 +12,7 @@ import { FixedSafeAreaView } from "@/components/fixedSafeAreaView";
 import ContextMenu from "react-native-context-menu-view";
 import { MetadataHandler } from "@/utils/api/metadata";
 import { updateOrg } from "@/utils/api/org";
+import { toggleMailRule } from "@/utils/api/azure";
 
 const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
@@ -73,10 +74,18 @@ const Settings = () => {
 
   const [isIgCreateNotifEnabled, setIsIgCreateNotifEnabled] = useState(true);
   const [calendarAddAskEveryTime, setCalendarAddAskEveryTime] = useState(false);
+  const [isEmailFolderDisabled, setIsEmailFolderDisabled] = useState(false);
 
   useEffect(() => {
     AsyncStorage.getItem("pref_calendarAddAskEveryTime", (_, calendarAddAskEveryTime_) => {
       setCalendarAddAskEveryTime(calendarAddAskEveryTime_ === "true");
+    });
+    AsyncStorage.getItem("pref_isEmailFolderDisabled", (_, isEmailFolderDisabled_) => {
+      setIsEmailFolderDisabled(isEmailFolderDisabled_ === "true");
+    });
+    auth().currentUser?.getIdTokenResult().then((res) => {
+      // "claims.in" means "instagram post notifications not allowed" (the param is named "in" due to the 1000b firebase claims limit)
+      setIsIgCreateNotifEnabled(!Boolean(res.claims.in));
     });
   }, []);
 
@@ -142,32 +151,62 @@ const Settings = () => {
               >
                 <View className="flex-row items-center px-5 py-4">
                   <Icon className="mr-2" size={20} name="edit-calendar" color={colors.appPrimary} type="material" />
-                  <Text className="font-semibold mr-auto text-appPrimary">{"Manual Calendar\nAdditions"}</Text>
+                  <Text className="font-semibold mr-auto text-appPrimary">{"Individual Calendar\nAdditions"}</Text>
                   <Text className="text-appSecondary">{calendarAddAskEveryTime ? "Ask Every Time" : "Always \"Going\""}</Text>
                 </View>
               </ContextMenu>
               <Text className="text-appSecondary mx-6 font-light mb-5 text-xs leading-4">Set behavior when adding individual events via your feed. You can either have the choice to tell the organizer you are "Going" or "Maybe Going" each time, or simply indicate you're "Going" by default.</Text>
               <View className="h-[1] bg-appBackground2" />
             </View>
-        </SettingsGroup>
-        <SettingsGroup heading="Organization">
-          <SettingsToggleItem text="Organization Mode" icon="group" isSelected={!isCreateOptionHidden} onPress={async () => {
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Rigid);
-            setIsCreateOptionHidden(!isCreateOptionHidden);
-            AsyncStorage.setItem("pref_isCreateOptionHidden", String(!isCreateOptionHidden));
-          }} />
-          <Animated.View layout={LinearTransition} className={`overflow-hidden ${isCreateOptionHidden ? "h-0" : "h-auto"}`}>
             <SettingsToggleItem
-              text="Instagram Event Reminders"
-              description="When enabled, subsequent posts to Instagram will prompt a push notification that can be clicked to automatically post to Gathr"
-              icon="notification-add"
-              isSelected={isIgCreateNotifEnabled}
+              text="Hide Email Notifications"
+              icon="unsubscribe"
+              description="When enabled, all event invitations are sent to an email folder named Gathr to prevent spam. Disable this to receive event invitations in your primary inbox."
+              isSelected={!isEmailFolderDisabled}
               onPress={async () => {
                 Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Rigid);
-                setIsIgCreateNotifEnabled(!isIgCreateNotifEnabled);
-                await updateOrg({createPostNotifs: !isIgCreateNotifEnabled});
+                setIsEmailFolderDisabled((curr) => !curr);
+                const isSuccess = await toggleMailRule(user.azureAccessToken!, isEmailFolderDisabled);
+                if (!isSuccess) {
+                  setIsEmailFolderDisabled((curr) => !curr);
+                }
               }}
             />
+        </SettingsGroup>
+        <SettingsGroup heading="Organization">
+          <SettingsToggleItem
+            text="Organization Mode"
+            icon="group"
+            isSelected={!isCreateOptionHidden}
+            description={!isCreateOptionHidden && user.azureAccessToken === null ? "Please connect an Instagram account to edit these settings" : undefined}
+            onPress={async () => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Rigid);
+              setIsCreateOptionHidden(!isCreateOptionHidden);
+              AsyncStorage.setItem("pref_isCreateOptionHidden", String(!isCreateOptionHidden));
+            }}
+          />
+          <Animated.View layout={LinearTransition} className={`overflow-hidden ${isCreateOptionHidden ? "h-0" : "h-auto"}`}>
+            {user.azureAccessToken !== null &&
+              <>
+                <SettingsItem text="Edit Organization" icon="manage-accounts" onPress={() => { router.push("settings/editOrg"); }} />
+                <SettingsToggleItem
+                  text="Instagram Event Reminders"
+                  description="When enabled, subsequent posts to Instagram will prompt a push notification that can be clicked to automatically post to Gathr"
+                  icon="notification-add"
+                  isSelected={isIgCreateNotifEnabled}
+                  onPress={async () => {
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Rigid);
+                    setIsIgCreateNotifEnabled((curr) => !curr);
+                    const isSuccess = await updateOrg({createPostNotifs: !isIgCreateNotifEnabled});
+                    if (!isSuccess) {
+                      setIsIgCreateNotifEnabled((curr) => !curr);
+                    } else {
+                      await auth().currentUser?.getIdToken(true); // force refresh to propagate preference
+                    }
+                  }}
+                />
+              </>
+            }
           </Animated.View>
         </SettingsGroup>
         <SettingsGroup heading="Let's Talk">

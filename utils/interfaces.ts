@@ -38,8 +38,6 @@ export interface GlobalContextProps {
   setIsLoggedIn: React.Dispatch<React.SetStateAction<IsLoggedIn>>;
   user: UserProps;
   setUser: React.Dispatch<React.SetStateAction<UserProps>>;
-  rootLoading: boolean;
-  setRootLoading: React.Dispatch<React.SetStateAction<boolean>>;
   navigationAnimation: StackAnimationTypes;
   setNavigationAnimation: React.Dispatch<React.SetStateAction<StackAnimationTypes>>;
   navigationDismissDisabled: boolean;

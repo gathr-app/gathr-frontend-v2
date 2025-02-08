@@ -55,7 +55,7 @@ export const Dropdown: React.FC<{ defaultText: string, options: string[], select
   );
 };
 
-export const DropdownSet: React.FC<{ choices: string[], placeholderPrefix: string, limit: number, onSelectionChange: (result: [string[], boolean]) => void }> = ({ choices, placeholderPrefix, limit, onSelectionChange }) => {
+export const DropdownSet: React.FC<{ choices: string[], placeholderPrefix: string, limit: number, onSelectionChange: (result: [string[], boolean]) => void, setInitState?: () => Promise<(string | null)[]> }> = ({ choices, placeholderPrefix, limit, onSelectionChange, setInitState }) => {
 
   const [selectedIndices, setSelectedIndices] = useState<(number | null)[]>([null]);
   const uniqueSelections = useMemo(() => {
@@ -104,6 +104,20 @@ export const DropdownSet: React.FC<{ choices: string[], placeholderPrefix: strin
     })
     onSelectionChange([selection, noneAreNull && isUnique]);
   }, [selectedIndices]);
+
+  useEffect(() => {
+    if (setInitState) {
+      setInitState().then((selections) => {
+        setSelectedIndices(
+          selections.map((selection) => {
+            if (selection === null) return null;
+            const idx = choices.indexOf(selection);
+            return idx === -1 ? null : idx;
+          })
+        );
+      });
+    }
+  }, [])
 
   return (
     <View>

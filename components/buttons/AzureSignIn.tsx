@@ -23,7 +23,7 @@ const { colors } = tailwindConfig.theme.extend;
 
 const setupMailFolderAndRule = async (tok: string) => {
   try {
-    // Step 1: Check if the folder exists
+    // Step 1: Check if the "Gathr" folder exists
     let folderResponse = await fetch(`https://graph.microsoft.com/v1.0/me/mailFolders?$filter=displayName eq 'Gathr'`, {
         method: "GET",
         headers: {
@@ -33,6 +33,7 @@ const setupMailFolderAndRule = async (tok: string) => {
     });
     let folderData = await folderResponse.json();
     let folderId = folderData.value.length > 0 ? folderData.value[0].id : null;
+
     // Step 2: Create the folder if it does not exist
     if (!folderId) {
         let createFolderResponse = await fetch(`https://graph.microsoft.com/v1.0/me/mailFolders`, {
@@ -47,27 +48,43 @@ const setupMailFolderAndRule = async (tok: string) => {
         let createdFolder = await createFolderResponse.json();
         folderId = createdFolder.id;
     }
-    // Step 3: Set the inbox rule to move emails into the folder
-    let ruleResponse = await fetch(`https://graph.microsoft.com/v1.0/me/mailFolders/inbox/messageRules`, {
-        method: "POST",
+
+    // Step 3: Check if the rule already exists
+    let rulesResponse = await fetch(`https://graph.microsoft.com/v1.0/me/mailFolders/inbox/messageRules`, {
+        method: "GET",
         headers: {
             "Authorization": `Bearer ${tok}`,
             "Content-Type": "application/json"
-        },
-        body: JSON.stringify({
-          displayName: "Move Event Invites",
-          sequence: 1,
-          conditions: {
-            bodyContains: ["Powered by Gathr"],
-          },
-          actions: { moveToFolder: folderId },
-          isEnabled: true,
-        })
+        }
     });
+
+    let rulesData = await rulesResponse.json();
+    let existingRule = rulesData.value.find((rule: any) => rule.displayName === "Move Event Invites");
+
+    // Step 4: Create the rule only if it does not exist
+    if (!existingRule) {
+        await fetch(`https://graph.microsoft.com/v1.0/me/mailFolders/inbox/messageRules`, {
+            method: "POST",
+            headers: {
+                "Authorization": `Bearer ${tok}`,
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                displayName: "Move Event Invites",
+                sequence: 1,
+                conditions: {
+                    bodyContains: ["Powered by Gathr"],
+                },
+                actions: { moveToFolder: folderId },
+                isEnabled: true,
+            })
+        });
+    }
   } catch (error) {
     handleError(error);
   }
-}
+};
+
 
 const AzureSignIn = () => {
 

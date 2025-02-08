@@ -179,8 +179,7 @@ const Calendar = () => {
           <Text className="text-appPrimary text-3xl font-bold mr-auto">My Events</Text>
           <TouchableOpacity className="bg-appForeground rounded py-1 px-2" onPress={() => {
             setIsDrawerOpen(!isDrawerOpen);
-            CalendarRemoteLoader.azureToken = user.azureAccessToken!;
-            CalendarRemoteLoader.email = user.email;
+            CalendarRemoteLoader.setCredentials(user.email, user.azureAccessToken!);
             if (CalendarRemoteLoader.events.length === 0) {
               loadMoreRemoteEvents();
             }

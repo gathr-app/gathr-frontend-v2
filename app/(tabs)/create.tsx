@@ -30,7 +30,7 @@ const Create = () => {
   const isFocused = useIsFocused();
   const router = useRouter();
   const { setIsCreateOptionHidden, user, setUser } = useGlobalContext(); 
-  const isReadyFromIgAuth = useRef(false);
+  const isReadyFromIgAuth = useRef(false); // whether we should perform some actions on load from ig sign in button
 
   const [postData, setPostData] = useState<IgGathrPostData[]>([]);
   const [igLogoutLoading, setIgLogoutLoading] = useState(false); // show spinner on logout

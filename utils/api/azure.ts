@@ -39,9 +39,8 @@ export const sendInviteEmail = async (method: "create" | "update" | "delete" | "
     if (overrideRecipients === undefined) {
       const attendanceData = await AttendanceCache.fetchAttendanceItem(iCalUid, true);
       allRecipients.push(...attendanceData.accepted);
-      allRecipients.push(...attendanceData.declined);
       allRecipients.push(...attendanceData.tentative);
-      allRecipients.push(...attendanceData.notResponded);
+      allRecipients.push(...attendanceData.notResponded); // note, we do not message declined people
     } else {
       allRecipients.push(...overrideRecipients);
     }
@@ -114,6 +113,40 @@ export const sendAnalyticsMail = async (tok: string, title: string, email: strin
     return true;
   } catch (err) {
     handleError(err);
+    return false;
+  }
+};
+
+export const toggleMailRule = async (tok: string, enable: boolean) : Promise<boolean> => {
+  try {
+    // Fetch all rules
+    let rulesResponse = await fetch(`https://graph.microsoft.com/v1.0/me/mailFolders/inbox/messageRules`, {
+      method: "GET",
+      headers: {
+        "Authorization": `Bearer ${tok}`,
+        "Content-Type": "application/json"
+      }
+    });
+
+    let rulesData = await rulesResponse.json();
+    let existingRule = rulesData.value.find((rule: any) => rule.displayName === "Move Event Invites");
+
+    if (existingRule) {
+      // Update the rule's isEnabled status
+      await fetch(`https://graph.microsoft.com/v1.0/me/mailFolders/inbox/messageRules/${existingRule.id}`, {
+        method: "PATCH",
+        headers: {
+          "Authorization": `Bearer ${tok}`,
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({ isEnabled: enable })
+      });
+    } else {
+      throw new Error("Could not find Message Rule");
+    }
+    return true;
+  } catch (error) {
+    handleError(error);
     return false;
   }
 };

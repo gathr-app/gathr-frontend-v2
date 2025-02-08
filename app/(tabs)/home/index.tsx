@@ -98,7 +98,6 @@ const Home: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHomePa
   }, []);
 
   useEffect(() => {
-    InstagramProfileCache.setEmail(user.email); // set email on mount
     loadPosts(); // initial post load on mount
     // if we are on an org page, then we need to retrieve whether we are a member or not (this is cached)
     filterTypeState === "_org" && InstagramProfileCache.getProfileById(filterKeyState).then((profile) => {

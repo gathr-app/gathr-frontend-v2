@@ -91,6 +91,11 @@ export class CalendarRemoteLoader {
   static firestore = getFirestore();
   static email = "";
 
+  static setCredentials = (email: string, tok: string) => {
+    this.email = email;
+    this.azureToken = tok;
+  }
+
   static loadEvents = async () => {
     if (this.noMoreLeft || this.isLoading) return;
     this.isLoading = true;
@@ -124,7 +129,6 @@ export class CalendarRemoteLoader {
         }
         newEventPromises.push(new Promise((res) => {
           const eventId = event.uid?.split("@getgathr.app")?.[0];
-          console.log(eventId);
           AttendanceCache.getAttendanceStatusForEmail(eventId, this.email, true).then((attendanceStatus) => {
             res({
               idx, val: {
@@ -171,7 +175,6 @@ export const findEventFromAzure = async (tok: string, startDate: Date, endDate: 
       throw new Error("Failed to fetch events");
     }
     const data = await response.json();
-    console.log(data)
     const fetchedEvents = data.value ?? [];
     const targetEvt = fetchedEvents.find((evt: any) => evt.uid?.split("@getgathr.app")?.[0] === verifyUid);
     if (!targetEvt) {

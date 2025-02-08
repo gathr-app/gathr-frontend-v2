@@ -202,7 +202,7 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, tit
             <View className="rounded-full p-2 mr-3 mt-3 flex-row items-center bg-appBackground2/20">
               <Icon
                 color={isExpired.current ? colors.appSecondary : attendanceStatusText[attendanceStatusState][1]}
-                name={attendanceStatusText[attendanceStatusState][2]}
+                name={isExpired.current ? "event-busy" : attendanceStatusText[attendanceStatusState][2]}
                 size={25}
                 type="material"
               />
