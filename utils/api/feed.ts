@@ -97,10 +97,9 @@ export class GathrPostLoader {
         ]);
         if (!attendanceStatus) throw new Error("Failed to retrieve attendance status")
         if (!profileCache) throw new Error("Failed to retrieve profile");
-        return { idx, docId: doc.id, profileCache, postData, attendanceStatus };
+        return { docId: doc.id, profileCache, postData, attendanceStatus };
       });
       const postItems = await Promise.all(postPromises);
-      postItems.sort((a, b) => a.idx - b.idx);
       this.lastDate = postItems[postItems.length - 1].postData.createdAt!;
       const newPosts: BasePostExternalProps[] = postItems.map((postItem) => ({
         profileCache: postItem.profileCache,

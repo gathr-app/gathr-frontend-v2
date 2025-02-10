@@ -113,7 +113,7 @@ const CreatePostFromIg = () => {
           }}
         >
           <CreateUpdateDeletePost textInputsDisabled={isScrolling} isCreateUpdateMode={true} />
-          <Analytics attendanceItem={attendanceItem} title={gathrPostData?.title ?? ""} />
+          <Analytics attendanceItem={attendanceItem!} title={gathrPostData?.title ?? ""} />
           <CreateUpdateDeletePost textInputsDisabled={isScrolling} isCreateUpdateMode={false} />
         </PagerView>
       </View>

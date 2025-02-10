@@ -29,6 +29,18 @@ export const saveFormResponsesManual = async (formId: string): Promise<boolean> 
   }
 };
 
+export const getNamesForEmails = async (emails: string[]): Promise<string[] | null> => {
+  const functions = getFunctions();
+  const getNamesForEmailsFunc = httpsCallable(functions, "getNamesForEmails");
+  try {
+    const res = await getNamesForEmailsFunc({ emails });
+    return res.data as string[];
+  } catch (error) {
+    handleError(error);
+    return null;
+  }
+};
+
 export class JoinedOrgLoader {
   static orgs: IgProfileCacheItem[] = [];
   static orgIds: string[] = [];

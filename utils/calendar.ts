@@ -119,36 +119,32 @@ export class CalendarRemoteLoader {
       const data = await response.json();
       const fetchedEvents = data.value ?? [];
 
-      const newEventPromises: Promise<{ idx: number, val: string | RemoteEventItem }>[] = [];
+      const newEventPromises: Promise<string | RemoteEventItem>[] = [];
       fetchedEvents.forEach((event: any, idx: number) => {
         const start = new Date(`${event.start.dateTime}Z`);
         const newLocaleString = start.toLocaleDateString("en-US", { year: "numeric", month: "long" });
         if (newLocaleString !== this.lastLocalString) {
-          newEventPromises.push(Promise.resolve({ idx, val: newLocaleString }));
+          newEventPromises.push(Promise.resolve(newLocaleString));
           this.lastLocalString = newLocaleString;
         }
         newEventPromises.push(new Promise((res) => {
           const eventId = event.uid?.split("@getgathr.app")?.[0];
           AttendanceCache.getAttendanceStatusForEmail(eventId, this.email, true).then((attendanceStatus) => {
             res({
-              idx, val: {
-                title: event.subject ?? "",
-                location: event.location?.displayName ?? "",
-                start: start,
-                end: new Date(`${event.end.dateTime}Z`),
-                id: event.id,
-                docId: eventId,
-                attendanceStatus: attendanceStatus ?? "notResponded",
-                isCancelled: event.isCancelled,
-              }
+              title: event.subject ?? "",
+              location: event.location?.displayName ?? "",
+              start: start,
+              end: new Date(`${event.end.dateTime}Z`),
+              id: event.id,
+              docId: eventId,
+              attendanceStatus: attendanceStatus ?? "notResponded",
+              isCancelled: event.isCancelled,
             });
           });
         }));
       });
       const newEvents = await Promise.all(newEventPromises);
-      newEvents.sort((a, b) => a.idx - b.idx);
-      const sortedNewEvents = newEvents.map((evt) => evt.val);
-      this.events = [...this.events, ...sortedNewEvents];
+      this.events = [...this.events, ...newEvents];
       this.nextLink = data["@odata.nextLink"] ?? null;
       if (!this.nextLink) this.noMoreLeft = true;
     } catch (error) {

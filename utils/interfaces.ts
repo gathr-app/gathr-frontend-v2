@@ -197,3 +197,8 @@ export interface AttendanceItem {
   notResponded: string[];
   formId: string;
 }
+
+export interface ShowedUpItem {
+  email: string;
+  timestamp: Date;
+}
