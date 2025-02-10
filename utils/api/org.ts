@@ -17,6 +17,18 @@ export const updateOrg = async (obj: {[key: string]: any }): Promise<boolean> =>
   }
 };
 
+export const saveFormResponsesManual = async (formId: string): Promise<boolean> => {
+  const functions = getFunctions();
+  const saveFormResponsesManualFunc = httpsCallable(functions, "saveFormResponsesManual");
+  try {
+    await saveFormResponsesManualFunc({ formId });
+    return true;
+  } catch (error) {
+    handleError(error);
+    return false;
+  }
+};
+
 export class JoinedOrgLoader {
   static orgs: IgProfileCacheItem[] = [];
   static orgIds: string[] = [];

@@ -112,9 +112,9 @@ const CreatePostFromIg = () => {
             slideAnimationOffset.setValue(e.nativeEvent.position + e.nativeEvent.offset);
           }}
         >
-          <CreateUpdateDeletePost textInputsDisabled={isScrolling} isUpdateMode={true} />
+          <CreateUpdateDeletePost textInputsDisabled={isScrolling} isCreateUpdateMode={true} />
           <Analytics attendanceItem={attendanceItem} title={gathrPostData?.title ?? ""} />
-          <CreateUpdateDeletePost textInputsDisabled={isScrolling} isUpdateMode={false} />
+          <CreateUpdateDeletePost textInputsDisabled={isScrolling} isCreateUpdateMode={false} />
         </PagerView>
       </View>
     </FixedSafeAreaView>

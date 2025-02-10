@@ -8,8 +8,9 @@ import { InstagramMemberListCache } from "@/utils/cache";
 import { useGlobalContext } from "@/app/_layout";
 import { sendAnalyticsMail } from "@/utils/api/azure";
 import { showAlert } from "@/utils/helpers";
+import { saveFormResponsesManual } from "@/utils/api/org";
 
-interface AttendancePerson {
+interface RSVPPerson {
   attendanceStatus: AttendanceStatus;
   email: string;
   isMember: boolean;
@@ -26,7 +27,7 @@ const attendanceTextMappings = {
 const Analytics: React.FC<{ attendanceItem: AttendanceItem | null, title: string }> = ({ attendanceItem, title  }) => {
 
   const [attendanceList, setAttendanceList] = useState<{
-    list: AttendancePerson[],
+    list: RSVPPerson[],
     accepted: number,
     declined: number,
     tentative: number,
@@ -50,7 +51,7 @@ const Analytics: React.FC<{ attendanceItem: AttendanceItem | null, title: string
       }
       const memberList = await InstagramMemberListCache.getMemberList();
       const memberSet = new Set(memberList);
-      const newList: AttendancePerson[] = [];
+      const newList: RSVPPerson[] = [];
       csvContent.current = "Email,Attendance Status,Member Status\n";
       const addToList = (arr: string[], attendanceStatus: AttendanceStatus) => {
         newList.push(...arr.map((email) => {
@@ -84,7 +85,7 @@ const Analytics: React.FC<{ attendanceItem: AttendanceItem | null, title: string
   );
   return (
     <ScrollView>
-      <View className="flex-row mx-2 mb-4 mt-2">
+       <View className="flex-row mx-2 mb-4 mt-2">
         <View className="mr-2">
           <Text className="text-appSecondary italic">{`Accepted: ${attendanceList.accepted}`}</Text>
           <Text className="text-appSecondary italic">{`Declined: ${attendanceList.declined}`}</Text>

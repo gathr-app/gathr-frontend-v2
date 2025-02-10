@@ -126,7 +126,7 @@ export class GathrPostLoader {
   };
 };
 
-export const createOrUpdatePost = async (method: "create" | "update", igId: string, title: string, description: string | null, imageUrls: string[], startDate: number, endDate: number, location: string, tags: string[], permalink: string): Promise<string> => {
+export const createOrUpdatePost = async (method: "create" | "update", igId: string, title: string, description: string | null, imageUrls: string[], startDate: number, endDate: number, location: string, tags: string[], permalink: string): Promise<string | null> => {
   const functions = getFunctions();
   const createUpdatePostFunc = httpsCallable(functions, `${method}Post`);
   try {
@@ -134,18 +134,18 @@ export const createOrUpdatePost = async (method: "create" | "update", igId: stri
     return res.data;
   } catch (error) {
     handleError(error);
-    return "";
+    return null;
   }
 };
 
-export const deletePost = async (igId: string): Promise<string> => {
+export const deletePost = async (igId: string): Promise<boolean> => {
   const functions = getFunctions();
   const deletePostFunc = httpsCallable(functions, "deletePost");
   try {
-    const res = await deletePostFunc({ igId }) as { data: string };
-    return res.data;
+    await deletePostFunc({ igId }) as { data: string };
+    return true;
   } catch (error) {
     handleError(error);
-    return "";
+    return false;
   }
 }

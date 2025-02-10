@@ -8,7 +8,7 @@ import { IgPostLoader } from "@/utils/api/instagram";
 import { TagsPill } from "../interestsPill";
 import { tags } from "@/utils/constants";
 import { useRouter } from "expo-router";
-import { IgGathrPostData } from "@/utils/interfaces";
+import { AttendanceItem, IgGathrPostData } from "@/utils/interfaces";
 import { useGlobalContext } from "@/app/_layout";
 import { GlobalData } from "@/utils/globalData";
 import { AttendanceCache, InstagramMemberListCache } from "@/utils/cache";
@@ -20,7 +20,7 @@ import * as Haptics from "expo-haptics";
 const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
 
-const CreateUpdateDeletePost: React.FC<{ isUpdateMode: boolean, textInputsDisabled: boolean }> = ({ isUpdateMode, textInputsDisabled }) => {
+const CreateUpdateDeletePost: React.FC<{ isCreateUpdateMode: boolean, textInputsDisabled: boolean }> = ({ isCreateUpdateMode: isUpdateMode, textInputsDisabled }) => {
 
   const now = useRef(new Date()).current;
   const { navigationDismissDisabled, setNavigationDismissDisabled, user } = useGlobalContext();
@@ -169,10 +169,16 @@ const CreateUpdateDeletePost: React.FC<{ isUpdateMode: boolean, textInputsDisabl
               const selectedTags = tags.filter((_, idx) => tagSelectionState[idx]);
               const newRsvpCount = postData.gathrPostData?.rsvpCount ?? 0;
               const newIcalSequence = (postData.gathrPostData?.iCalSequence ?? 0) + 1;
-              const memberList = await InstagramMemberListCache.getMemberList();
               const iCalUid = await createOrUpdatePost(gathrPostData === null ? "create" : "update", igId, eventTitle, igCaption, igMediaUrls, startDate.getTime(), endDate.getTime(), location, selectedTags, igPermalink);
-              if (iCalUid === "") return;
+              if (iCalUid === null) return;
               await sendInviteEmail(gathrPostData === null ? "create" : "update", user.azureAccessToken, user.igUsername!, user.igUserId!, eventTitle, igCaption, startDate, endDate, location, igMediaUrls[0], iCalUid, newIcalSequence, updateMessage);
+              console.log(1)
+              let newattendanceItem: AttendanceItem | null = postData.attendanceItem;
+              if (gathrPostData === null) {
+                console.log(2)
+                newattendanceItem = await AttendanceCache.fetchAttendanceItem(iCalUid, true);
+                console.log(newattendanceItem)
+              }
               const newPosts: IgGathrPostData[] = IgPostLoader.postData.map((post) => {
                 if (post.igPostData.igId === igId) {
                   return {
@@ -192,7 +198,7 @@ const CreateUpdateDeletePost: React.FC<{ isUpdateMode: boolean, textInputsDisabl
                       iCalSequence: newIcalSequence,
                       iCalUid: iCalUid,
                     },
-                    attendanceItem: post.attendanceItem,
+                    attendanceItem: newattendanceItem,
                   }
                 }
                 return post;
@@ -214,8 +220,8 @@ const CreateUpdateDeletePost: React.FC<{ isUpdateMode: boolean, textInputsDisabl
                       const newIcalSequence = (postData.gathrPostData?.iCalSequence ?? 0) + 1;
                       const attendanceItem = await AttendanceCache.fetchAttendanceItem(postData.gathrPostData!.iCalUid, true);
                       const memberList = [...attendanceItem.accepted, ...attendanceItem.declined, ...attendanceItem.tentative, ...attendanceItem.notResponded];
-                      const iCalUidCheck = await deletePost(igId);
-                      if (iCalUidCheck === "") return;
+                      const isSuccess = await deletePost(igId);
+                      if (!isSuccess) return;
                       await sendInviteEmail("delete", user.azureAccessToken, user.igUsername!, user.igUserId!, eventTitle, igCaption, startDate, endDate, location, igMediaUrls[0], postData.gathrPostData!.iCalUid, newIcalSequence, updateMessage, memberList);
                       const newPosts: IgGathrPostData[] = IgPostLoader.postData.map((post) => {
                         if (post.igPostData.igId === igId) {

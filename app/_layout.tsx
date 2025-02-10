@@ -9,7 +9,6 @@ import { NotifierWrapper } from "react-native-notifier";
 import { configureReanimatedLogger, ReanimatedLogLevel } from "react-native-reanimated";
 import messaging, { FirebaseMessagingTypes } from "@react-native-firebase/messaging";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import * as Font from "expo-font";
 
 import "@/utils/interopCssHelper";
 import "../global.css";
@@ -131,9 +130,8 @@ const RootLayout: React.FC = () => {
       };
     }
     const onAppStart = async () => {
-      const [isLoggedIn, _, __] = await Promise.all([
+      const [isLoggedIn, _] = await Promise.all([
         prepareAuth(),
-        Font.loadAsync("MABlackItalic", require("@/assets/fonts/MontserratAlternates-BlackItalic.ttf")),
         new Promise((res) => setTimeout(res, 1000))
       ]);
       if (isLoggedIn !== null) {

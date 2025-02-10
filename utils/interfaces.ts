@@ -195,4 +195,5 @@ export interface AttendanceItem {
   declined: string[];
   tentative: string[];
   notResponded: string[];
+  formId: string;
 }
