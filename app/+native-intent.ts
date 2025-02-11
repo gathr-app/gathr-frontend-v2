@@ -20,7 +20,6 @@ export const redirectSystemPath = ({
     return "/";
   }
   const destination = path.slice(12);
-  console.log(initial)
   if (initial) {
     return `/?destination=${encodeURIComponent(destination)}`;
   } else {

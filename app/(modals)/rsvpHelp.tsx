@@ -20,7 +20,7 @@ import { createOrUpdatePost, deletePost } from "@/utils/api/feed";
 import { IgPostLoader } from "@/utils/api/instagram";
 import { sendInviteEmail } from "@/utils/api/azure";
 import { InstagramMemberListCache, InstagramProfileCache } from "@/utils/cache";
-import CreateUpdateDeletePost from "@/components/createPostTabs/createUpdateDelete";
+import CreateUpdatePost from "@/components/createPostTabs/createUpdate";
 import Analytics from "@/components/createPostTabs/analytics";
 import { DismissHeader } from "@/components/header";
 

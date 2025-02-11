@@ -1,0 +1,248 @@
+import { View, Text, TextInput, ScrollView, Alert, TouchableOpacity, Switch } from "react-native";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { Image } from "expo-image";
+import { FixedSafeAreaView } from "../fixedSafeAreaView";
+import DateTimePicker, { DateTimePickerEvent } from "@react-native-community/datetimepicker";
+import PossiblyDisabledButton from "../buttons/PossiblyDisabledButton";
+import { IgPostLoader } from "@/utils/api/instagram";
+import { TagsPill } from "../interestsPill";
+import { tags } from "@/utils/constants";
+import { useRouter } from "expo-router";
+import { AttendanceItem, IgGathrPostData } from "@/utils/interfaces";
+import { useGlobalContext } from "@/app/_layout";
+import { GlobalData } from "@/utils/globalData";
+import { AttendanceCache, InstagramMemberListCache } from "@/utils/cache";
+import { createOrUpdatePost, deletePost } from "@/utils/api/feed";
+import { sendInviteEmail } from "@/utils/api/azure";
+import * as Haptics from "expo-haptics";
+import { Icon } from "@rneui/themed";
+
+
+const tailwindConfig = require("@/tailwind.config");
+const { colors } = tailwindConfig.theme.extend;
+
+const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean }> = ({ textInputsDisabled }) => {
+
+  const now = useRef(new Date()).current;
+  const { navigationDismissDisabled, setNavigationDismissDisabled, user } = useGlobalContext();
+  const igUserId = user.igUserId!;
+  const postData = GlobalData.postData!;
+  const { igPostData, gathrPostData } = postData;
+  const { igId, igCaption, igMediaUrls, igPermalink } = igPostData;
+
+  const router = useRouter();
+
+  const [eventTitle, setEventTitle] = useState(gathrPostData?.title ?? "");
+  const [location, setLocation] = useState(gathrPostData?.location ?? "");
+  const [updateMessage, setUpdateMessage] = useState("");
+  const [startDate, setStartDate] = useState(gathrPostData?.startDate ? new Date(gathrPostData.startDate) : new Date());
+  const [endDate, setEndDate] = useState(gathrPostData?.endDate ? new Date(gathrPostData.endDate) : new Date());
+  const [tagSelectionState, setTagSelectionState] = useState<boolean[]>((() => {
+    if (gathrPostData?.tags) {
+      const selectedTagSet = new Set(gathrPostData.tags);
+      return tags.map((tag) => selectedTagSet.has(tag));
+    }
+    return Array(tags.length).fill(false);
+  })());
+  const [oneTapAttendanceEnabled, setOneTapAttendanceEnabled] = useState(true);
+  const [paymentData, setPaymentData] = useState<{username: string; amount: number} | null>(null);
+
+  const isPostButtonDisabled = useMemo(() => eventTitle.trim().length === 0 || location.trim().length === 0, [eventTitle, location]);
+  const isCreating = gathrPostData === null;
+
+  useEffect(() => {
+    const minEndDate = new Date(startDate.getTime() + 15 * 60 * 1000)
+    if (endDate < minEndDate) {
+      setEndDate(minEndDate);
+    }
+  }, [startDate, endDate]);
+
+  const setDate = (setDateState: React.Dispatch<React.SetStateAction<Date>>, event: DateTimePickerEvent, date: Date | undefined) => {
+    if (date !== undefined) {
+      setDateState(date);
+    }
+  };
+
+  return (
+    <>
+      <ScrollView>
+        <View className="flex-row items-end p-4">
+          <Image
+            className="rounded-md mr-4"
+            source={{
+              uri: igMediaUrls[0],
+            }}
+            style={{ width: 70, height: 70 }}
+          />
+          <View className="flex-1">
+            <Text className="text-appPrimary text-xl font-bold my-1">Event Title:</Text>
+            <TextInput
+              className="bg-appBackground2 rounded text-appPrimary justify-center p-2"
+              placeholder="GBM #1"
+              value={eventTitle}
+              onChangeText={setEventTitle}
+              maxLength={100}
+              placeholderTextColor={colors.appSecondary}
+              editable={!textInputsDisabled}
+            />
+          </View>
+        </View>
+        <View className="flex-row items-center justify-between px-4 mb-2">
+          <Text className="text-appPrimary text-lg">Start Date:</Text>
+          <DateTimePicker
+            value={startDate}
+            onChange={(event, date) => { setDate(setStartDate, event, date); }}
+            mode="datetime"
+            accentColor={colors.appForeground}
+            themeVariant="dark"
+            //minimumDate={now}
+          />
+        </View>
+        <View className="flex-row items-center justify-between px-4 mb-4">
+          <Text className="text-appPrimary text-lg">End Date:</Text>
+          <DateTimePicker
+            value={endDate}
+            onChange={(event, date) => { setDate(setEndDate, event, date); }}
+            mode="datetime"
+            accentColor={colors.appForeground}
+            themeVariant="dark"
+            minimumDate={startDate}
+            style={{ paddingHorizontal: 20 }} // workaround https://github.com/react-native-datetimepicker/datetimepicker/issues/881
+          />
+        </View>
+        <View className="flex-row items-center justify-between px-4 mb-4">
+          <Text className="text-appPrimary text-lg mr-3">Location:</Text>
+          <View className="flex-1">
+            <TextInput
+              className="bg-appBackground2 rounded text-appPrimary justify-center p-2"
+              placeholder="Reitz G123"
+              value={location}
+              onChangeText={setLocation}
+              maxLength={100}
+              placeholderTextColor={colors.appSecondary}
+              editable={!textInputsDisabled}
+            />
+          </View>
+        </View>
+        {gathrPostData !== null &&
+          <View className="px-4 mb-3">
+            <Text className="text-appPrimary text-lg mb-1">Update Message:</Text>
+            <TextInput
+              multiline
+              className="bg-appBackground2 rounded text-appPrimary justify-center p-2 h-24"
+              placeholder="Event postponed to tomorrow..."
+              value={updateMessage}
+              onChangeText={setUpdateMessage}
+              maxLength={1000}
+              placeholderTextColor={colors.appSecondary}
+              editable={!textInputsDisabled}
+            />
+          </View>
+        }
+        <View className="px-4 flex-1 mb-2">
+          <Text className="text-appPrimary text-lg">Interests:</Text>
+          <View className="flex-row flex-wrap">
+            {tags.map((tag, idx) => <TagsPill key={idx} idx={idx} isSelected={tagSelectionState[idx]} text={tag} setSelection={setTagSelectionState} />)}
+          </View>
+        </View>
+        <View className="flex-row px-4 items-center mb-2">
+          <View className="mr-auto">
+            <Text className="text-appPrimary text-lg mb-[-0.25rem]">One-Tap Sign In</Text>
+            <Text className="text-appSecondary italic text-sm" onPress={() => {
+              Alert.alert("", "When enabed, users with Gathr installed can scan your attendance QR code to automatically check into your event. Those without the app installed will automatically be sent to a Google Form that we create for you. In either case, responses will be tracked automatically and aggregated over the semester.\nHowever, if you need to collect additional information apart from name and email at the time of checking in, it may be advisable to disable this option so that everyone is directed to your Google Form.",
+                [{ text: "Got It", style: "cancel" }],
+                { cancelable: true }
+              );
+            }}>Learn More</Text>
+          </View>
+          <Switch
+            value={oneTapAttendanceEnabled}
+            onChange={() => { setOneTapAttendanceEnabled(!oneTapAttendanceEnabled); }}
+            trackColor={{true: colors.appForeground, false: colors.appBackground2}}
+          />
+        </View>
+        <View className="flex-row px-4 items-center mb-2">
+          <View className="mr-auto">
+            <Text className="text-appPrimary text-lg mb-[-0.25rem]">Request Payment</Text>
+            <Text className="text-appSecondary italic text-sm" onPress={() => {
+              Alert.alert("", "When enabed, users who RSVP \"Going\" will receive a push notification informing them to pay the amount specified via Venmo. They can click this to directly be taken to the Venmo app with your username and amount conveniently pre-filled!\nNote that, due to the nature of how Venmo operates, we cannot track if the payment is completed.",
+                [{ text: "Got It", style: "cancel" }],
+                { cancelable: true }
+              );
+            }}>Learn More</Text>
+          </View>
+          <Switch
+            value={oneTapAttendanceEnabled}
+            onChange={() => { setOneTapAttendanceEnabled(!oneTapAttendanceEnabled); }}
+            trackColor={{true: colors.appForeground, false: colors.appBackground2}}
+          />
+        </View>
+      </ScrollView>
+      <View className="w-full">
+        <PossiblyDisabledButton
+          isDanger={false}
+          disabled={isPostButtonDisabled || navigationDismissDisabled || (
+            !isCreating && (
+              eventTitle === gathrPostData.title &&
+              startDate.getTime() === gathrPostData.startDate &&
+              endDate.getTime() === gathrPostData.endDate &&
+              location === gathrPostData.location
+            )
+          )}
+          text={isCreating ? "Post" : "Update"}
+          action={async () => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
+            if (startDate < now) {
+              Alert.alert("Invalid Start Date", "Start Date cannot be in the past.",
+                [{ text: "Got It", style: "cancel" }],
+                { cancelable: true }
+              );
+              return;
+            }
+            setNavigationDismissDisabled(true);
+            const selectedTags = tags.filter((_, idx) => tagSelectionState[idx]);
+            const newRsvpCount = postData.gathrPostData?.rsvpCount ?? 0;
+            const newIcalSequence = (postData.gathrPostData?.iCalSequence ?? 0) + 1;
+            const iCalUid = await createOrUpdatePost(isCreating ? "create" : "update", igId, eventTitle, igCaption, igMediaUrls, startDate.getTime(), endDate.getTime(), location, selectedTags, igPermalink);
+            if (iCalUid === null) return;
+            await sendInviteEmail(isCreating ? "create" : "update", user.azureAccessToken, user.igUsername!, user.igUserId!, eventTitle, igCaption, startDate, endDate, location, igMediaUrls[0], iCalUid, newIcalSequence, updateMessage);
+            let newattendanceItem: AttendanceItem | null = postData.attendanceItem;
+            if (isCreating) {
+              newattendanceItem = await AttendanceCache.fetchAttendanceItem(iCalUid, true);
+            }
+            const newPosts: IgGathrPostData[] = IgPostLoader.postData.map((post) => {
+              if (post.igPostData.igId === igId) {
+                return {
+                  igPostData: post.igPostData,
+                  gathrPostData: {
+                    igMediaId: igId,
+                    igUserId: igUserId,
+                    title: eventTitle,
+                    description: igCaption,
+                    imageUrls: igMediaUrls,
+                    startDate: startDate.getTime(),
+                    endDate: endDate.getTime(),
+                    location: location,
+                    tags: selectedTags,
+                    permalink: igPermalink,
+                    rsvpCount: newRsvpCount,
+                    iCalSequence: newIcalSequence,
+                    iCalUid: iCalUid,
+                  },
+                  attendanceItem: newattendanceItem,
+                }
+              }
+              return post;
+            });
+            IgPostLoader.postData = newPosts;
+            GlobalData.writePostFlag = isCreating ? "create" : "update";
+            router.dismiss();
+            setNavigationDismissDisabled(false);
+          }}
+        />
+      </View>
+    </>
+  )
+}
+
+export default CreateUpdatePost;
