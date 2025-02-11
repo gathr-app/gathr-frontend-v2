@@ -20,7 +20,8 @@ import { createOrUpdatePost, deletePost } from "@/utils/api/feed";
 import { IgPostLoader } from "@/utils/api/instagram";
 import { sendInviteEmail } from "@/utils/api/azure";
 import { InstagramMemberListCache, InstagramProfileCache } from "@/utils/cache";
-import CreateUpdateDeletePost from "@/components/createPostTabs/createUpdateDelete";
+import CreateUpdatePost from "@/components/createPostTabs/createUpdate";
+import DeletePost from "@/components/createPostTabs/delete";
 import Analytics from "@/components/createPostTabs/analytics";
 
 const tailwindConfig = require("@/tailwind.config");
@@ -112,9 +113,9 @@ const CreatePostFromIg = () => {
             slideAnimationOffset.setValue(e.nativeEvent.position + e.nativeEvent.offset);
           }}
         >
-          <CreateUpdateDeletePost textInputsDisabled={isScrolling} isUpdateMode={true} />
-          <Analytics attendanceItem={attendanceItem} title={gathrPostData?.title ?? ""} />
-          <CreateUpdateDeletePost textInputsDisabled={isScrolling} isUpdateMode={false} />
+          <CreateUpdatePost textInputsDisabled={isScrolling} />
+          <Analytics attendanceItem={attendanceItem!} title={gathrPostData?.title ?? ""} />
+          <DeletePost textInputsDisabled={isScrolling} />
         </PagerView>
       </View>
     </FixedSafeAreaView>

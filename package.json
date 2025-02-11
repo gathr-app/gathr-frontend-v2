@@ -54,7 +54,8 @@
     "react-native-toast-message": "^2.2.1",
     "typescript": "^5.7.2",
     "@react-native-firebase/messaging": "21.6.1",
-    "expo-font": "~13.0.3"
+    "expo-font": "~13.0.3",
+    "expo-splash-screen": "~0.29.21"
   },
   "devDependencies": {
     "@babel/core": "^7.24.3",

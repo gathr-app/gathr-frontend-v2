@@ -195,4 +195,10 @@ export interface AttendanceItem {
   declined: string[];
   tentative: string[];
   notResponded: string[];
+  formId: string;
+}
+
+export interface ShowedUpItem {
+  email: string;
+  timestamp: Date;
 }

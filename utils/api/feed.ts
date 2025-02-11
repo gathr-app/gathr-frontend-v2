@@ -97,10 +97,9 @@ export class GathrPostLoader {
         ]);
         if (!attendanceStatus) throw new Error("Failed to retrieve attendance status")
         if (!profileCache) throw new Error("Failed to retrieve profile");
-        return { idx, docId: doc.id, profileCache, postData, attendanceStatus };
+        return { docId: doc.id, profileCache, postData, attendanceStatus };
       });
       const postItems = await Promise.all(postPromises);
-      postItems.sort((a, b) => a.idx - b.idx);
       this.lastDate = postItems[postItems.length - 1].postData.createdAt!;
       const newPosts: BasePostExternalProps[] = postItems.map((postItem) => ({
         profileCache: postItem.profileCache,
@@ -126,7 +125,7 @@ export class GathrPostLoader {
   };
 };
 
-export const createOrUpdatePost = async (method: "create" | "update", igId: string, title: string, description: string | null, imageUrls: string[], startDate: number, endDate: number, location: string, tags: string[], permalink: string): Promise<string> => {
+export const createOrUpdatePost = async (method: "create" | "update", igId: string, title: string, description: string | null, imageUrls: string[], startDate: number, endDate: number, location: string, tags: string[], permalink: string): Promise<string | null> => {
   const functions = getFunctions();
   const createUpdatePostFunc = httpsCallable(functions, `${method}Post`);
   try {
@@ -134,18 +133,18 @@ export const createOrUpdatePost = async (method: "create" | "update", igId: stri
     return res.data;
   } catch (error) {
     handleError(error);
-    return "";
+    return null;
   }
 };
 
-export const deletePost = async (igId: string): Promise<string> => {
+export const deletePost = async (igId: string): Promise<boolean> => {
   const functions = getFunctions();
   const deletePostFunc = httpsCallable(functions, "deletePost");
   try {
-    const res = await deletePostFunc({ igId }) as { data: string };
-    return res.data;
+    await deletePostFunc({ igId }) as { data: string };
+    return true;
   } catch (error) {
     handleError(error);
-    return "";
+    return false;
   }
 }

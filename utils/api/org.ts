@@ -17,6 +17,30 @@ export const updateOrg = async (obj: {[key: string]: any }): Promise<boolean> =>
   }
 };
 
+export const saveFormResponsesManual = async (formId: string): Promise<boolean> => {
+  const functions = getFunctions();
+  const saveFormResponsesManualFunc = httpsCallable(functions, "saveFormResponsesManual");
+  try {
+    await saveFormResponsesManualFunc({ formId });
+    return true;
+  } catch (error) {
+    handleError(error);
+    return false;
+  }
+};
+
+export const getNamesForEmails = async (emails: string[]): Promise<string[] | null> => {
+  const functions = getFunctions();
+  const getNamesForEmailsFunc = httpsCallable(functions, "getNamesForEmails");
+  try {
+    const res = await getNamesForEmailsFunc({ emails });
+    return res.data as string[];
+  } catch (error) {
+    handleError(error);
+    return null;
+  }
+};
+
 export class JoinedOrgLoader {
   static orgs: IgProfileCacheItem[] = [];
   static orgIds: string[] = [];

@@ -1,5 +1,5 @@
 import { FieldPath, FieldValue, getFirestore } from "@react-native-firebase/firestore";
-import { AttendanceItem, AttendanceStatus, IgGathrPostData, IgProfileCacheItem } from "./interfaces";
+import { AttendanceItem, AttendanceStatus, IgGathrPostData, IgProfileCacheItem, ShowedUpItem } from "./interfaces";
 import { handleError } from "./helpers";
 
 export class InstagramProfileCache {
@@ -114,7 +114,8 @@ export class InstagramMemberListCache {
 
 export class AttendanceCache {
   private static firestore = getFirestore();
-  static attendances: {[key: string]: AttendanceItem} = {};
+  static attendances: { [key: string]: AttendanceItem } = {};
+  static showedUp: { [key: string]: ShowedUpItem[] } = {};
 
   static fetchAttendanceItem = async (id: string, forceRefresh?: boolean) => {
     if (!forceRefresh && this.attendances.hasOwnProperty(id)) {
@@ -152,4 +153,29 @@ export class AttendanceCache {
     }
     this.attendances[id][newStatus].push(email);
   }
+
+  static getShowedUp = async (formId: string, forceRefresh?: boolean): Promise<ShowedUpItem[] | null> => {
+    try {
+      if (!forceRefresh && this.showedUp.hasOwnProperty(formId)) {
+        return this.showedUp[formId];
+      }
+      const snapshot = await this.firestore
+        .collection("formResponses")
+        .where("formId", "==", formId)
+        .orderBy("createdAt", "desc")
+        .get();
+      const resp: ShowedUpItem[] = snapshot.docs.map((doc) => {
+        const data = doc.data();
+        return {
+          email: data.email,
+          timestamp: data.createdAt,
+        };
+      });
+      this.showedUp[formId] = resp;
+      return resp;
+    } catch (error) {
+      handleError(error);
+      return null;
+    }
+   }
 };

@@ -52,6 +52,13 @@
           }
         }
       ],
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash.png",
+          "backgroundColor": "#000000"
+        }
+      ],
       "expo-secure-store",
       "expo-font"
     ],

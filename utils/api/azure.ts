@@ -100,8 +100,8 @@ export const sendAnalyticsMail = async (tok: string, title: string, email: strin
             {
               "@odata.type": "#microsoft.graph.fileAttachment",
               name: `${title.toLowerCase().replaceAll(" ", "-")}.csv`,
-              contentType: "text/csv",
-              contentBytes: Buffer.from(csvContent).toString("base64"),
+              contentType: "text/csv; charset=utf-8",
+              contentBytes: Buffer.from("\uFEFF" + csvContent).toString("base64"), // byte order mark uFEFF prevents whitespace from getting garbled
             },
           ],
         },
