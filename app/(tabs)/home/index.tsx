@@ -3,13 +3,14 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Easing } from "react-native-reanimated";
 import { Zoomable } from "@likashefqet/react-native-image-zoom";
 import ContextMenu from "react-native-context-menu-view";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { Icon } from "@rneui/themed";
 import { Image } from "expo-image";
 import { ViewToken } from "react-native";
 import { FlatList } from "react-native-gesture-handler";
 import * as Haptics from "expo-haptics";
 import messaging from "@react-native-firebase/messaging";
+import * as WebBrowser from "expo-web-browser";
 
 import { FixedSafeAreaView } from "@/components/fixedSafeAreaView";
 import BasePost from "@/components/post/basePost";
@@ -17,7 +18,7 @@ import { BasePostExternalProps, FeedFilterChoice, OrgProps, ZoomImageProps } fro
 import { GathrPostLoader } from "@/utils/api/feed";
 import { Spinner } from "@/components/progress";
 import { useGlobalContext } from "@/app/_layout";
-import { getUniversityDomain, showTutorialMessage } from "@/utils/helpers";
+import { showTutorialMessage } from "@/utils/helpers";
 import { FEED_IMAGE_MAX_ASPECT_RATIO } from "@/utils/constants";
 import { InstagramProfileCache } from "@/utils/cache";
 import { joinLeaveOrg } from "@/utils/api/user";
@@ -50,7 +51,8 @@ const Home: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHomePa
   const [orgDescriptionHeight, setOrgDescriptionHeight] = useState(0); // need to measure the view that contains the org description dynamically, so we know how far to move to hide it
 
   const { height } = useWindowDimensions();
-  const { user } = useGlobalContext();
+  const { user, appStates } = useGlobalContext();
+  const params = useLocalSearchParams();
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const positionAnim = useRef(new Animated.ValueXY({ x: 0, y: 0 })).current;
   const widthAnim = useRef(new Animated.Value(0)).current;
@@ -88,6 +90,38 @@ const Home: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHomePa
         setIsJoined(!isJoining); // but if failed, fall back
         InstagramProfileCache.cache[filterKeyState].isMember = !isJoining;
       }
+    });
+  };
+
+  const handleZoomDismiss = () => { // zoom out
+    if (!zoomImageData?.imageSource?.height || !zoomImageData.imageSource.width) return;
+    const aspectRatio = Math.min(zoomImageData.imageSource.height / zoomImageData.imageSource.width, FEED_IMAGE_MAX_ASPECT_RATIO);
+    Animated.parallel([
+      Animated.timing(positionAnim, {
+        toValue: { x: zoomImageData.startX, y: zoomImageData.startY },
+        duration: animationDuration,
+        easing: Easing.out(Easing.exp),
+        useNativeDriver: false,
+      }),
+      Animated.timing(widthAnim, {
+        toValue: zoomImageData.size,
+        duration: animationDuration,
+        easing: Easing.out(Easing.exp),
+        useNativeDriver: false,
+      }),
+      Animated.timing(heightAnim, {
+        toValue: zoomImageData.size * aspectRatio,
+        duration: animationDuration,
+        easing: Easing.out(Easing.exp),
+        useNativeDriver: false,
+      }),
+      Animated.timing(fadeAnim, {
+        toValue: 0,
+        duration: animationDuration,
+        useNativeDriver: false,
+      }),
+    ]).start(() => {
+      setZoomImageData(null); // on animation complete, reset zoom image data
     });
   };
 
@@ -147,41 +181,22 @@ const Home: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHomePa
     ]).start();
   }, [zoomImageData]);
 
-  const handleZoomDismiss = () => { // zoom out
-    if (!zoomImageData?.imageSource?.height || !zoomImageData.imageSource.width) return;
-    const aspectRatio = Math.min(zoomImageData.imageSource.height / zoomImageData.imageSource.width, FEED_IMAGE_MAX_ASPECT_RATIO);
-    Animated.parallel([
-      Animated.timing(positionAnim, {
-        toValue: { x: zoomImageData.startX, y: zoomImageData.startY },
-        duration: animationDuration,
-        easing: Easing.out(Easing.exp),
-        useNativeDriver: false,
-      }),
-      Animated.timing(widthAnim, {
-        toValue: zoomImageData.size,
-        duration: animationDuration,
-        easing: Easing.out(Easing.exp),
-        useNativeDriver: false,
-      }),
-      Animated.timing(heightAnim, {
-        toValue: zoomImageData.size * aspectRatio,
-        duration: animationDuration,
-        easing: Easing.out(Easing.exp),
-        useNativeDriver: false,
-      }),
-      Animated.timing(fadeAnim, {
-        toValue: 0,
-        duration: animationDuration,
-        useNativeDriver: false,
-      }),
-    ]).start(() => {
-      setZoomImageData(null); // on animation complete, reset zoom image data
-    });
-  };
-
   useEffect(() => {
     messaging().requestPermission();
   }, []);
+
+  useEffect(() => { // deep link handling
+    if (
+      (
+        (appStates.last === "background" && appStates.current === "active") ||
+        (appStates.last === "unknown" && appStates.current === "unknown")
+      ) &&
+      params.formId
+    ) {
+      router.dismissTo("home");
+      WebBrowser.openBrowserAsync(`https://docs.google.com/forms/d/${params.formId}/viewform?entry.0=${user.name}&entry.1=${user.email}`);
+    }
+  }, [appStates]);
 
   return (
     <>

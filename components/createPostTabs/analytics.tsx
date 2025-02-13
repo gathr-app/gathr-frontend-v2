@@ -1,6 +1,8 @@
-import { View, Text, TouchableOpacity, ScrollView } from "react-native";
+import { View, Text, TouchableOpacity, ScrollView, Linking } from "react-native";
 import React, { useEffect, useRef, useState } from "react";
 import * as Haptics from "expo-haptics";
+import ContextMenu from "react-native-context-menu-view";
+import * as Clipboard from "expo-clipboard";
 
 import { AttendanceItem, AttendanceStatus } from "@/utils/interfaces";
 import { Spinner } from "../progress";
@@ -8,7 +10,7 @@ import { AttendanceCache, InstagramMemberListCache } from "@/utils/cache";
 import { useGlobalContext } from "@/app/_layout";
 import { sendAnalyticsMail } from "@/utils/api/azure";
 import { showAlert } from "@/utils/helpers";
-import { getNamesForEmails, saveFormResponsesManual } from "@/utils/api/org";
+import { getNamesForEmails } from "@/utils/api/org";
 
 interface AttendancePerson {
   attendanceStatus: AttendanceStatus;
@@ -178,16 +180,29 @@ const Analytics: React.FC<{ attendanceItem: AttendanceItem, title: string }> = (
   );
   return (
     <ScrollView>
-      <View className="flex-row my-2 mx-2 justify-between items-baseline">
-        <Text className="font-bold text-appPrimary text-lg mb-auto">RSVP and Attendance Data</Text>
-        <TouchableOpacity className="bg-appForeground rounded px-4 py-2" onPress={() => {
-          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Rigid);
-          sendAnalyticsMail(user.azureAccessToken!, title, user.email, csvContent.current).then((isSuccess) => {
-            isSuccess && showAlert("Data sent to your email");
-          });
+      <View className="flex-row mt-2 mb-4 mx-2 justify-between items-center">
+        <Text className="font-bold text-appPrimary text-lg">RSVP and Attendance Data</Text>
+        <ContextMenu dropdownMenuMode actions={[
+          { title: "Copy prefilled attendance form link" },
+          { title: "Open attendance form" },
+          { title: "Export attendance and RSVP data" },
+        ]} onPress={(e) => {
+          if (e.nativeEvent.index === 0) {
+            Clipboard.setUrlAsync(`https://getgathr.app/app/home?formId=${attendanceItem.formId}`);
+            showAlert("Link copied!");
+          } else if (e.nativeEvent.index === 1) {
+            Linking.openURL(`https://docs.google.com/forms/d/${attendanceItem.formId}/viewform`);
+          } else if (e.nativeEvent.index === 2) {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Rigid);
+            sendAnalyticsMail(user.azureAccessToken!, title, user.email, csvContent.current).then((isSuccess) => {
+              isSuccess && showAlert("Data sent to your email");
+            });
+          }
         }}>
-          <Text className="text-appPrimary">Export</Text>
-        </TouchableOpacity>
+          <TouchableOpacity className="bg-appForeground rounded px-4 py-2">
+            <Text className="text-appPrimary">Actions</Text>
+          </TouchableOpacity>
+        </ContextMenu>
       </View>
       <View className="bg-appBackground2 h-[1] mx-2" />
       <View className="flex-row mx-2 mb-2 mt-2">

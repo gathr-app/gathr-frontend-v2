@@ -7,19 +7,21 @@ export const redirectSystemPath = ({
   path: string;
   initial: boolean;
 }) => {
+  const editedPath = path.replace("https://getgathr.app/", "gathr://"); // handle universal link same as deep link
   const allowedPaths = [
     "settings",
+    "home",
   ];
-  const parsedPath = Linking.parse(path);
+  const parsedPath = Linking.parse(editedPath);
   if (
-    path.slice(0, 12) !== "gathr://app/" ||
+    editedPath.slice(0, 12) !== "gathr://app/" ||
     parsedPath.hostname !== "app" ||
     parsedPath.path === null ||
     !allowedPaths.includes(parsedPath.path)
   ) {
     return "/";
   }
-  const destination = path.slice(12);
+  const destination = editedPath.slice(12);
   if (initial) {
     return `/?destination=${encodeURIComponent(destination)}`;
   } else {

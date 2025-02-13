@@ -20,6 +20,7 @@ import { uploadFcm } from "@/utils/api/user";
 import { GlobalData } from "@/utils/globalData";
 import { JoinedOrgLoader } from "@/utils/api/org";
 import { setUserFromAuthUser } from "@/utils/user";
+import { AppState, AppStateStatus } from "react-native";
 
 const GlobalContext = createContext<GlobalContextProps | undefined>(undefined);
 
@@ -65,6 +66,10 @@ const RootLayout: React.FC = () => {
   const [navigationAnimation, setNavigationAnimation] = useState<StackAnimationTypes>("none");
   const [navigationDismissDisabled, setNavigationDismissDisabled] = useState(false); // during loading screens, we sometimes need to stop the user from breaking loading flow by dismiss gestures
   const [isCreateOptionHidden, setIsCreateOptionHidden] = useState(false); // used to differentiate between user and creator mod by not providing create button
+  const [appStates, setAppStates] = useState<{ current: AppStateStatus; last: AppStateStatus }>({
+    current: "unknown",
+    last: "unknown",
+  });
 
   const router = useRouter();
   const navigationContainerRef = useNavigationContainerRef();
@@ -181,6 +186,17 @@ const RootLayout: React.FC = () => {
     });
   }, []);
 
+  useEffect(() => { // check app states, used in calendar to check permissions or in deep link checks
+    const handleStateChange = (currentAppState: AppStateStatus) => {
+      setAppStates({
+        current: currentAppState,
+        last: appStates.current,
+      });
+    };
+    const subscription = AppState.addEventListener("change", handleStateChange);
+    return () => { subscription.remove(); };
+  }, [appStates]);
+
   const globalSearchParams = useGlobalSearchParams();
 
   const handlePushNotif = (message: FirebaseMessagingTypes.RemoteMessage, isLoggedIn_: IsLoggedIn) => {
@@ -211,6 +227,7 @@ const RootLayout: React.FC = () => {
             setNavigationDismissDisabled,
             isCreateOptionHidden,
             setIsCreateOptionHidden,
+            appStates,
           }}
         >{/* Global access to important values and state */}
           <Stack screenOptions={{

@@ -50,7 +50,7 @@ const Calendar = () => {
   const isFocused = useIsFocused();
   const eventZoomAnimVal = useRef(new Animated.Value(0)).current;
   const { width, height } = useWindowDimensions();
-  const { user } = useGlobalContext();
+  const { user, appStates } = useGlobalContext();
   const calendarRef = useRef<CalendarKitHandle | null>(null); // used to programmatically go to event in calendar when event in drawer clicked
 
   const [eventList, setEventList] = useState<EventItem[]>([]); // LOCAL event list fetched from device
@@ -157,15 +157,10 @@ const Calendar = () => {
   };
 
   useEffect(() => { // on open app from background state, re-check permissions in case changed
-    const handleStateChange = (currentAppState: AppStateStatus) => {
-      if (lastAppState.current === "background" && currentAppState === "active") {
-        checkPermissionsAndProceed();
-      }
-      lastAppState.current = currentAppState;
-    };
-    const subscription = AppState.addEventListener("change", handleStateChange);
-    return () => { subscription.remove(); };
-  }, []);
+    if (appStates.last === "background" && appStates.current === "active") {
+      checkPermissionsAndProceed();
+    }
+  }, [appStates]);
 
   useEffect(() => { // re-check permissions on focus from another tab
     checkPermissionsAndProceed();

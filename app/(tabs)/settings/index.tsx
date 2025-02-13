@@ -4,7 +4,7 @@ import Animated, { useSharedValue, useAnimatedStyle, withTiming, LinearTransitio
 import { useGlobalContext } from "../../_layout";
 import { Avatar, Icon } from "@rneui/themed";
 import auth from "@react-native-firebase/auth";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useNavigationContainerRef, useRouter } from "expo-router";
 import * as Haptics from "expo-haptics";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
@@ -13,6 +13,7 @@ import ContextMenu from "react-native-context-menu-view";
 import { MetadataHandler } from "@/utils/api/metadata";
 import { updateOrg } from "@/utils/api/org";
 import { toggleMailRule } from "@/utils/api/azure";
+import { StackActions, useIsFocused } from "@react-navigation/native";
 
 const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
@@ -69,8 +70,11 @@ const SettingsToggleItem: React.FC<{ text: string, description?: string, icon: s
 
 const Settings = () => {
   const router = useRouter();
-  const { user, isCreateOptionHidden, setIsCreateOptionHidden } = useGlobalContext();
+  const { user, isCreateOptionHidden, setIsCreateOptionHidden, appStates } = useGlobalContext();
   const givenName = useMemo(() => user.name.split(",")[1]?.trim() ?? user.name, []);
+  const params = useLocalSearchParams();
+  const isFocused = useIsFocused();
+  const navigationContainerRef = useNavigationContainerRef();
 
   const [isIgCreateNotifEnabled, setIsIgCreateNotifEnabled] = useState(true);
   const [calendarAddAskEveryTime, setCalendarAddAskEveryTime] = useState(false);
@@ -88,6 +92,19 @@ const Settings = () => {
       setIsIgCreateNotifEnabled(!Boolean(res.claims.in));
     });
   }, []);
+
+  useEffect(() => { // deep link handling
+    if (
+      (
+        (appStates.last === "background" && appStates.current === "active") ||
+        (appStates.last === "unknown" && appStates.current === "unknown")
+      ) &&
+      params.setting === "manageOrgs"
+    ) {
+      router.dismissTo("settings");
+      router.push("settings/manageOrgs");
+    }
+  }, [appStates]);
 
   const handleLogout = () => {
     Alert.alert(
