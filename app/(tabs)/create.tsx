@@ -1,4 +1,4 @@
-import { View, Text, useWindowDimensions, TouchableOpacity } from "react-native"
+import { View, Text, useWindowDimensions, TouchableOpacity, RefreshControl } from "react-native"
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useGlobalContext } from "@/app/_layout";
 import { GlobalData } from "@/utils/globalData";
@@ -29,13 +29,14 @@ const Create = () => {
   const imgSize = useMemo(() => Math.floor((width - 35) / 3), [width]); // the 3 images' width together plus 35 padding add up to screen width
   const isFocused = useIsFocused();
   const router = useRouter();
-  const { setIsCreateOptionHidden, user, setUser } = useGlobalContext(); 
+  const { setIsCreateOptionHidden, user, setUser, appStates } = useGlobalContext(); 
   const isReadyFromIgAuth = useRef(false); // whether we should perform some actions on load from ig sign in button
 
   const [postData, setPostData] = useState<IgGathrPostData[]>([]);
   const [igLogoutLoading, setIgLogoutLoading] = useState(false); // show spinner on logout
   const [isIgFetchLoading, setIsIgFetchLoading] = useState(true); // on load more button pressed
   const [isIgLoginLoading, setIsIgLoginLoading] = useState(false); // on IG auth, spinner on button
+  const [isPullRefreshing, setIsPullRefreshing] = useState(false); // pull to refresh
 
   const loadIgPosts = async (alterState: boolean = true) => { // load and set state (there is one case where we don't want to alter state though)
     alterState && setIsIgFetchLoading(true);
@@ -64,6 +65,10 @@ const Create = () => {
 
   useEffect(() => { // on view focus 1 of 3 things may happen
     if (!isFocused) return;
+    if (!(
+      (appStates.last === "background" && appStates.current === "active") ||
+      (appStates.last === "unknown" && appStates.current === "unknown")
+    )) return; // focus state does not fire when already on this view which breaks push notif flow, so use app state
     if (GlobalData.writePostFlag) { // on create post view dismiss, we need to show an alert
       setPostData(IgPostLoader.postData);
       let message;
@@ -97,7 +102,7 @@ const Create = () => {
       GlobalData.writePostFlag = null;
       GlobalData.createPostFromNotifId = null;
     }
-  }, [isFocused]);
+  }, [isFocused, appStates]);
 
   return (
     <View className="bg-appBackground flex-1">
@@ -164,7 +169,20 @@ const Create = () => {
               </TouchableOpacity>
             </View>
           </FixedSafeAreaView>{/* Didn't realize FlatList had columns prop lol, so columns implemented manually */}
-          <ScrollView showsVerticalScrollIndicator={false}>
+          <ScrollView showsVerticalScrollIndicator={false} refreshControl={
+            <RefreshControl
+              refreshing={isPullRefreshing}
+              onRefresh={() => {
+                setIsPullRefreshing(true);
+                setPostData([]);
+                IgPostLoader.resetPosts();
+                loadIgPosts().then(() => {
+                  setIsPullRefreshing(false);
+                  setPostData(IgPostLoader.postData);
+                });
+              }} 
+            />
+          }>
             <View className="flex-row flex-wrap py-1 px-2 justify-between">
               {
                 postData.map((post, idx) => <InstagramPost key={idx} post={post} imgSize={imgSize} isDisabled={isIgFetchLoading} />)
@@ -179,7 +197,7 @@ const Create = () => {
                 <View style={{ width: imgSize }} />
               }
             </View>
-            {isIgFetchLoading &&
+            {isIgFetchLoading && !isPullRefreshing &&
               <View className="h-10 mb-2">
                 <Spinner />
               </View>

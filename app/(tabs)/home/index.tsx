@@ -278,7 +278,7 @@ const Home: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHomePa
             </View> :
             <View className="flex-row items-center justify-center px-4 h-12 w-screen">
               {/* MAIN HOME HEADER */}
-              <Text className="text-appPrimary font-bold text-3xl mr-auto">Gathr</Text>
+              <Text className="text-appPrimary font-MABlackItalic text-3xl mr-auto">Gathr</Text>
               {/* Options for dropdown */}
               <ContextMenu
                 dropdownMenuMode

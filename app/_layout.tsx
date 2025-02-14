@@ -208,7 +208,7 @@ const RootLayout: React.FC = () => {
       if (router.canDismiss()) {
         navigationContainerRef.dispatch(StackActions.popToTop());
       }
-      router.replace("create");
+      router.dismissTo("create");
     }
   };
 

@@ -89,7 +89,7 @@ export const sendAnalyticsMail = async (tok: string, title: string, email: strin
       },
       body: JSON.stringify({
         message: {
-          subject: `${title} - Attendance`,
+          subject: `${title} - Event Created`,
           toRecipients: [
             {
               emailAddress: {
@@ -177,14 +177,14 @@ export const sendAttendanceFormMail = async (tok: string | null, email: string, 
 </div>
             `
           },
-          attachments: [
-            {
-              "@odata.type": "#microsoft.graph.fileAttachment",
-              name: `${title.toLowerCase().replaceAll(" ", "-")}.png`,
-              contentType: "image/png",
-              contentBytes: pngData, // avoid data:image/png;base64 prefix before actual data
-            },
-          ],
+          // attachments: [
+          //   {
+          //     "@odata.type": "#microsoft.graph.fileAttachment",
+          //     name: `${title.toLowerCase().replaceAll(" ", "-")}.png`,
+          //     contentType: "image/png",
+          //     contentBytes: pngData, // avoid data:image/png;base64 prefix before actual data
+          //   },
+          // ],
         },
       }),
     });

@@ -64,13 +64,6 @@ export interface InstagramDetails {
   profilePictureUrl: string | null;
 }
 
-export interface TabIconProps {
-  iconStr: string;
-  iconName: string;
-  color: string;
-  name: string;
-}
-
 export interface SpacerProps {
   horizontal?: boolean;
   size?: number | "auto";
