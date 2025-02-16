@@ -14,6 +14,7 @@ import { MetadataHandler } from "@/utils/api/metadata";
 import { updateOrg } from "@/utils/api/org";
 import { toggleMailRule } from "@/utils/api/azure";
 import { StackActions, useIsFocused } from "@react-navigation/native";
+import { backgroundToActiveOrUnknown } from "@/utils/helpers";
 
 const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
@@ -94,13 +95,7 @@ const Settings = () => {
   }, []);
 
   useEffect(() => { // deep link handling
-    if (
-      (
-        (appStates.last === "background" && appStates.current === "active") ||
-        (appStates.last === "unknown" && appStates.current === "unknown")
-      ) &&
-      params.setting === "manageOrgs"
-    ) {
+    if (backgroundToActiveOrUnknown(appStates) && params.setting === "manageOrgs") {
       router.dismissTo("settings");
       router.push("settings/manageOrgs");
     }
@@ -195,7 +190,7 @@ const Settings = () => {
             text="Organization Mode"
             icon="group"
             isSelected={!isCreateOptionHidden}
-            description={!isCreateOptionHidden && user.azureAccessToken === null ? "Please connect an Instagram account to edit these settings" : undefined}
+            description={!isCreateOptionHidden && user.igToken === null ? "Please connect an Instagram account to edit these settings" : undefined}
             onPress={async () => {
               Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Rigid);
               setIsCreateOptionHidden(!isCreateOptionHidden);
@@ -203,7 +198,7 @@ const Settings = () => {
             }}
           />
           <Animated.View layout={LinearTransition} className={`overflow-hidden ${isCreateOptionHidden ? "h-0" : "h-auto"}`}>
-            {user.azureAccessToken !== null &&
+            {user.igToken !== null &&
               <>
                 <SettingsItem text="Edit Organization" icon="manage-accounts" onPress={() => { router.push("settings/editOrg"); }} />
                 <SettingsToggleItem

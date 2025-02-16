@@ -9,7 +9,7 @@ import { Spinner } from "../progress";
 import { AttendanceCache, InstagramMemberListCache } from "@/utils/cache";
 import { useGlobalContext } from "@/app/_layout";
 import { sendAnalyticsMail } from "@/utils/api/azure";
-import { showAlert } from "@/utils/helpers";
+import { formatDateLocal, formatTimeLocal, showAlert } from "@/utils/helpers";
 import { getNamesForEmails } from "@/utils/api/org";
 
 interface AttendancePerson {
@@ -30,29 +30,6 @@ const attendanceTextMappings = {
 };
 
 const Analytics: React.FC<{ attendanceItem: AttendanceItem, title: string }> = ({ attendanceItem, title }) => {
-
-  const formatDateFlorida = (date: Date) => {
-    return new Intl.DateTimeFormat("en-US", {
-      timeZone: "America/New_York",
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-      hour: "2-digit",
-      minute: "2-digit",
-      second: "2-digit",
-      hour12: true
-    }).format(date);
-  };
-
-  const formatTimeFlorida = (date: Date) => {
-    return new Intl.DateTimeFormat("en-US", {
-      timeZone: "America/New_York",
-      hour: "2-digit",
-      minute: "2-digit",
-      second: "2-digit",
-      hour12: true
-    }).format(date);
-  };
 
   const [attendanceList, setAttendanceList] = useState<{
     list: AttendancePerson[];
@@ -122,7 +99,7 @@ const Analytics: React.FC<{ attendanceItem: AttendanceItem, title: string }> = (
         } else {
           guestPresent += 1;
         }
-        csvContent.current += `${email},"${name}",${attendanceTextMappings[rsvp][0]},${isMember ? "Member" : "Guest"},Yes,"${formatDateFlorida(showedUpItem.timestamp)}"\n`;
+        csvContent.current += `${email},"${name}",${attendanceTextMappings[rsvp][0]},${isMember ? "Member" : "Guest"},Yes,"${formatDateLocal(showedUpItem.timestamp)}"\n`;
         memberSet.delete(email);
         delete rsvpMappings[email];
         return res;
@@ -253,7 +230,7 @@ const Analytics: React.FC<{ attendanceItem: AttendanceItem, title: string }> = (
           </View>
           <View className="gap-1">
             <Text className={`${attendanceTextMappings[person.attendanceStatus][1]} font-bold ml-auto`}>{attendanceTextMappings[person.attendanceStatus][0]}</Text>
-            <Text className={`${person.showedUp ? "text-appSuccess" : "text-appDanger"} font-bold ml-auto`}>{person.showedUp ? `Attended at ${formatTimeFlorida(person.showedUpTime!)}` : "Not Showed Up"}</Text>
+            <Text className={`${person.showedUp ? "text-appSuccess" : "text-appDanger"} font-bold ml-auto`}>{person.showedUp ? `Attended at ${formatTimeLocal(person.showedUpTime!)}` : "Not Showed Up"}</Text>
           </View>
         </TouchableOpacity>
       )}

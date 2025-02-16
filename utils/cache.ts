@@ -1,6 +1,6 @@
 import { FieldPath, FieldValue, getFirestore } from "@react-native-firebase/firestore";
 import { AttendanceItem, AttendanceStatus, IgGathrPostData, IgProfileCacheItem, ShowedUpItem } from "./interfaces";
-import { handleError } from "./helpers";
+import { attendanceStatusFromAttendanceItem, handleError } from "./helpers";
 
 export class InstagramProfileCache {
   static cache: { [key: string]: IgProfileCacheItem } = {}
@@ -62,7 +62,7 @@ export class InstagramProfileCache {
             .get()
         ]);
         if (memberSnapshot.docs.length > nonCachedIds.length) throw new Error(`Inconsistent member mapping length ${memberSnapshot.docs.length}`);
-        if (profileSnapshot.docs.length !== nonCachedIds.length) throw new Error("At least one profile does not exist");
+        if (profileSnapshot.docs.length !== new Set(nonCachedIds).size) throw new Error("At least one profile does not exist");
         memberSnapshot.docs.forEach((doc) => { joinedIds.add(doc.data().on); });
         profileSnapshot.docs.forEach((doc) => {
           igProfilePartialMappings[doc.id] = doc.data() as Partial<IgProfileCacheItem>;
@@ -83,7 +83,7 @@ export class InstagramProfileCache {
           this.cache[igId] = cacheItem;
           return cacheItem;
         }
-      })
+      });
     } catch (error) {
       handleError(error);
       return null;
@@ -92,22 +92,25 @@ export class InstagramProfileCache {
 };
 
 export class InstagramMemberListCache {
-  static cache: string[] | null = null;
+  static cache: Record<string, string[]> = {};
   static igId: string | null = null;
 
   static setIgId(igId: string) {
     this.igId = igId;
   };
 
-  static async getMemberList(): Promise<string[]> {
-    if (this.igId === null) throw new Error("ID not initialized");
-    if (this.cache !== null) return this.cache;
-    const memberDoc = await getFirestore().collection("memberLists").doc(this.igId).get();
+  static async getMemberList(overrideIgId?: string): Promise<string[]> {
+    if (overrideIgId === undefined && this.igId === null) throw new Error("ID not initialized");
+    const targetIgId = overrideIgId ?? this.igId!;
+    if (this.cache.hasOwnProperty(targetIgId)) {
+      return this.cache[targetIgId];
+    };
+    const memberDoc = await getFirestore().collection("memberLists").doc(targetIgId).get();
     const memberList = memberDoc.data()?.memberList;
     if (!Array.isArray(memberList)) {
       throw new Error("Received invalid value for member list");
     }
-    this.cache = memberList;
+    this.cache[targetIgId] = memberList;
     return memberList;
   }
 };
@@ -132,12 +135,7 @@ export class AttendanceCache {
   static getAttendanceStatusForEmail = async (id: string, email: string, forceRefresh?: boolean): Promise<AttendanceStatus | null> => {
     try {
       const attendanceItem = await this.fetchAttendanceItem(id, forceRefresh);
-      const attendanceStatus: AttendanceStatus =
-        attendanceItem.accepted.includes(email) ? "accepted" :
-        attendanceItem.declined.includes(email) ? "declined" :
-        attendanceItem.tentative.includes(email) ? "tentative" :
-        attendanceItem.notResponded.includes(email) ? "notResponded" : "notInvited";
-      return attendanceStatus;
+      return attendanceStatusFromAttendanceItem(email, attendanceItem);
     } catch {
       return null;
     }

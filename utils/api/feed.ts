@@ -1,7 +1,7 @@
-import { FirebaseFirestoreTypes, getFirestore } from "@react-native-firebase/firestore";
+import { FieldPath, FirebaseFirestoreTypes, getFirestore } from "@react-native-firebase/firestore";
 import { AttendanceCache, InstagramProfileCache } from "../cache";
-import { getUniversityDomain, handleError } from "../helpers";
-import { BasePostExternalProps, FeedFilter, FeedFilterChoice, GathrPostData } from "../interfaces";
+import { attendanceStatusFromAttendanceItem, formatMonthYearLocal, getUniversityDomain, handleError } from "../helpers";
+import { AttendanceItem, AttendanceStatus, BasePostExternalProps, FeedFilter, FeedFilterChoice, GathrPostData } from "../interfaces";
 import { getFunctions, httpsCallable } from "@react-native-firebase/functions";
 
 export class GathrPostLoader {
@@ -117,6 +117,143 @@ export class GathrPostLoader {
         attendanceStatus: postItem.attendanceStatus,
       }));
       this.postPropsList = [...this.postPropsList, ...newPosts];
+    } catch (error) {
+      handleError(error);
+    } finally {
+      this.isLoading = false;
+    }
+  };
+};
+
+class UpcomingPostPaginator {
+  lastDate: number | null;
+  noMoreLeft: boolean;
+  email: string;
+  attendanceStatus: AttendanceStatus;
+  batchSize: number;
+  firestore: FirebaseFirestoreTypes.Module;
+
+  constructor(email: string, attendanceStatus: AttendanceStatus, batchSize: number) {
+    this.lastDate = null;
+    this.noMoreLeft = false;
+    this.email = email;
+    this.attendanceStatus = attendanceStatus;
+    this.batchSize = batchSize;
+    this.firestore = getFirestore();
+  }
+
+  reset = () => {
+    this.lastDate = null;
+    this.noMoreLeft = false;
+  }
+
+  getAttendancePerAttendanceStatus = async (): Promise<Record<string, AttendanceItem>> => {
+    if (this.noMoreLeft) {
+      return {};
+    }
+    let query = this.firestore.collection("attendances").where(this.attendanceStatus, "array-contains", this.email).orderBy("startDateWithEntropy", "desc");
+    if (this.lastDate) {
+      query = query.startAfter(this.lastDate);
+    }
+    const snapshot = await query.limit(this.batchSize).get();
+    if (snapshot.empty) {
+      this.noMoreLeft = true;
+      return {};
+    }
+    const attendanceItems: Record<string, AttendanceItem> = {};
+    for (let i = 0; i < snapshot.docs.length; i++) {
+      const doc = snapshot.docs[i];
+      const data = doc.data() as AttendanceItem;
+      attendanceItems[doc.id] = data;
+      if (i === snapshot.docs.length - 1) {
+        this.lastDate = data.startDateWithEntropy;
+      }
+    }
+    return attendanceItems;
+  }
+}
+
+export class UpcomingEventPostLoader {
+  static batchSize = 5;
+  static postPropsList: (string | BasePostExternalProps)[] = [];
+  static isLoading = false;
+  static noMoreLeft = false;
+  static firestore = getFirestore();
+  static email: string | null = null;
+  static paginators: UpcomingPostPaginator[] = [];
+
+  static setEmail = (email: string) => {
+    this.email = email;
+    this.paginators = [
+      new UpcomingPostPaginator(email, "accepted", this.batchSize),
+      new UpcomingPostPaginator(email, "declined", this.batchSize),
+      new UpcomingPostPaginator(email, "tentative", this.batchSize),
+      new UpcomingPostPaginator(email, "notResponded", this.batchSize),
+    ];
+  }
+
+  static reset = () => {
+    this.postPropsList.length = 0;
+    this.isLoading = false;
+    this.noMoreLeft = false;
+    this.paginators.forEach((paginator) => { paginator.reset(); });
+  }
+
+  static getPosts = async () => {
+    try {
+      if (this.email === null) throw new Error("Email null");
+      if (this.noMoreLeft || this.isLoading) return;
+      this.isLoading = true;
+      const attendancePerAttendanceStatus = await Promise.all(
+        this.paginators.map((paginator) => paginator.getAttendancePerAttendanceStatus())
+      );
+      const allAttendance = attendancePerAttendanceStatus.reduce((acc, curr) => ({...acc, ...curr}), {});
+      const docIds = Object.keys(allAttendance);
+      if (docIds.length === 0) {
+        this.noMoreLeft = true;
+        return;
+      }
+      const postSnapshot = await this.firestore.collection("posts").where("__name__", "in", docIds).get();
+      const igUserIds = postSnapshot.docs.map((doc) => (doc.data() as GathrPostData).igUserId);
+      const profileCaches = await InstagramProfileCache.getProfilesByIds(igUserIds);
+      const postProps: BasePostExternalProps[] = [];
+      if (profileCaches === null) return;
+      for (let i = 0; i < postSnapshot.docs.length; i++) {
+        const doc = postSnapshot.docs[i];
+        const gathrPostData = {
+          ...doc.data(),
+          iCalUid: doc.id,
+        } as GathrPostData;
+        const attendanceItem = allAttendance[doc.id];
+        const basePostProps = {
+          profileCache: profileCaches[i],
+          userId: igUserIds[i],
+          title: gathrPostData.title,
+          imageUrls: gathrPostData.imageUrls,
+          description: gathrPostData.description,
+          startDate: new Date(gathrPostData.startDate),
+          endDate: new Date(gathrPostData.endDate),
+          location: gathrPostData.location,
+          tags: gathrPostData.tags,
+          permalink: gathrPostData.permalink,
+          iCalUid: gathrPostData.iCalUid,
+          iCalSequence: gathrPostData.iCalSequence,
+          attendanceStatus: attendanceStatusFromAttendanceItem(this.email, attendanceItem),
+        } as BasePostExternalProps;
+        postProps.push(basePostProps);
+      }
+      postProps.sort((a, b) => b.startDate.getTime() - a.startDate.getTime());
+      const interLeavedPostProps: (string | BasePostExternalProps)[] = [];
+      let lastMonth = "";
+      for (const post of postProps) {
+        const currentMonth = formatMonthYearLocal(post.startDate);
+        if (currentMonth !== lastMonth) {
+          interLeavedPostProps.push(currentMonth);
+          lastMonth = currentMonth;
+        }
+        interLeavedPostProps.push(post);
+      }
+      this.postPropsList = [...this.postPropsList, ...interLeavedPostProps];
     } catch (error) {
       handleError(error);
     } finally {

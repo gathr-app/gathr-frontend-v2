@@ -12,7 +12,7 @@ import DynamicImage from "../dynamicImage";
 import Carousel from "../Carousel";
 import { addEvent, rsvpEvent } from "@/utils/api/user";
 import { AttendanceCache } from "@/utils/cache";
-import { CalendarRemoteLoader, findEventFromAzure } from "@/utils/calendar";
+import { findEventFromAzure } from "@/utils/calendar";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import ContextMenu from "react-native-context-menu-view";
 import { useIsFocused } from "@react-navigation/native";
@@ -105,9 +105,15 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, tit
       new Promise(async (res) => {
         if (oldAttendanceStatus === "notInvited" || oldAttendanceStatus === "declined") {
           sendInviteEmail("send_yourself", user.azureAccessToken, profileCache.username, userId, title, description, startDate, endDate, location, imageUrls[0], iCalUid, iCalSequence, "", [user.email]);
-          await new Promise((res) => setTimeout(res, 5000)); // wait 5 secs so event propagates
+          await new Promise((res) => setTimeout(res, 3000)); // wait 3 secs so event propagates
         }
-        const evtId = await findEventFromAzure(user.azureAccessToken!, startDate, endDate, iCalUid);
+        let evtId: string | null = null;
+        let attempts = 0;
+        while (evtId === null && attempts < 10) { // try 10 times over 10 seconds to retrieve event
+          evtId = await findEventFromAzure(user.azureAccessToken!, startDate, endDate, iCalUid);
+          await new Promise((res) => setTimeout(res, 1000));
+          attempts++;
+        }
         if (!evtId) {
           res(false);
           return;
@@ -170,6 +176,7 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, tit
                 username: profileCache.username,
                 description: profileCache.bio,
                 pfpUrl: profileCache.profilePicUrl ? encodeURI(profileCache.profilePicUrl) : profileCache.profilePicUrl,
+                memberCount: profileCache.memberCount,
               }
             });
           }}
@@ -253,7 +260,7 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, tit
               size={18}
               type="material"
             />
-            <Text className="text-appSecondary ml-2">{formatDate(startDate, endDate)}</Text>
+            <Text className="text-appSecondary ml-2">{formatDateRangeLocal(startDate, endDate)}</Text>
           </View>
           <View className="flex-row mb-2 mx-2 items-end">
             <Icon

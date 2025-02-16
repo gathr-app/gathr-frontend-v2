@@ -89,7 +89,7 @@ export const sendAnalyticsMail = async (tok: string, title: string, email: strin
       },
       body: JSON.stringify({
         message: {
-          subject: `${title} - Event Created`,
+          subject: `${title} - Attendance`,
           toRecipients: [
             {
               emailAddress: {
@@ -124,7 +124,7 @@ export const sendAttendanceFormMail = async (tok: string | null, email: string, 
   const qr = qrcode(6, "M"); // code type 6 with medium correction fits the URL
   qr.addData(gathrFormUrl);
   qr.make();
-  const pngData = qr.createDataURL(8, 16).replace("image/gif", "image/png"); // cell size 8 with padding 16
+  const pngData: string = qr.createDataURL(8, 16).replace("image/gif", "image/png"); // cell size 8 with padding 16
   try {
     const resp = await fetch("https://graph.microsoft.com/v1.0/me/sendMail", {
       method: "POST",
@@ -134,7 +134,7 @@ export const sendAttendanceFormMail = async (tok: string | null, email: string, 
       },
       body: JSON.stringify({
         message: {
-          subject: `${title} - Attendance`,
+          subject: `${title} - Event Created`,
           toRecipients: [
             {
               emailAddress: {
@@ -177,14 +177,14 @@ export const sendAttendanceFormMail = async (tok: string | null, email: string, 
 </div>
             `
           },
-          // attachments: [
-          //   {
-          //     "@odata.type": "#microsoft.graph.fileAttachment",
-          //     name: `${title.toLowerCase().replaceAll(" ", "-")}.png`,
-          //     contentType: "image/png",
-          //     contentBytes: pngData, // avoid data:image/png;base64 prefix before actual data
-          //   },
-          // ],
+          attachments: [
+            {
+              "@odata.type": "#microsoft.graph.fileAttachment",
+              name: `${title.toLowerCase().replaceAll(" ", "-")}.png`,
+              contentType: "image/png",
+              contentBytes: pngData.split(",")[1], // avoid data:image/png;base64 prefix before actual data
+            },
+          ],
         },
       }),
     });

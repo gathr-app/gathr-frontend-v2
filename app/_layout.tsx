@@ -21,6 +21,7 @@ import { GlobalData } from "@/utils/globalData";
 import { JoinedOrgLoader } from "@/utils/api/org";
 import { setUserFromAuthUser } from "@/utils/user";
 import { AppState, AppStateStatus } from "react-native";
+import { UpcomingEventPostLoader } from "@/utils/api/feed";
 
 const GlobalContext = createContext<GlobalContextProps | undefined>(undefined);
 
@@ -92,6 +93,7 @@ const RootLayout: React.FC = () => {
       // the below to loaders are used across many views and need to be initialzed with email at root level
       InstagramProfileCache.setEmail(user.email);
       JoinedOrgLoader.setEmail(user.email);
+      UpcomingEventPostLoader.setEmail(user.email);
       messaging().getInitialNotification().then((initMessage) => {
         if (initMessage === null) { // the app wasn't opened from a push notif so go to app as usual
           AsyncStorage.getItem("pref_isCreateOptionHidden", (_, isCreateOptionHidden_) => {
@@ -100,8 +102,7 @@ const RootLayout: React.FC = () => {
               router.replace(decodeURIComponent(globalSearchParams.destination as string));
             } else {
               router.replace(isCreateOptionHidden_ === "true" ? "home" : "create");
-            }
-            
+            }  
           });
         } else { // the app was opened from a push notif so go to the relevent view now that we are authenticated
           handlePushNotif(initMessage, isLoggedIn);
@@ -245,6 +246,7 @@ const RootLayout: React.FC = () => {
               gestureEnabled: false,
             }} />{/* On click calendar in bottom tab, check if permissions available, else pop this modal */}
             <Stack.Screen name="(modals)/rsvpHelp" options={{ presentation: "modal" }} />
+            <Stack.Screen name="(modals)/viewMemberList" options={{ presentation: "modal" }} />
           </Stack>
         </GlobalContext.Provider>
       </NotifierWrapper>

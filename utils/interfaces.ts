@@ -193,6 +193,7 @@ export interface AttendanceItem {
   tentative: string[];
   notResponded: string[];
   formId: string;
+  startDateWithEntropy: number;
 }
 
 export interface ShowedUpItem {

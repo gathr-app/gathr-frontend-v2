@@ -18,7 +18,7 @@ import { BasePostExternalProps, FeedFilterChoice, OrgProps, ZoomImageProps } fro
 import { GathrPostLoader } from "@/utils/api/feed";
 import { Spinner } from "@/components/progress";
 import { useGlobalContext } from "@/app/_layout";
-import { showTutorialMessage } from "@/utils/helpers";
+import { backgroundToActiveOrUnknown, showTutorialMessage } from "@/utils/helpers";
 import { FEED_IMAGE_MAX_ASPECT_RATIO } from "@/utils/constants";
 import { InstagramProfileCache } from "@/utils/cache";
 import { joinLeaveOrg } from "@/utils/api/user";
@@ -186,13 +186,7 @@ const Home: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHomePa
   }, []);
 
   useEffect(() => { // deep link handling
-    if (
-      (
-        (appStates.last === "background" && appStates.current === "active") ||
-        (appStates.last === "unknown" && appStates.current === "unknown")
-      ) &&
-      params.formId
-    ) {
+    if (backgroundToActiveOrUnknown(appStates) && params.formId) {
       router.dismissTo("home");
       WebBrowser.openBrowserAsync(`https://docs.google.com/forms/d/${params.formId}/viewform?entry.0=${user.name}&entry.1=${user.email}`);
     }
@@ -224,12 +218,12 @@ const Home: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHomePa
                 }
                 <View className="gap-1">
                   <Text className="text-appPrimary font-semibold">{orgProps.username}</Text>
-                  <Text className="text-appSecondary font-light">{"100 members"}</Text>
+                  <Text className="text-appSecondary font-light">{`${orgProps.memberCount} member${orgProps.memberCount === "1" ? "" : "s"}`}</Text>
                 </View>
               </View>
               <TouchableOpacity
                 disabled={isOrgJoinLeaveDisabled}
-                className="flex-row items-center justify-center pl-4 pr-2 h-full"
+                className={`flex-row items-center justify-center pl-4 pr-2 h-full ${isOrgJoinLeaveDisabled ? "opacity-40" : ""}`}
                 onPress={() => {
                   LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
                   if (isJoined) {
