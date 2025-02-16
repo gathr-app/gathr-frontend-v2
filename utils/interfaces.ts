@@ -199,4 +199,6 @@ export interface AttendanceItem {
 export interface ShowedUpItem {
   email: string;
   timestamp: Date;
+  name: string,
+  additionalData?: Record<string, string | string[]>
 }

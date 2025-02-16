@@ -83,4 +83,16 @@ export const rsvpEvent = async (id: string, docId: string, tok: string, rsvpStat
     handleError(error);
     return false;
   }
-}
+};
+
+export const deleteUser = async (): Promise<boolean> => {
+  const functions = getFunctions();
+  const deleteUserFunc = httpsCallable(functions, "deleteUser");
+  try {
+    await deleteUserFunc();
+    return true;
+  } catch (error) {
+    handleError(error);
+    return false;
+  }
+};

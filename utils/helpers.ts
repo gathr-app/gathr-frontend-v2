@@ -225,7 +225,7 @@ export const createMimeText = (method: "create" | "update" | "delete" | "send_yo
             <tr>
                 <td class="footer">
                     <p>Powered by Gathr</p>
-                    <p><a href="https://getgathr.app/app/unsubscribe">Manage Notifications</a></p>
+                    <p><a href="https://getgathr.app/app/settings?setting=manageOrgs">Manage Notifications</a></p>
                 </td>
             </tr>
         </table>

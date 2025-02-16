@@ -164,10 +164,15 @@ export class AttendanceCache {
         .get();
       const resp: ShowedUpItem[] = snapshot.docs.map((doc) => {
         const data = doc.data();
-        return {
+        const formData: ShowedUpItem = {
           email: data.email,
           timestamp: data.createdAt,
+          name: data.name,
         };
+        if (data.additionalData) {
+          formData.additionalData = data.additionalData;
+        }
+        return formData;
       });
       this.showedUp[formId] = resp;
       return resp;

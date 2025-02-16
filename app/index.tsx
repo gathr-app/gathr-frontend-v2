@@ -20,11 +20,6 @@ export default function App() {
       {loaded &&
         <Text style={{fontSize: 90}} className="font-MABlackItalic text-appPrimary">G</Text>
       }
-      {/* <Image
-        className="w-[calc(100vw/3)]"
-        source={require("@/assets/splash.png")}
-        resizeMode="contain"
-      /> */}
     </View>
   );
 

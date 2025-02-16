@@ -182,8 +182,15 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean }> = ({ textInput
               );
               return;
             }
-            setNavigationDismissDisabled(true);
             const selectedTags = tags.filter((_, idx) => tagSelectionState[idx]);
+            if (selectedTags.length > 5) {
+              Alert.alert("Whoa, slow down there...", "At most 5 interests can be chosen.",
+                [{ text: "Got It", style: "cancel" }],
+                { cancelable: true }
+              );
+              return;
+            }
+            setNavigationDismissDisabled(true);
             const newRsvpCount = postData.gathrPostData?.rsvpCount ?? 0;
             const newIcalSequence = (postData.gathrPostData?.iCalSequence ?? 0) + 1;
             const iCalUid = await createOrUpdatePost(isCreating ? "create" : "update", igId, eventTitle, igCaption, igMediaUrls, startDate.getTime(), endDate.getTime(), location, selectedTags, igPermalink);

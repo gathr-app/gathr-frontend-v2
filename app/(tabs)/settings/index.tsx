@@ -15,6 +15,7 @@ import { updateOrg } from "@/utils/api/org";
 import { toggleMailRule } from "@/utils/api/azure";
 import { StackActions, useIsFocused } from "@react-navigation/native";
 import { backgroundToActiveOrUnknown } from "@/utils/helpers";
+import { deleteUser } from "@/utils/api/user";
 
 const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
@@ -119,7 +120,13 @@ const Settings = () => {
       "This action is irreversible. Are you sure you want to delete your account?",
       [
         { text: "Cancel", style: "cancel" },
-        { text: "Delete", style: "destructive" },
+        { text: "Delete", style: "destructive", onPress: () => {
+          deleteUser().then((isSuccess) => {
+            if (isSuccess) {
+              auth().signOut();
+            }
+          });
+        } },
       ],
       { cancelable: true }
     );
