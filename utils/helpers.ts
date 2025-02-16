@@ -1,10 +1,10 @@
 import { Notifier, NotifierComponents } from "react-native-notifier";
 import { getRandomBytes } from "expo-crypto";
-import { ExtendedPermissionStatus, IcsParticipant } from "./interfaces";
+import { AttendanceItem, AttendanceStatus, ExtendedPermissionStatus, IcsParticipant } from "./interfaces";
 import { CalendarType, EntityTypes, getCalendarPermissionsAsync, getCalendarsAsync } from "expo-calendar";
 import { getFirestore } from "@react-native-firebase/firestore";
 import { GlobalData } from "@/utils/globalData";
-import { Alert, AlertButton } from "react-native";
+import { Alert, AlertButton, AppStateStatus } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
 const tailwindConfig = require("@/tailwind.config");
@@ -61,34 +61,6 @@ export const getBase64FromUrl: (imageUrl: string) => Promise<string> = async (im
   } catch (error) {
     return "";
   }
-};
-
-export const formatDate = (startDate: Date, endDate: Date): string => {
-  const dateFormatter = new Intl.DateTimeFormat("en-US", {
-    weekday: "long",
-    month: "2-digit",
-    day: "2-digit",
-    year: "2-digit",
-    hour: "numeric",
-    minute: "2-digit",
-    hour12: true,
-  });
-
-  const part1 = dateFormatter.format(startDate);
-
-  let part2Formatter: Intl.DateTimeFormat;
-  if (startDate.toDateString() === endDate.toDateString()) {
-    part2Formatter = new Intl.DateTimeFormat("en-US", {
-      hour: "numeric",
-      minute: "2-digit",
-      hour12: true,
-    });
-  } else {
-    part2Formatter = dateFormatter;
-  }
-
-  const part2 = `to ${part2Formatter.format(endDate)}`;
-  return `${part1} ${part2}`;
 };
 
 export const getUniversityDomain = (email: string) => email.split("@")[1];
@@ -235,7 +207,7 @@ export const createMimeText = (method: "create" | "update" | "delete" | "send_yo
                             </td>
                             <td style="width:50%; padding:10px; vertical-align:middle;">
                                 <h2>${escapeHtml(subject)}</h2>
-                                <span style="color: #333;">${formatDate(start, end)}</span>
+                                <span style="color: #333;">${formatDateRangeLocal(start, end)}</span>
                                 ${method !== "delete" ? `
                                   <div style="height: 10px;"></div>
                                   <span style="color: #555;">Click on <i>Accept</i> or <i>Decline</i> to let them know if you're coming!</span>
@@ -253,7 +225,7 @@ export const createMimeText = (method: "create" | "update" | "delete" | "send_yo
             <tr>
                 <td class="footer">
                     <p>Powered by Gathr</p>
-                    <p><a href="https://getgathr.app/app/unsubscribe">Manage Notifications</a></p>
+                    <p><a href="https://getgathr.app/app/settings?setting=manageOrgs">Manage Notifications</a></p>
                 </td>
             </tr>
         </table>
@@ -335,3 +307,79 @@ export const showTutorialMessage = (key: string, message: string, heading: strin
     AsyncStorage.setItem(formattedKey, "1");
   });
 };
+
+export const formatDateRangeLocal = (startDate: Date, endDate: Date): string => {
+  const userTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const dateFormatter = new Intl.DateTimeFormat("en-US", {
+    timeZone: userTimeZone,
+    weekday: "long",
+    month: "2-digit",
+    day: "2-digit",
+    year: "2-digit",
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+  });
+
+  const part1 = dateFormatter.format(startDate);
+
+  let part2Formatter: Intl.DateTimeFormat;
+  if (startDate.toDateString() === endDate.toDateString()) {
+    part2Formatter = new Intl.DateTimeFormat("en-US", {
+      hour: "numeric",
+      minute: "2-digit",
+      hour12: true,
+    });
+  } else {
+    part2Formatter = dateFormatter;
+  }
+
+  const part2 = `to ${part2Formatter.format(endDate)}`;
+  return `${part1} ${part2}`;
+};
+
+export const formatDateLocal = (date: Date) => {
+  const userTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  return new Intl.DateTimeFormat("en-US", {
+    timeZone: userTimeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: true
+  }).format(date);
+};
+
+export const formatMonthYearLocal = (date: Date) => {
+  const userTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  return new Intl.DateTimeFormat("en-US", {
+    timeZone: userTimeZone,
+    year: "numeric",
+    month: "long",
+  }).format(date);
+};
+
+export const formatTimeLocal = (date: Date) => {
+  const userTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  return new Intl.DateTimeFormat("en-US", {
+    timeZone: userTimeZone,
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: true
+  }).format(date);
+};
+
+export const backgroundToActiveOrUnknown = (appStates: { last: AppStateStatus, current: AppStateStatus }): boolean => (
+  (appStates.last === "background" && appStates.current === "active") ||
+  (appStates.last === "unknown" && appStates.current === "unknown")
+);
+
+export const attendanceStatusFromAttendanceItem = (email: string, attendanceItem: AttendanceItem): AttendanceStatus => (
+  attendanceItem.accepted.includes(email) ? "accepted" :
+  attendanceItem.declined.includes(email) ? "declined" :
+  attendanceItem.tentative.includes(email) ? "tentative" :
+  attendanceItem.notResponded.includes(email) ? "notResponded" : "notInvited"
+);

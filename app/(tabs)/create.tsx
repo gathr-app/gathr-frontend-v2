@@ -1,4 +1,4 @@
-import { View, Text, useWindowDimensions, TouchableOpacity } from "react-native"
+import { View, Text, useWindowDimensions, TouchableOpacity, RefreshControl } from "react-native"
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useGlobalContext } from "@/app/_layout";
 import { GlobalData } from "@/utils/globalData";
@@ -18,7 +18,7 @@ import { IgPostLoader, unlinkInstagram } from "@/utils/api/instagram";
 import { Spinner } from "@/components/progress";
 import InstagramPost from "@/components/instagram";
 import { setUserFromAuthUser } from "@/utils/user";
-import { showAlert } from "@/utils/helpers";
+import { backgroundToActiveOrUnknown, showAlert } from "@/utils/helpers";
 import { InstagramMemberListCache, InstagramProfileCache } from "@/utils/cache";
 
 const tailwindConfig = require("@/tailwind.config");
@@ -29,13 +29,15 @@ const Create = () => {
   const imgSize = useMemo(() => Math.floor((width - 35) / 3), [width]); // the 3 images' width together plus 35 padding add up to screen width
   const isFocused = useIsFocused();
   const router = useRouter();
-  const { setIsCreateOptionHidden, user, setUser } = useGlobalContext(); 
+  const { setIsCreateOptionHidden, user, setUser, appStates } = useGlobalContext(); 
   const isReadyFromIgAuth = useRef(false); // whether we should perform some actions on load from ig sign in button
 
   const [postData, setPostData] = useState<IgGathrPostData[]>([]);
   const [igLogoutLoading, setIgLogoutLoading] = useState(false); // show spinner on logout
   const [isIgFetchLoading, setIsIgFetchLoading] = useState(true); // on load more button pressed
   const [isIgLoginLoading, setIsIgLoginLoading] = useState(false); // on IG auth, spinner on button
+  const [isPullRefreshing, setIsPullRefreshing] = useState(false); // pull to refresh
+  const [memberCount, setMemberCount] = useState<number | null>(null);
 
   const loadIgPosts = async (alterState: boolean = true) => { // load and set state (there is one case where we don't want to alter state though)
     alterState && setIsIgFetchLoading(true);
@@ -49,8 +51,9 @@ const Create = () => {
       if (user.igUserId === null || user.igToken === null) return;
       IgPostLoader.setCredentials(user.igUserId, user.igToken);
       InstagramMemberListCache.setIgId(user.igUserId); // set credentials this class is used later down the navigation stack
+      const profile = await InstagramProfileCache.getProfileById(user.igUserId, true);
+      setMemberCount(profile?.memberCount ?? null);
       if (isReadyFromIgAuth.current) {
-        const profile = await InstagramProfileCache.getProfileById(user.igUserId, true);
         if (!profile) return;
         if (profile.tags.length === 0) {
           router.push("orgOnboarding"); // need to onboard org if profile not set up
@@ -64,6 +67,7 @@ const Create = () => {
 
   useEffect(() => { // on view focus 1 of 3 things may happen
     if (!isFocused) return;
+    if (!backgroundToActiveOrUnknown(appStates)) return; // focus state does not fire when already on this view which breaks push notif flow, so use app state
     if (GlobalData.writePostFlag) { // on create post view dismiss, we need to show an alert
       setPostData(IgPostLoader.postData);
       let message;
@@ -97,7 +101,7 @@ const Create = () => {
       GlobalData.writePostFlag = null;
       GlobalData.createPostFromNotifId = null;
     }
-  }, [isFocused]);
+  }, [isFocused, appStates]);
 
   return (
     <View className="bg-appBackground flex-1">
@@ -123,6 +127,7 @@ const Create = () => {
                 if (isIgLoginLoading) { return; }
                 setIsCreateOptionHidden(true);
                 AsyncStorage.setItem("pref_isCreateOptionHidden", "true");
+                router.replace("home");
               }}>
                 Hide this tab.{" "}
               </Text>
@@ -139,7 +144,14 @@ const Create = () => {
               }
               <View className="flex-1 gap-1">
                 <Text className="text-appPrimary font-semibold">{user.igUsername}</Text>
-                <Text className="text-appSecondary font-light">0 upcoming events</Text>{/* TODO */}
+                {memberCount !== null &&
+                  <Text
+                    className="text-appForeground italic"
+                    onPress={() => {
+                      router.push("viewMemberList");
+                    }}
+                  >{`${memberCount} member${memberCount === 1 ? "" : "s"}`}</Text>
+                }
               </View>
               <TouchableOpacity
                 className="pl-4 pr-1"
@@ -164,7 +176,20 @@ const Create = () => {
               </TouchableOpacity>
             </View>
           </FixedSafeAreaView>{/* Didn't realize FlatList had columns prop lol, so columns implemented manually */}
-          <ScrollView showsVerticalScrollIndicator={false}>
+          <ScrollView showsVerticalScrollIndicator={false} refreshControl={
+            <RefreshControl
+              refreshing={isPullRefreshing}
+              onRefresh={() => {
+                setIsPullRefreshing(true);
+                setPostData([]);
+                IgPostLoader.resetPosts();
+                loadIgPosts().then(() => {
+                  setIsPullRefreshing(false);
+                  setPostData(IgPostLoader.postData);
+                });
+              }} 
+            />
+          }>
             <View className="flex-row flex-wrap py-1 px-2 justify-between">
               {
                 postData.map((post, idx) => <InstagramPost key={idx} post={post} imgSize={imgSize} isDisabled={isIgFetchLoading} />)
@@ -179,7 +204,7 @@ const Create = () => {
                 <View style={{ width: imgSize }} />
               }
             </View>
-            {isIgFetchLoading &&
+            {isIgFetchLoading && !isPullRefreshing &&
               <View className="h-10 mb-2">
                 <Spinner />
               </View>

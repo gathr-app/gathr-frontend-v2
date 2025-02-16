@@ -1,7 +1,7 @@
 import { FirebaseFirestoreTypes } from "@react-native-firebase/firestore";
 import { ImageSource } from "expo-image";
 import { ReactNode } from "react";
-import { TouchableOpacityProps, ViewProps } from "react-native";
+import { AppStateStatus, TouchableOpacityProps, ViewProps } from "react-native";
 import { PanGesture } from "react-native-gesture-handler";
 import { StackAnimationTypes } from "react-native-screens";
 
@@ -44,6 +44,10 @@ export interface GlobalContextProps {
   setNavigationDismissDisabled: React.Dispatch<React.SetStateAction<boolean>>;
   isCreateOptionHidden: boolean;
   setIsCreateOptionHidden: React.Dispatch<React.SetStateAction<boolean>>;
+  appStates: {
+    last: AppStateStatus;
+    current: AppStateStatus;
+  };
 }
 
 export interface InstagramOAuthResponse {
@@ -58,13 +62,6 @@ export interface InstagramDetails {
   name: string;
   username: string;
   profilePictureUrl: string | null;
-}
-
-export interface TabIconProps {
-  iconStr: string;
-  iconName: string;
-  color: string;
-  name: string;
 }
 
 export interface SpacerProps {
@@ -196,9 +193,12 @@ export interface AttendanceItem {
   tentative: string[];
   notResponded: string[];
   formId: string;
+  startDateWithEntropy: number;
 }
 
 export interface ShowedUpItem {
   email: string;
   timestamp: Date;
+  name: string,
+  additionalData?: Record<string, string | string[]>
 }

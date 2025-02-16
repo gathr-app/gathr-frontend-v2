@@ -28,10 +28,10 @@ const TabLayout = () => {
           tabBarInactiveTintColor: colors.appSecondary,
           tabBarShowLabel: false,
           tabBarStyle: {
-            paddingTop: 6,
+            paddingTop: 5,
             backgroundColor: colors.appBackground2,
             borderTopWidth: 0,
-            height: 85,
+            height: 80,
           },
           tabBarIconStyle: {
             width: "100%"
@@ -50,10 +50,8 @@ const TabLayout = () => {
                 href: tab === "create" && isCreateOptionHidden ? null : undefined,
                 tabBarIcon: ({ color }) => (
                   <TabIcon
-                    iconStr={tab}
                     iconName={iconName}
                     color={color}
-                    name={capitalizedTab}
                   />
                 ),
               }}

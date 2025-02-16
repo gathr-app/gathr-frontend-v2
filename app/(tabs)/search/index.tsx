@@ -32,7 +32,7 @@ const SearchRoot: React.FC<{ onSearchPress: () => void }> = ({ onSearchPress }) 
   return (
     <FixedSafeAreaView disableBottomSafeArea className="flex-1 relative items-left justify-center bg-appBackground">
       <>
-        <Text className="ml-2 mt-4 font-bold text-3xl text-appPrimary">Search</Text>
+        <Text className="ml-2 mt-2 font-bold text-3xl text-appPrimary">Search</Text>
         <View className="flex-1">
           <TouchableOpacity
             className="bg-appPrimary flex-row rounded-xl h-10 items-center mt-2 flex-grow mx-2"

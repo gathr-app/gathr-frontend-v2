@@ -29,7 +29,7 @@ export const saveFormResponsesManual = async (formId: string): Promise<boolean> 
   }
 };
 
-export const getNamesForEmails = async (emails: string[]): Promise<string[] | null> => {
+export const getNamesForEmails = async (emails: string[]): Promise<(string | null)[] | null> => {
   const functions = getFunctions();
   const getNamesForEmailsFunc = httpsCallable(functions, "getNamesForEmails");
   try {

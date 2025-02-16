@@ -4,7 +4,7 @@ import Animated, { useSharedValue, useAnimatedStyle, withTiming, LinearTransitio
 import { useGlobalContext } from "../../_layout";
 import { Avatar, Icon } from "@rneui/themed";
 import auth from "@react-native-firebase/auth";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useNavigationContainerRef, useRouter } from "expo-router";
 import * as Haptics from "expo-haptics";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
@@ -13,6 +13,9 @@ import ContextMenu from "react-native-context-menu-view";
 import { MetadataHandler } from "@/utils/api/metadata";
 import { updateOrg } from "@/utils/api/org";
 import { toggleMailRule } from "@/utils/api/azure";
+import { StackActions, useIsFocused } from "@react-navigation/native";
+import { backgroundToActiveOrUnknown } from "@/utils/helpers";
+import { deleteUser } from "@/utils/api/user";
 
 const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
@@ -69,8 +72,11 @@ const SettingsToggleItem: React.FC<{ text: string, description?: string, icon: s
 
 const Settings = () => {
   const router = useRouter();
-  const { user, isCreateOptionHidden, setIsCreateOptionHidden } = useGlobalContext();
+  const { user, isCreateOptionHidden, setIsCreateOptionHidden, appStates } = useGlobalContext();
   const givenName = useMemo(() => user.name.split(",")[1]?.trim() ?? user.name, []);
+  const params = useLocalSearchParams();
+  const isFocused = useIsFocused();
+  const navigationContainerRef = useNavigationContainerRef();
 
   const [isIgCreateNotifEnabled, setIsIgCreateNotifEnabled] = useState(true);
   const [calendarAddAskEveryTime, setCalendarAddAskEveryTime] = useState(false);
@@ -88,6 +94,13 @@ const Settings = () => {
       setIsIgCreateNotifEnabled(!Boolean(res.claims.in));
     });
   }, []);
+
+  useEffect(() => { // deep link handling
+    if (backgroundToActiveOrUnknown(appStates) && params.setting === "manageOrgs") {
+      router.dismissTo("settings");
+      router.push("settings/manageOrgs");
+    }
+  }, [appStates]);
 
   const handleLogout = () => {
     Alert.alert(
@@ -107,7 +120,13 @@ const Settings = () => {
       "This action is irreversible. Are you sure you want to delete your account?",
       [
         { text: "Cancel", style: "cancel" },
-        { text: "Delete", style: "destructive" },
+        { text: "Delete", style: "destructive", onPress: () => {
+          deleteUser().then((isSuccess) => {
+            if (isSuccess) {
+              auth().signOut();
+            }
+          });
+        } },
       ],
       { cancelable: true }
     );
@@ -178,7 +197,7 @@ const Settings = () => {
             text="Organization Mode"
             icon="group"
             isSelected={!isCreateOptionHidden}
-            description={!isCreateOptionHidden && user.azureAccessToken === null ? "Please connect an Instagram account to edit these settings" : undefined}
+            description={!isCreateOptionHidden && user.igToken === null ? "Please connect an Instagram account to edit these settings" : undefined}
             onPress={async () => {
               Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Rigid);
               setIsCreateOptionHidden(!isCreateOptionHidden);
@@ -186,7 +205,7 @@ const Settings = () => {
             }}
           />
           <Animated.View layout={LinearTransition} className={`overflow-hidden ${isCreateOptionHidden ? "h-0" : "h-auto"}`}>
-            {user.azureAccessToken !== null &&
+            {user.igToken !== null &&
               <>
                 <SettingsItem text="Edit Organization" icon="manage-accounts" onPress={() => { router.push("settings/editOrg"); }} />
                 <SettingsToggleItem

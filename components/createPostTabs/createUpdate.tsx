@@ -1,7 +1,6 @@
-import { View, Text, TextInput, ScrollView, Alert, TouchableOpacity, Switch } from "react-native";
+import { View, Text, TextInput, ScrollView, Alert, Keyboard } from "react-native";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Image } from "expo-image";
-import { FixedSafeAreaView } from "../fixedSafeAreaView";
 import DateTimePicker, { DateTimePickerEvent } from "@react-native-community/datetimepicker";
 import PossiblyDisabledButton from "../buttons/PossiblyDisabledButton";
 import { IgPostLoader } from "@/utils/api/instagram";
@@ -11,11 +10,10 @@ import { useRouter } from "expo-router";
 import { AttendanceItem, IgGathrPostData } from "@/utils/interfaces";
 import { useGlobalContext } from "@/app/_layout";
 import { GlobalData } from "@/utils/globalData";
-import { AttendanceCache, InstagramMemberListCache } from "@/utils/cache";
-import { createOrUpdatePost, deletePost } from "@/utils/api/feed";
-import { sendInviteEmail } from "@/utils/api/azure";
+import { AttendanceCache } from "@/utils/cache";
+import { createOrUpdatePost } from "@/utils/api/feed";
+import { sendAttendanceFormMail, sendInviteEmail } from "@/utils/api/azure";
 import * as Haptics from "expo-haptics";
-import { Icon } from "@rneui/themed";
 
 
 const tailwindConfig = require("@/tailwind.config");
@@ -44,8 +42,6 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean }> = ({ textInput
     }
     return Array(tags.length).fill(false);
   })());
-  const [oneTapAttendanceEnabled, setOneTapAttendanceEnabled] = useState(true);
-  const [paymentData, setPaymentData] = useState<{username: string; amount: number} | null>(null);
 
   const isPostButtonDisabled = useMemo(() => eventTitle.trim().length === 0 || location.trim().length === 0, [eventTitle, location]);
   const isCreating = gathrPostData === null;
@@ -96,6 +92,7 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean }> = ({ textInput
             accentColor={colors.appForeground}
             themeVariant="dark"
             //minimumDate={now}
+            onTouchStart={() => { Keyboard.dismiss(); }}
           />
         </View>
         <View className="flex-row items-center justify-between px-4 mb-4">
@@ -108,6 +105,7 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean }> = ({ textInput
             themeVariant="dark"
             minimumDate={startDate}
             style={{ paddingHorizontal: 20 }} // workaround https://github.com/react-native-datetimepicker/datetimepicker/issues/881
+            onTouchEnd={() => { Keyboard.dismiss(); }}
           />
         </View>
         <View className="flex-row items-center justify-between px-4 mb-4">
@@ -145,7 +143,8 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean }> = ({ textInput
             {tags.map((tag, idx) => <TagsPill key={idx} idx={idx} isSelected={tagSelectionState[idx]} text={tag} setSelection={setTagSelectionState} />)}
           </View>
         </View>
-        <View className="flex-row px-4 items-center mb-2">
+        {/* TODO: Automatic check-in */}
+        {/* <View className="flex-row px-4 items-center mb-2">
           <View className="mr-auto">
             <Text className="text-appPrimary text-lg mb-[-0.25rem]">One-Tap Sign In</Text>
             <Text className="text-appSecondary italic text-sm" onPress={() => {
@@ -160,23 +159,7 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean }> = ({ textInput
             onChange={() => { setOneTapAttendanceEnabled(!oneTapAttendanceEnabled); }}
             trackColor={{true: colors.appForeground, false: colors.appBackground2}}
           />
-        </View>
-        <View className="flex-row px-4 items-center mb-2">
-          <View className="mr-auto">
-            <Text className="text-appPrimary text-lg mb-[-0.25rem]">Request Payment</Text>
-            <Text className="text-appSecondary italic text-sm" onPress={() => {
-              Alert.alert("", "When enabed, users who RSVP \"Going\" will receive a push notification informing them to pay the amount specified via Venmo. They can click this to directly be taken to the Venmo app with your username and amount conveniently pre-filled!\nNote that, due to the nature of how Venmo operates, we cannot track if the payment is completed.",
-                [{ text: "Got It", style: "cancel" }],
-                { cancelable: true }
-              );
-            }}>Learn More</Text>
-          </View>
-          <Switch
-            value={oneTapAttendanceEnabled}
-            onChange={() => { setOneTapAttendanceEnabled(!oneTapAttendanceEnabled); }}
-            trackColor={{true: colors.appForeground, false: colors.appBackground2}}
-          />
-        </View>
+        </View> */}
       </ScrollView>
       <View className="w-full">
         <PossiblyDisabledButton
@@ -199,8 +182,15 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean }> = ({ textInput
               );
               return;
             }
-            setNavigationDismissDisabled(true);
             const selectedTags = tags.filter((_, idx) => tagSelectionState[idx]);
+            if (selectedTags.length > 5) {
+              Alert.alert("Whoa, slow down there...", "At most 5 interests can be chosen.",
+                [{ text: "Got It", style: "cancel" }],
+                { cancelable: true }
+              );
+              return;
+            }
+            setNavigationDismissDisabled(true);
             const newRsvpCount = postData.gathrPostData?.rsvpCount ?? 0;
             const newIcalSequence = (postData.gathrPostData?.iCalSequence ?? 0) + 1;
             const iCalUid = await createOrUpdatePost(isCreating ? "create" : "update", igId, eventTitle, igCaption, igMediaUrls, startDate.getTime(), endDate.getTime(), location, selectedTags, igPermalink);
@@ -209,6 +199,7 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean }> = ({ textInput
             let newattendanceItem: AttendanceItem | null = postData.attendanceItem;
             if (isCreating) {
               newattendanceItem = await AttendanceCache.fetchAttendanceItem(iCalUid, true);
+              await sendAttendanceFormMail(user.azureAccessToken, user.email, newattendanceItem.formId, eventTitle)
             }
             const newPosts: IgGathrPostData[] = IgPostLoader.postData.map((post) => {
               if (post.igPostData.igId === igId) {
