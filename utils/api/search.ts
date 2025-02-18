@@ -27,9 +27,23 @@ export class SearchManager {
     return keysWithDistances.map((item) => this.orgNameMappings[item.orgName]).slice(0, 30);
   };
 
-  static fetchOrgs = async (search: string): Promise<InstagramProfileCache[] | null> => {
+  // static fetchOrgs = async (search: string): Promise<InstagramProfileCache[] | null> => {
+  //   if (search === "") return [];
+  //   const igIds = this.getIdsWithSimilarityThreshold(search, 5);
+  //   return await InstagramProfileCache.getProfilesByIds(igIds);
+  // }
+
+  static fetchOrgs = async (search: string): Promise<{ igId: string, profileCache: InstagramProfileCache }[]> => {
     if (search === "") return [];
+    
     const igIds = this.getIdsWithSimilarityThreshold(search, 5);
-    return await InstagramProfileCache.getProfilesByIds(igIds);
+    
+    const profiles = await InstagramProfileCache.getProfilesByIds(igIds);
+    
+    return igIds.map((igId, index) => ({
+      igId,
+      profileCache: profiles[index]
+    }));
   }
+  
 }
