@@ -9,6 +9,7 @@ import { useRouter } from "expo-router";
 import { FixedSafeAreaView } from "@/components/fixedSafeAreaView";
 import { getCategoryImage } from "@/utils/helpers";
 import { SearchManager } from "@/utils/api/search";
+import { InstagramProfileCache } from "@/utils/cache";
 
 const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
@@ -87,6 +88,7 @@ const SearchFocused: React.FC<{ isFocused: boolean, setIsFocused: React.Dispatch
 
   const searchBarRef = useRef<TextInput>(null); // automatically focuses the actual search bar
   const [searchQuery, setSearchQuery] = useState(""); // state to store the value of search 
+  const [searchResults, setSearchResults] = useState<InstagramProfileCache[] | null>(null);
   const router = useRouter();
 
   useEffect(() => {
@@ -94,21 +96,20 @@ const SearchFocused: React.FC<{ isFocused: boolean, setIsFocused: React.Dispatch
       searchBarRef.current?.focus(); // focus on mount
     } else {
       setSearchQuery(""); // reset search query on dismiss
+      setSearchResults(null); // Clear results when search is closed
     }
   }, [isFocused]);
 
   useEffect(() => { // fetch org list when search query changes
-    SearchManager.fetchOrgs(searchQuery).then((searchResult) => {
-      if (searchResult === null) return;
-      console.log(searchResult)
-    });
+    if (searchQuery) {
+      SearchManager.fetchOrgs(searchQuery).then((results) => {
+        setSearchResults(results);
+      });
+    } else {
+      setSearchResults(null);
+    }
   }, [searchQuery])
 
-  // filter categories based on search query
-  // need to be deleted 
-  const filteredCategories = useMemo(() => displayCategories.filter((category) =>
-    category.name.toLowerCase().includes(searchQuery.toLowerCase())
-  ), [searchQuery]);
 
   return (
     <Animated.View
@@ -142,7 +143,7 @@ const SearchFocused: React.FC<{ isFocused: boolean, setIsFocused: React.Dispatch
             placeholderTextColor={colors.appSecondary}
             round
             onFocus={() => setIsFocused(true)}
-            onBlur={() => setIsFocused(false)}
+            // onBlur={() => setIsFocused(false)}
           />
           <TouchableOpacity
             className="h-10 justify-center"
@@ -152,28 +153,36 @@ const SearchFocused: React.FC<{ isFocused: boolean, setIsFocused: React.Dispatch
           </TouchableOpacity>
         </View>
         {searchQuery ? (
-          filteredCategories.length > 0 ? (
+          searchResults && searchResults.length > 0 ? (
             <FlatList
               showsVerticalScrollIndicator={false}
-              data={filteredCategories}
-              keyExtractor={(item) => item.id.toString()}
-              renderItem={({ item }) => (
+              data={searchResults}
+              keyExtractor={(item) => item.igId}
+              renderItem={({ item }) => {
+                return (
                 <TouchableOpacity
                   className="flex-row items-center p-3 border-b"
-                  onPress={() =>
+                  onPress={() => {
                     router.push({
-                      pathname: "search/category",
-                      params: { name: item.name, imageUrl: item.fileName },
-                    })
-                  }
+                      pathname: "/search/orgPage",
+                      params: {
+                        filterType: "_org",
+                        filterKey: item.igId,
+                        username: item.profileCache.username,
+                        description: item.profileCache.bio,
+                        pfpUrl: item.profileCache.profilePicUrl ? encodeURI(item.profileCache.profilePicUrl) : item.profileCache.profilePicUrl,
+                        memberCount: item.profileCache.memberCount,
+                      }
+                    });
+                  }}
                 >
                   <Image
-                    source={getCategoryImage(item.fileName)}
+                    source={{uri: item.profileCache.profilePicUrl}}
                     className="w-10 h-10 rounded-full"
                   />
-                  <Text className="ml-2 text-lg text-appPrimary">{item.name}</Text>
+                  <Text className="ml-2 text-lg text-appPrimary">{item.profileCache.username}</Text>
                 </TouchableOpacity>
-              )}
+              )}}
             />
           ) : (
             <EmptySearch text1="No Results Found" text2="Try searching something else" />

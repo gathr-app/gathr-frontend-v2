@@ -88,7 +88,7 @@ const RootLayout: React.FC = () => {
         // if user had uninstalled app, we need to check from server whether onboarded
         // we know the user has onboarded if their doc exist and does not contain the "isInit" flag that is set by the onCreate server trigger
         router.replace(doc.exists && !doc.data()!.isInit ? "/userOnboarding1?hasConnectedBefore=true" : "userOnboarding0");
-      });
+    });
     } else if (isLoggedIn === "yes") { // fully authenticated
       // the below to loaders are used across many views and need to be initialzed with email at root level
       InstagramProfileCache.setEmail(user.email);
