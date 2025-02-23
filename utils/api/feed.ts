@@ -266,8 +266,8 @@ export const createOrUpdatePost = async (method: "create" | "update", igId: stri
   const functions = getFunctions();
   const createUpdatePostFunc = httpsCallable(functions, `${method}Post`);
   try {
-    const res = await createUpdatePostFunc({ igId, title, description, imageUrls, startDate, endDate, location, tags, permalink }) as { data: string };
-    return res.data;
+    const res = await createUpdatePostFunc({ igId, title, description, imageUrls, startDate, endDate, location, tags, permalink });
+    return res.data as string;
   } catch (error) {
     handleError(error);
     return null;

@@ -22,7 +22,7 @@ const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
 
 // [status, display text] mapping
-export const attendanceStatusText = {
+export const attendanceStatusText: Record<AttendanceStatus, [string, string, string]> = {
   accepted: [
     "Going",
     colors.appPrimary,
@@ -38,12 +38,12 @@ export const attendanceStatusText = {
     colors.appPrimary,
     "today"
   ],
-  notResponded: [
-    "Not Responded",
-    colors.appDanger,
-    "calendar-today"
-  ],
   notInvited: [
+    "Response Required",
+    colors.appPrimary,
+    "error"
+  ],
+  notResponded: [
     "Add Event",
     colors.appPrimary,
     "calendar-month"
@@ -101,7 +101,7 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, tit
     AttendanceCache.setAttendanceCacheForEmail(iCalUid, user.email, newAttendanceStatus);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
     Promise.all([
-      addEvent(iCalUid),
+      addEvent(iCalUid, user.azureAccessToken!),
       new Promise(async (res) => {
         if (oldAttendanceStatus === "notInvited" || oldAttendanceStatus === "declined") {
           sendInviteEmail("send_yourself", user.azureAccessToken, profileCache.username, userId, title, description, startDate, endDate, location, imageUrls[0], iCalUid, iCalSequence, "", [user.email]);
@@ -109,9 +109,9 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, tit
         }
         let evtId: string | null = null;
         let attempts = 0;
-        while (evtId === null && attempts < 10) { // try 10 times over 10 seconds to retrieve event
+        while (evtId === null && attempts < 20) { // try 20 times over 200 seconds to retrieve event
           evtId = await findEventFromAzure(user.azureAccessToken!, startDate, endDate, iCalUid);
-          await new Promise((res) => setTimeout(res, 1000));
+          await new Promise((res) => setTimeout(res, 1000 * 10));
           attempts++;
         }
         if (!evtId) {

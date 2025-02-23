@@ -41,12 +41,12 @@ export const joinLeaveOrg = async (isJoining: boolean, on: string): Promise<bool
   }
 };
 
-export const addEvent = async (iCalUid: string): Promise<boolean> => {
+export const addEvent = async (iCalUid: string, azureTok: string, startDate: number, endDate: number): Promise<boolean> => {
   const functions = getFunctions();
   const addEventFunc = httpsCallable(functions, "addEvent");
   try {
-    await addEventFunc({ iCalUid });
-    return true;
+    const res = await addEventFunc({ iCalUid, azureTok, startDate, endDate });
+    return res.data as boolean;
   } catch (error) {
     handleError(error);
     return false;

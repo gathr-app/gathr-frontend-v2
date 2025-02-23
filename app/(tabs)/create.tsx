@@ -53,6 +53,9 @@ const Create = () => {
       InstagramMemberListCache.setIgId(user.igUserId); // set credentials this class is used later down the navigation stack
       const profile = await InstagramProfileCache.getProfileById(user.igUserId, true);
       setMemberCount(profile?.memberCount ?? null);
+      // if Create view mounts with prior igUserId defined, then the "loadIgPosts" below
+      // as well as the "loadIgPosts" in the useEffect below will be called, causing
+      // an undesirable duplicate call of "loadIgPosts". Below ref prevents that.
       if (isReadyFromIgAuth.current) {
         if (!profile) return;
         if (profile.tags.length === 0) {
@@ -67,6 +70,7 @@ const Create = () => {
 
   useEffect(() => { // on view focus 1 of 3 things may happen
     if (!isFocused) return;
+    console.log(appStates)
     if (!backgroundToActiveOrUnknown(appStates)) return; // focus state does not fire when already on this view which breaks push notif flow, so use app state
     if (GlobalData.writePostFlag) { // on create post view dismiss, we need to show an alert
       setPostData(IgPostLoader.postData);

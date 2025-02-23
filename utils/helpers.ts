@@ -112,7 +112,7 @@ export const createMimeText = (method: "create" | "update" | "delete" | "send_yo
   const timeZone = getTimeZone();
   const now = new Date();
   const formattedInvitees = invitees.map((invitee) =>
-    `ATTENDEE;CUTYPE=INDIVIDUAL;ROLE=REQ-PARTICIPANT;PARTSTAT=NEEDS-ACTION;RSVP=TRUE;CN=${escapeIcs(invitee)}:mailto:${invitee}`
+    `ATTENDEE;CUTYPE=INDIVIDUAL;ROLE=REQ-PARTICIPANT;PARTSTAT=ACCEPTED;CN=${escapeIcs(invitee)}:mailto:${invitee}`
   ).join("\n");
   const formattedRecipients = invitees.join(",");
 
@@ -237,7 +237,7 @@ export const createMimeText = (method: "create" | "update" | "delete" | "send_yo
 PRODID:-//Marchforth Corporation//Gathr//EN
 VERSION:2.0
 CALSCALE:GREGORIAN
-METHOD:${method === "delete" ? "CANCEL" : "REQUEST"}
+METHOD:REPLY
 BEGIN:VTIMEZONE
 TZID:${timeZone}
 END:VTIMEZONE
@@ -373,7 +373,12 @@ export const formatTimeLocal = (date: Date) => {
 };
 
 export const backgroundToActiveOrUnknown = (appStates: { last: AppStateStatus, current: AppStateStatus }): boolean => (
-  (appStates.last === "background" && appStates.current === "active") ||
+  // on prod builds, the app state on app start is updated to active so this check is sufficient
+  // to see if the app is opened from background or inactive state as the "last" will be either
+  // background, inactive, or unknown
+  (appStates.last !== "active" && appStates.current === "active") ||
+  // whereas on dev builds the initial app state is not updated, so we have to account for the
+  // case where both are unknown
   (appStates.last === "unknown" && appStates.current === "unknown")
 );
 
