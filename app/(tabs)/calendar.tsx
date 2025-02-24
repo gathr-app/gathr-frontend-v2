@@ -1,22 +1,23 @@
-import { View, Text, AppState, AppStateStatus, TouchableOpacity, Animated, Easing, useWindowDimensions, Pressable, FlatList, ViewToken, LayoutAnimation, Platform, Alert, RefreshControl } from "react-native"
-import React, { useCallback, useEffect, useRef, useState, createRef, useMemo } from "react";
-import { getCalendarPermissionsAsync, PermissionStatus, requestCalendarPermissionsAsync, getEventsAsync, openEventInCalendarAsync, getAttendeesForEventAsync, AttendeeStatus } from "expo-calendar";
-import * as Haptics from "expo-haptics";
-import { useRouter } from "expo-router";
 import { useIsFocused } from "@react-navigation/native";
 import { Icon } from "@rneui/themed";
+import { AttendeeStatus, deleteEventAsync, Event, getAttendeesForEventAsync, getCalendarPermissionsAsync, getDefaultCalendarAsync, getEventsAsync, openEventInCalendarAsync, PermissionStatus, requestCalendarPermissionsAsync } from "expo-calendar";
+import * as Haptics from "expo-haptics";
 import { Image } from "expo-image";
-
-import { CalendarLocalLoader, findEventFromAzure } from "@/utils/calendar";
+import { useRouter } from "expo-router";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { Alert, FlatList, LayoutAnimation, Linking, Platform, RefreshControl, Text, TouchableOpacity, View, ViewToken } from "react-native";
+import Animated, {
+  LinearTransition,
+} from "react-native-reanimated";
 import { FixedSafeAreaView } from "@/components/fixedSafeAreaView";
-import Drawer from "@/components/drawer";
-import { attendanceStatusFromAttendanceItem, backgroundToActiveOrUnknown, formatDateRangeLocal, handleError } from "@/utils/helpers";
-import { AttendanceStatus, BasePostExternalProps, ExtendedPermissionStatus, RemoteEventItem } from "@/utils/interfaces";
-import { useGlobalContext } from "../_layout";
 import { Spinner } from "@/components/progress";
-import { rsvpEvent } from "@/utils/api/user";
-import { AttendanceCache } from "@/utils/cache";
 import { UpcomingEventPostLoader } from "@/utils/api/feed";
+import { AttendanceCache } from "@/utils/cache";
+import { backgroundToActiveOrUnknown, createEventFromGathrPostData, findEventInCalendar, formatDateRangeLocal } from "@/utils/helpers";
+import { AttendanceStatus, BasePostExternalProps, ExtendedPermissionStatus } from "@/utils/interfaces";
+import { useGlobalContext } from "../_layout";
+import { addEvent } from "@/utils/api/user";
+
 
 const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
@@ -54,38 +55,40 @@ const Calendar = () => {
     setPostProps(UpcomingEventPostLoader.postPropsList);
   };
 
-  // getCalendarPermissionAsync is defined by expo and returns:
-  // "undetermined": Not asked for calendar permissions yet (only one chance)
-  // "denied"
-  // "granted"
-  // getExtendedPermissionsAsync is custom defined and adds one more permission to this:
-  // "full": This means that not only is the permission granted by the device,
-  // but also the university exchange account is detected, which means we are good to proceed to calendar view
-  // Returns [ExtendedPermissionStatus, boolean]
-  // where the boolean indicates whether ANY exchange account is found
-  // that is used to display a hint like "We found an exchange account, but it doesn't appear to be the university one"
   const checkPermissionsAndProceed = async () => {
-    let tempPermission: ExtendedPermissionStatus;
-    const isUndetermined = (await getCalendarPermissionsAsync()).status === PermissionStatus.UNDETERMINED;
-    if (isUndetermined) {
-      await requestCalendarPermissionsAsync();
+    let permissionResponse = await getCalendarPermissionsAsync();
+    if (permissionResponse.status === PermissionStatus.UNDETERMINED) {
+      permissionResponse = await requestCalendarPermissionsAsync();
     }
-    [tempPermission] = await CalendarLocalLoader.getExtendedPermissionsAsync(); // disregard the boolean here
-    if (tempPermission !== "full") {
-      router.push("calendarReconnectHelp"); // not allowed to use view since permission not "full"
-      return;
+    if (permissionResponse.granted) {
+      loadMorePosts();
+    } else {
+      Alert.alert(
+        "Well, that's awkward...",
+        "Gathr needs access to your calendar to connect you to events and organizations! Please grant access in Settings.",
+        [
+          { text: "Open Settings", onPress: () => { Linking.openSettings(); }, style: "default" },
+          { text: "Cancel", onPress: () => { router.dismissTo("home"); }, style: "cancel" },
+        ],
+      );
     }
-    loadMorePosts();
   };
 
-  const rsvpEventHelper = (eventId: string, index: number, iCalUid: string, attendanceStatus: AttendanceStatus) => {
-    rsvpEvent(eventId, iCalUid, user.azureAccessToken!, attendanceStatus);
-    const newPostProps = [...UpcomingEventPostLoader.postPropsList]; // need to create deep copy or set state fails
+  const acceptOrTentativeEvent = async (index: number, attendanceStatus: AttendanceStatus) => {
+    const oldPostProps = UpcomingEventPostLoader.postPropsList;
+    const docId = (oldPostProps[index] as BasePostExternalProps).gathrPostData.docId;
+    const oldAttendanceStatus = (oldPostProps[index] as BasePostExternalProps).attendanceStatus;
+    const newPostProps = [...oldPostProps]; // need to create deep copy or set state fails
     (newPostProps[index] as BasePostExternalProps).attendanceStatus = attendanceStatus;
     UpcomingEventPostLoader.postPropsList = newPostProps; // reassign data in the loader
-    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-    AttendanceCache.setAttendanceCacheForEmail(iCalUid, user.email, attendanceStatus); // need to update cached attendance state
+    AttendanceCache.setAttendanceCacheForEmail(docId, user.email, attendanceStatus); // need to update cached attendance state
     setPostProps(newPostProps); // and then set it to the state
+    const isSuccess = await addEvent(docId, attendanceStatus);
+    if (!isSuccess) { // fallback if failed
+      UpcomingEventPostLoader.postPropsList = oldPostProps; // reassign data in the loader
+      AttendanceCache.setAttendanceCacheForEmail(docId, user.email, oldAttendanceStatus); // need to update cached attendance state
+      setPostProps(oldPostProps); // and then set it to the state
+    }
   };
 
   // on open app from background state, re-check permissions in case changed
@@ -96,6 +99,13 @@ const Calendar = () => {
     }
   }, [isFocused, appStates]);
 
+  useEffect(() => {
+    // if the user changes rsvp in home tab it needs to be reflected here
+    if (!isFocused || UpcomingEventPostLoader.postPropsList.length === 0) return;
+    UpcomingEventPostLoader.propagateAttendanceCache().then(() => {
+      setPostProps(UpcomingEventPostLoader.postPropsList);
+    });
+  }, [isFocused]);
 
   return (
     <View className="bg-appBackground flex-1">{/* Header */}
@@ -104,7 +114,8 @@ const Calendar = () => {
           <Text className="text-appPrimary text-3xl font-bold mr-auto">My Events</Text>
         </View>
       </FixedSafeAreaView>{/* Calendar */}
-      <FlatList
+      <Animated.FlatList
+        itemLayoutAnimation={LinearTransition}
         refreshControl={
           <RefreshControl
             refreshing={isRefreshing}
@@ -124,8 +135,10 @@ const Calendar = () => {
         keyExtractor={(_, index) => index.toString()}
         renderItem={({ item, index }) =>
           typeof item === "string" ?
-            <Text className="text-appSecondary font-bold mt-2 mb-4">{item}</Text> :
             <View>
+              <Text className="text-appSecondary font-bold mt-2 mb-4">{item}</Text>
+            </View> :
+            <View className={`overflow-hidden ${item.attendanceStatus === "declined" ? "h-0" : "h-auto"}`}>
               <View className="flex-row">
                 <Image
                   className="rounded-full mr-2 mt-2"
@@ -134,7 +147,7 @@ const Calendar = () => {
                 />
                 <View className="flex-1">
                   <TouchableOpacity onPress={async () => {
-                    if (now.current > item.startDate) {
+                    if (now.current.getTime() > item.gathrPostData.startDate) {
                       Alert.alert(
                         "",
                         "This event has expired.",
@@ -143,25 +156,12 @@ const Calendar = () => {
                       );
                       return;
                     }
-                    let foundEvents = await getEventsAsync(CalendarLocalLoader.uniCalendarIds, item.startDate, item.endDate);
-                    foundEvents = foundEvents.filter((evt) => evt.title === item.title && evt.location === item.location);
-                    if (foundEvents.length === 0) return;
-                    const dialogResult = await openEventInCalendarAsync({ id: foundEvents[0].id });
-                    if (Platform.OS === "ios" && dialogResult.action === "responded") {
-                      const attendees = await getAttendeesForEventAsync(foundEvents[0].id);
-                      const userAttendee = attendees.find((attendee) => attendee.isCurrentUser);
-                      if (!userAttendee) return;
-                      const newAttendanceStatus: AttendanceStatus | null = (
-                        userAttendee.status === AttendeeStatus.ACCEPTED ? "accepted" :
-                          userAttendee.status === AttendeeStatus.DECLINED ? "declined" :
-                            userAttendee.status === AttendeeStatus.TENTATIVE ? "tentative" : null
-                      );
-                      if (newAttendanceStatus === null) return;
-                      rsvpEventHelper("__bypass__", index, item.iCalUid, newAttendanceStatus);
-                    }
+                    const evt = await findEventInCalendar(item.gathrPostData);
+                    if (evt === null) return;
+                    await openEventInCalendarAsync({ id: evt.id });
                   }}>
                     <View className="flex-row justify-between items-baseline mb-[-2]">
-                      <Text className="text-appPrimary text-lg font-semibold">{`${item.profileCache.name} - ${item.title}`}</Text>
+                      <Text className="text-appPrimary text-lg font-semibold">{`${item.profileCache.name} - ${item.gathrPostData.title}`}</Text>
                       <Icon
                         className="mr-2"
                         color={colors.appPrimary}
@@ -170,17 +170,18 @@ const Calendar = () => {
                         type="material"
                       />
                     </View>
-                    <Text className="text-appSecondary italic font-light">{item.location}</Text>
-                    <Text className="text-appSecondary font-light mb-2">{formatDateRangeLocal(item.startDate, item.endDate)}</Text>
+                    <Text className="text-appSecondary italic font-light">{item.gathrPostData.location}</Text>
+                    <Text className="text-appSecondary font-light mb-2">{formatDateRangeLocal(item.gathrPostData.startDate, item.gathrPostData.endDate)}</Text>
                   </TouchableOpacity>
                   <View className="flex-row gap-2 mb-4 h-7">{/* Allow user to change their RSVP status */}
                     {attendanceStatuses.map(([attendanceStatus, attendanceButtonText], idx) =>
-                      <TouchableOpacity disabled={now.current > item.startDate} key={idx} className={`my-auto ${attendanceStatus === item.attendanceStatus ? "bg-appForeground" : ""} border-appForeground rounded-md px-2 py-1 border ${now.current > item.startDate ? "opacity-50" : ""}`} onPress={() => {
+                      <TouchableOpacity disabled={now.current.getTime() > item.gathrPostData.startDate} key={idx} className={`my-auto ${attendanceStatus === item.attendanceStatus ? "bg-appForeground" : ""} border-appForeground rounded-md px-2 py-1 border ${now.current.getTime() > item.gathrPostData.startDate ? "opacity-50" : ""}`} onPress={() => {
                         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
-                        findEventFromAzure(user.azureAccessToken!, item.startDate, item.endDate, item.iCalUid).then((eventId) => {
-                          if (eventId === null) return;
-                          rsvpEventHelper(eventId, index, item.iCalUid, attendanceStatus);
-                        });
+                        if (attendanceStatus === "declined") {
+                          acceptOrTentativeEvent(index, attendanceStatus);
+                        } else {
+                          acceptOrTentativeEvent(index, attendanceStatus);
+                        }
                       }}>
                         <Text className={attendanceStatus === item.attendanceStatus ? "text-appPrimary" : "text-appForeground"}>{attendanceButtonText}</Text>
                       </TouchableOpacity>

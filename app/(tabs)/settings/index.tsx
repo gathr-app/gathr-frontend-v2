@@ -1,21 +1,20 @@
-import { View, ScrollView, Alert, Text, TouchableOpacity, Switch, Linking, Platform } from "react-native";
-import React, { useEffect, useMemo, useState } from "react";
-import Animated, { useSharedValue, useAnimatedStyle, withTiming, LinearTransition } from "react-native-reanimated";
-import { useGlobalContext } from "../../_layout";
-import { Avatar, Icon } from "@rneui/themed";
-import auth from "@react-native-firebase/auth";
-import { useLocalSearchParams, useNavigationContainerRef, useRouter } from "expo-router";
-import * as Haptics from "expo-haptics";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import auth from "@react-native-firebase/auth";
+import { Icon } from "@rneui/themed";
+import * as Haptics from "expo-haptics";
+import { useLocalSearchParams, useNavigationContainerRef, useRouter } from "expo-router";
+import React, { useEffect, useMemo, useState } from "react";
+import { Alert, Linking, ScrollView, Switch, Text, TouchableOpacity, View } from "react-native";
+import Animated, { LinearTransition } from "react-native-reanimated";
+import ContextMenu from "react-native-context-menu-view";
 
 import { FixedSafeAreaView } from "@/components/fixedSafeAreaView";
-import ContextMenu from "react-native-context-menu-view";
 import { MetadataHandler } from "@/utils/api/metadata";
 import { updateOrg } from "@/utils/api/org";
-import { toggleMailRule } from "@/utils/api/azure";
-import { StackActions, useIsFocused } from "@react-navigation/native";
-import { backgroundToActiveOrUnknown } from "@/utils/helpers";
 import { deleteUser } from "@/utils/api/user";
+import { backgroundToActiveOrUnknown } from "@/utils/helpers";
+import { useIsFocused } from "@react-navigation/native";
+import { useGlobalContext } from "@/app/_layout";
 
 const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
@@ -177,20 +176,6 @@ const Settings = () => {
               <Text className="text-appSecondary mx-6 font-light mb-5 text-xs leading-4">Set behavior when adding individual events via your feed. You can either have the choice to tell the organizer you are "Going" or "Maybe Going" each time, or simply indicate you're "Going" by default.</Text>
               <View className="h-[1] bg-appBackground2" />
             </View>
-            <SettingsToggleItem
-              text="Hide Email Notifications"
-              icon="unsubscribe"
-              description="When enabled, all event invitations are sent to an email folder named Gathr to prevent spam. Disable this to receive event invitations in your primary inbox."
-              isSelected={!isEmailFolderDisabled}
-              onPress={async () => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Rigid);
-                setIsEmailFolderDisabled((curr) => !curr);
-                const isSuccess = await toggleMailRule(user.azureAccessToken!, isEmailFolderDisabled);
-                if (!isSuccess) {
-                  setIsEmailFolderDisabled((curr) => !curr);
-                }
-              }}
-            />
         </SettingsGroup>
         <SettingsGroup heading="Organization">
           <SettingsToggleItem

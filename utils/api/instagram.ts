@@ -94,7 +94,7 @@ export class IgPostLoader {
       if (snapshot.docs.length !== 1) return [null, null];
       const gathrPostData = {
         ...snapshot.docs[0].data(),
-        iCalUid: snapshot.docs[0].id,
+        docId: snapshot.docs[0].id,
       } as GathrPostData;
       const attendanceItem = await AttendanceCache.fetchAttendanceItem(snapshot.docs[0].id);
       return [gathrPostData, attendanceItem];

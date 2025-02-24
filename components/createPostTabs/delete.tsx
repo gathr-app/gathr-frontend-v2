@@ -95,12 +95,8 @@ const DeletePost: React.FC<{ textInputsDisabled: boolean }> = ({ textInputsDisab
                   const runAsync = async () => {
                     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
                     setNavigationDismissDisabled(true);
-                    const newIcalSequence = (postData.gathrPostData?.iCalSequence ?? 0) + 1;
-                    const attendanceItem = await AttendanceCache.fetchAttendanceItem(postData.gathrPostData!.iCalUid, true);
-                    const memberList = [...attendanceItem.accepted, ...attendanceItem.declined, ...attendanceItem.tentative, ...attendanceItem.notResponded];
                     const isSuccess = await deletePost(igId);
                     if (!isSuccess) return;
-                    await sendInviteEmail("delete", user.azureAccessToken, user.igUsername!, user.igUserId!, eventTitle, igCaption, startDate, endDate, location, igMediaUrls[0], postData.gathrPostData!.iCalUid, newIcalSequence, updateMessage, memberList);
                     const newPosts: IgGathrPostData[] = IgPostLoader.postData.map((post) => {
                       if (post.igPostData.igId === igId) {
                         return {

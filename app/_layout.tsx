@@ -5,7 +5,7 @@ import { StackActions } from "@react-navigation/native";
 import auth from "@react-native-firebase/auth";
 import "expo-dev-client";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
-import { NotifierWrapper } from "react-native-notifier";
+import { NotifierWrapper, Notifier, NotifierComponents } from "react-native-notifier";
 import { configureReanimatedLogger, ReanimatedLogLevel } from "react-native-reanimated";
 import messaging, { FirebaseMessagingTypes } from "@react-native-firebase/messaging";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -22,13 +22,13 @@ import { JoinedOrgLoader } from "@/utils/api/org";
 import { setUserFromAuthUser } from "@/utils/user";
 import { AppState, AppStateStatus } from "react-native";
 import { UpcomingEventPostLoader } from "@/utils/api/feed";
+import { createEventAsync, deleteEventAsync, getCalendarPermissionsAsync, getDefaultCalendarAsync } from "expo-calendar";
+import { createEventFromGathrPostData, findEventInCalendar } from "@/utils/helpers";
+
+const tailwindConfig = require("@/tailwind.config");
+const { colors } = tailwindConfig.theme.extend;
 
 const GlobalContext = createContext<GlobalContextProps | undefined>(undefined);
-
-configureReanimatedLogger({
-  level: ReanimatedLogLevel.warn,
-  strict: false,
-});
 
 export const useGlobalContext: () => GlobalContextProps = () => {
   const context = useContext(GlobalContext);
@@ -37,6 +37,55 @@ export const useGlobalContext: () => GlobalContextProps = () => {
   }
   return context;
 };
+
+const handlePushBackgroundOperation = async (message: FirebaseMessagingTypes.RemoteMessage) => {
+  const data = message.data as Record<string, string> | undefined;
+  if (!data) return;
+  if (data.mode === "respondCreate") {
+    const permission = await getCalendarPermissionsAsync();
+    if (!permission.granted) return;
+    await createEventFromGathrPostData({
+      title: data.title,
+      startDate: Number(data.startDate),
+      endDate: Number(data.endDate),
+      location: data.location,
+    });
+  } else if (data.mode === "respondUpdate") {
+    const permission = await getCalendarPermissionsAsync();
+    if (!permission.granted) return;
+    const oldEvt = await findEventInCalendar({
+      title: data.oldTitle,
+      startDate: Number(data.oldStart),
+      endDate: Number(data.oldEnd),
+      location: data.oldLocation,
+    });
+    if (oldEvt !== null) {
+      await deleteEventAsync(oldEvt.id);
+    }
+    await createEventFromGathrPostData({
+      title: data.title,
+      startDate: Number(data.startDate),
+      endDate: Number(data.endDate),
+      location: data.location,
+    });
+  } else if (data.mode === "respondDelete") {
+    const permission = await getCalendarPermissionsAsync();
+    if (!permission.granted) return;
+    const oldEvt = await findEventInCalendar({
+      title: data.oldTitle,
+      startDate: Number(data.oldStart),
+      endDate: Number(data.oldEnd),
+      location: data.oldLocation,
+    });
+    if (oldEvt !== null) {
+      await deleteEventAsync(oldEvt.id);
+    }
+  }
+};
+
+messaging().setBackgroundMessageHandler(async (message) => {
+  await handlePushBackgroundOperation(message);
+});
 
 global.Buffer = require("buffer").Buffer;
 
@@ -115,7 +164,35 @@ const RootLayout: React.FC = () => {
       setNavigationAnimation("default");
     }, 200); // after fade into home, reset animation
     // handle notification press when app opened from background state, updating isLoggedIn arg as needed
-    return messaging().onNotificationOpenedApp((message) => { handlePushNotif(message, isLoggedIn); });
+    const unsub1 = messaging().onNotificationOpenedApp((message) => { handlePushNotif(message, isLoggedIn); });
+    const unsub2 = messaging().onMessage((message) => {
+      handlePushBackgroundOperation(message);
+      if (!message.notification?.title || !message.notification.body) return;
+      Notifier.showNotification({
+        title: message.notification.title,
+        description: message.notification.body,
+        Component: NotifierComponents.Notification,
+        componentProps: {
+          titleStyle: {
+            color: colors.appPrimary
+          },
+          descriptionStyle: {
+            color: colors.appSecondary,
+          },
+          containerStyle: {
+            backgroundColor: colors.appBackground2,
+          },
+        },
+        onPress: () => {
+          handlePushNotif(message, isLoggedIn);
+        },
+        duration: 7000
+      });
+    });
+    return () => {
+      unsub1();
+      unsub2();
+    };
   }, [isLoggedIn]);
 
   useEffect(() => {
@@ -205,11 +282,24 @@ const RootLayout: React.FC = () => {
     const data = message.data;
     if (data === undefined) return;
     if (data.mode === "create" && typeof data.postId === "string") {
-      GlobalData.createPostFromNotifId = data.postId;
-      if (router.canDismiss()) {
-        navigationContainerRef.dispatch(StackActions.popToTop());
-      }
+      GlobalData.notifPressCode = data.postId;
       router.dismissTo("create");
+    } else if (data.mode === "respondCreate" || data.mode === "respondUpdate" || data.mode === "respondDelete") {
+      InstagramProfileCache.getProfileById(data.igUserId as string).then((profileCache) => {
+        if (profileCache === null) return;
+        router.dismissTo("home");
+        router.push({
+          pathname: "home/orgPage",
+          params: {
+            filterType: "_org",
+            filterKey: data.igUserId as string,
+            username: profileCache.username,
+            description: profileCache.bio,
+            pfpUrl: profileCache.profilePicUrl ? encodeURI(profileCache.profilePicUrl) : profileCache.profilePicUrl,
+            memberCount: profileCache.memberCount,
+          }
+        });
+      });
     }
   };
 
@@ -241,11 +331,6 @@ const RootLayout: React.FC = () => {
               presentation: "modal",
               gestureEnabled: false
             }} />{/* Orgs onboard screen */}
-            <Stack.Screen name="(modals)/calendarReconnectHelp" options={{
-              presentation: "modal",
-              gestureEnabled: false,
-            }} />{/* On click calendar in bottom tab, check if permissions available, else pop this modal */}
-            <Stack.Screen name="(modals)/rsvpHelp" options={{ presentation: "modal" }} />
             <Stack.Screen name="(modals)/viewMemberList" options={{ presentation: "modal" }} />
           </Stack>
         </GlobalContext.Provider>

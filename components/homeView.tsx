@@ -22,6 +22,7 @@ import { backgroundToActiveOrUnknown, showTutorialMessage } from "@/utils/helper
 import { FEED_IMAGE_MAX_ASPECT_RATIO } from "@/utils/constants";
 import { InstagramProfileCache } from "@/utils/cache";
 import { joinLeaveOrg } from "@/utils/api/user";
+import { useIsFocused } from "@react-navigation/native";
 
 const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
@@ -36,7 +37,7 @@ const { colors } = tailwindConfig.theme.extend;
 const filterOptions: FeedFilterChoice[] = ["Your Interests", "Your Orgs", "All"]; 
 const animationDuration = 300; // animation duration for image zoom
 
-const Home: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHomePage = true, ...orgProps }) => {
+const HomeView: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHomePage = true, ...orgProps }) => {
   const [zoomImageData, setZoomImageData] = useState<ZoomImageProps | null>(null); // zoom images are absolutely postioned on the actual post image, so we need to store the dimensions, location, and image itself
   const [filterTypeState, setFilterTypeState] = useState<FeedFilterChoice>(filterType); // filter types as described above, but _org and _interest require a filter key
   const [filterKeyState, setFilterKeyState] = useState<string>(filterKey); // for type _org and _interest, the string that represents the respective org or interest we filter by
@@ -58,6 +59,7 @@ const Home: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHomePa
   const widthAnim = useRef(new Animated.Value(0)).current;
   const heightAnim = useRef(new Animated.Value(0)).current;
   const router = useRouter();
+  const isFocused = useIsFocused();
   // We instantiate a post loader for every feed on the stack (for example, we navigate from home to org page, now there are 2 post loaders)
   // Need to instantiate with feed filter and key if needed (if key not needed, use empty string), as well as university domain, following list, and interest list
   const postLoader = useRef(new GathrPostLoader({ filterType: filterTypeState, filterKey: filterKeyState }, user.email, user.following, user.tags)).current;
@@ -140,7 +142,7 @@ const Home: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHomePa
     });
     
     setTimeout(() => {
-      showTutorialMessage("firstHomeLoad", "You can browse upcoming events on this page. Use the Calendar Button on each event to receive updates about it!", "Welcome to Gathr!")
+      showTutorialMessage("firstHomeLoad", "You can browse upcoming events on this page. Use the Calendar Button on each event to receive updates about it!", "Welcome to Gathr!");
     }, 2000);
   }, []);
 
@@ -191,6 +193,14 @@ const Home: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHomePa
       WebBrowser.openBrowserAsync(`https://docs.google.com/forms/d/${params.formId}/viewform?entry.0=${user.name}&entry.1=${user.email}`);
     }
   }, [appStates]);
+
+  useEffect(() => {
+    // if the user changes rsvp in calendar tab it needs to be reflected here
+    if (!isFocused || postLoader.postPropsList.length === 0) return;
+    postLoader.propagateAttendanceCache().then(() => {
+      setPostPropsList(postLoader.postPropsList);
+    });
+  }, [isFocused]);
 
   return (
     <>
@@ -419,4 +429,4 @@ const Home: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHomePa
   );
 };
 
-export default Home;
+export default HomeView;

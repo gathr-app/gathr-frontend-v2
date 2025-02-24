@@ -1,7 +1,7 @@
 import { FirebaseFirestoreTypes, getFirestore } from "@react-native-firebase/firestore";
 import { InstagramProfileCache } from "../cache";
 import { handleError } from "../helpers";
-import { BasePostExternalProps, FeedFilter, FeedFilterChoice, GathrPostData } from "../interfaces";
+import { BasePostExternalProps, FeedFilter, FeedFilterChoice, GathrPostData, IgProfileCacheItem } from "../interfaces";
 import { getFunctions, httpsCallable } from "@react-native-firebase/functions";
 import { distance } from "fastest-levenshtein";
 
@@ -27,19 +27,18 @@ export class SearchManager {
     return keysWithDistances.map((item) => this.orgNameMappings[item.orgName]).slice(0, 30);
   };
 
-  static fetchOrgs = async (search: string): Promise<{ igId: string, profileCache: InstagramProfileCache }[]> => {
+  static fetchOrgs = async (search: string): Promise<{ igId: string, profileCache: IgProfileCacheItem }[]> => {
     if (search === "") return [];
 
     const igIds = this.getIdsWithSimilarityThreshold(search, 5);
     if (igIds.length === 0) return [];
 
-    const profiles = (await InstagramProfileCache.getProfilesByIds(igIds)) || [];
+    const profiles = await InstagramProfileCache.getProfilesByIds(igIds);
+    if (profiles === null) return [];
 
-    return igIds
-      .map((igId, index) => ({
-        igId,
-        profileCache: profiles[index] ?? null
-      }))
-      .filter(entry => entry.profileCache !== null)
+    return igIds.map((igId, index) => ({
+      igId,
+      profileCache: profiles[index]
+    }));
   };
-}
+};

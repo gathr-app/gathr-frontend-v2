@@ -70,29 +70,29 @@ const Create = () => {
 
   useEffect(() => { // on view focus 1 of 3 things may happen
     if (!isFocused) return;
-    console.log(appStates)
     if (!backgroundToActiveOrUnknown(appStates)) return; // focus state does not fire when already on this view which breaks push notif flow, so use app state
     if (GlobalData.writePostFlag) { // on create post view dismiss, we need to show an alert
       setPostData(IgPostLoader.postData);
-      let message;
-      if (GlobalData.writePostFlag === "delete") {
-        message = "Event successfully canceled";
-      } else if (GlobalData.writePostFlag === "create") {
-        message = "Event successfully created";
-      } else {
-        message = "Event successfully updated";
-      }
-      showAlert(message, "success");
+      // Below is removed and replaced with the onMessage handler in root _layout
+      // let message;
+      // if (GlobalData.writePostFlag === "delete") {
+      //   message = "Event successfully canceled";
+      // } else if (GlobalData.writePostFlag === "create") {
+      //   message = "Event successfully created";
+      // } else {
+      //   message = "Event successfully updated";
+      // }
+      // showAlert(message, "success");
       GlobalData.writePostFlag = null;
-    } else if (GlobalData.createPostFromNotifId !== null) { // else if opening from notification create post
+    } else if (GlobalData.notifPressCode !== null) { // else if opening from notification create post
       if (user.igUserId === null || user.igToken === null) return;
       setIsIgFetchLoading(true);
       IgPostLoader.setCredentials(user.igUserId, user.igToken); // redundantly set credentials from useEffect just in case
       Promise.all([
-        IgPostLoader.getOnePost(GlobalData.createPostFromNotifId),
+        IgPostLoader.getOnePost(GlobalData.notifPressCode),
         loadIgPosts(false), // we don't want to set loading state here as it is being set above and below
       ]).then(([postItem, _]) => {
-        GlobalData.createPostFromNotifId = null;
+        GlobalData.notifPressCode = null;
         setIsIgFetchLoading(false);
         if (postItem === null) return; // the post was already posted before clicking the notification
         GlobalData.postData = postItem;
@@ -103,9 +103,9 @@ const Create = () => {
       loadIgPosts();
     } else { // else reset flags
       GlobalData.writePostFlag = null;
-      GlobalData.createPostFromNotifId = null;
+      GlobalData.notifPressCode = null;
     }
-  }, [isFocused, appStates]);
+  }, [isFocused, appStates, GlobalData.notifPressCode]);
 
   return (
     <View className="bg-appBackground flex-1">

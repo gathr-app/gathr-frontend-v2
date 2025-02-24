@@ -26,7 +26,8 @@
       },
       "associatedDomains": [
         "applinks:getgathr.app"
-      ]
+      ],
+      "appleTeamId": "KHCGUU36H6"
     },
     "android": {
       "adaptiveIcon": {

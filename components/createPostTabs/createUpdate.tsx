@@ -191,14 +191,11 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean }> = ({ textInput
               return;
             }
             setNavigationDismissDisabled(true);
-            const newRsvpCount = postData.gathrPostData?.rsvpCount ?? 0;
-            const newIcalSequence = (postData.gathrPostData?.iCalSequence ?? 0) + 1;
-            const iCalUid = await createOrUpdatePost(isCreating ? "create" : "update", igId, eventTitle, igCaption, igMediaUrls, startDate.getTime(), endDate.getTime(), location, selectedTags, igPermalink);
-            if (iCalUid === null) return;
-            await sendInviteEmail(isCreating ? "create" : "update", user.azureAccessToken, user.igUsername!, user.igUserId!, eventTitle, igCaption, startDate, endDate, location, igMediaUrls[0], iCalUid, newIcalSequence, updateMessage);
+            const docId = await createOrUpdatePost(isCreating ? "create" : "update", igId, eventTitle, igCaption, igMediaUrls, startDate.getTime(), endDate.getTime(), location, selectedTags, igPermalink, updateMessage);
+            if (docId === null) return;
             let newattendanceItem: AttendanceItem | null = postData.attendanceItem;
             if (isCreating) {
-              newattendanceItem = await AttendanceCache.fetchAttendanceItem(iCalUid, true);
+              newattendanceItem = await AttendanceCache.fetchAttendanceItem(docId, true);
               await sendAttendanceFormMail(user.azureAccessToken, user.email, newattendanceItem.formId, eventTitle)
             }
             const newPosts: IgGathrPostData[] = IgPostLoader.postData.map((post) => {
@@ -216,9 +213,6 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean }> = ({ textInput
                     location: location,
                     tags: selectedTags,
                     permalink: igPermalink,
-                    rsvpCount: newRsvpCount,
-                    iCalSequence: newIcalSequence,
-                    iCalUid: iCalUid,
                   },
                   attendanceItem: newattendanceItem,
                 }

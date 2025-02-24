@@ -1,22 +1,21 @@
-import { View, Text, LayoutAnimation, TouchableOpacity, useWindowDimensions, Pressable, Linking, Alert } from "react-native";
+import { View, Text, LayoutAnimation, TouchableOpacity, useWindowDimensions, Pressable, Linking, Alert, Platform } from "react-native";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "@rneui/themed";
 import { useRouter } from "expo-router";
 import { Image, ImageSource } from "expo-image";
 import * as Haptics from "expo-haptics";
 
-import { AttendanceStatus, BasePostProps, OrgProps } from "@/utils/interfaces";
-import { sendInviteEmail } from "@/utils/api/azure";
+import { AttendanceStatus, BasePostProps, GathrPostData, OrgProps } from "@/utils/interfaces";
 import { useGlobalContext } from "@/app/_layout";
 import DynamicImage from "../dynamicImage";
 import Carousel from "../Carousel";
-import { addEvent, rsvpEvent } from "@/utils/api/user";
+import { addEvent } from "@/utils/api/user";
 import { AttendanceCache } from "@/utils/cache";
-import { findEventFromAzure } from "@/utils/calendar";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import ContextMenu from "react-native-context-menu-view";
 import { useIsFocused } from "@react-navigation/native";
-import { showTutorialMessage } from "@/utils/helpers";
+import { createEventFromGathrPostData, findEventInCalendar, showTutorialMessage } from "@/utils/helpers";
+import { createEventAsync, deleteEventAsync, Event, getDefaultCalendarAsync } from "expo-calendar";
 
 const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
@@ -38,19 +37,19 @@ export const attendanceStatusText: Record<AttendanceStatus, [string, string, str
     colors.appPrimary,
     "today"
   ],
-  notInvited: [
+  notResponded: [
     "Response Required",
     colors.appPrimary,
     "error"
   ],
-  notResponded: [
+  notInvited: [
     "Add Event",
     colors.appPrimary,
     "calendar-month"
   ],
 };
 
-const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, title, imageUrls, description, profileCache, userId, startDate, endDate, location, iCalUid, iCalSequence, attendanceStatus }) => {
+const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, profileCache, gathrPostData, attendanceStatus }) => {
 
   const { user } = useGlobalContext();
 
@@ -60,7 +59,7 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, tit
   const [calendarAddAskEveryTime, setCalendarAddAskEveryTime] = useState(false);
 
   const carouselSelectionIndication = useMemo(() => {
-    const selection = Array(imageUrls.length).fill(false) as boolean[];
+    const selection = Array(gathrPostData.imageUrls.length).fill(false) as boolean[];
     selection[carouselIdx] = true;
     return selection;
   }, [carouselIdx]);
@@ -68,11 +67,11 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, tit
   const carouselContainerRef = useRef<View | null>(null);
   const imgSourcesRef = useRef<ImageSource[]>([]);
   const router = useRouter();
-  const isExpired = useRef(new Date() > endDate);
+  const isExpired = useRef(new Date().getTime() > gathrPostData.endDate);
   const isFocused = useIsFocused();
   
   useEffect(() => {
-    Promise.all(imageUrls.map(async (imgUrl) => await Image.loadAsync(imgUrl))).then((imgSources) => { imgSourcesRef.current = imgSources; })
+    Promise.all(gathrPostData.imageUrls.map(async (imgUrl) => await Image.loadAsync(imgUrl))).then((imgSources) => { imgSourcesRef.current = imgSources; })
   }, []);
 
   useEffect(() => {
@@ -93,53 +92,39 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, tit
     };
   }, []);
 
-  const eventAddHelper = (newAttendanceStatus: AttendanceStatus) => {
+  useEffect(() => { // when postloader propagates attendance cache change, need to reflect
+    setAttendanceStatusState(attendanceStatus)
+  }, [attendanceStatus]);
+
+  const eventAddHelper = async (newAttendanceStatus: AttendanceStatus) => {
     if (isExpired.current || newAttendanceStatus === "notInvited") return;
     const oldAttendanceStatus = attendanceStatusState;
     if (oldAttendanceStatus === newAttendanceStatus) return;
     setAttendanceStatusState(newAttendanceStatus);
-    AttendanceCache.setAttendanceCacheForEmail(iCalUid, user.email, newAttendanceStatus);
+    AttendanceCache.setAttendanceCacheForEmail(gathrPostData.docId, user.email, newAttendanceStatus);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
-    Promise.all([
-      addEvent(iCalUid, user.azureAccessToken!),
-      new Promise(async (res) => {
-        if (oldAttendanceStatus === "notInvited" || oldAttendanceStatus === "declined") {
-          sendInviteEmail("send_yourself", user.azureAccessToken, profileCache.username, userId, title, description, startDate, endDate, location, imageUrls[0], iCalUid, iCalSequence, "", [user.email]);
-          await new Promise((res) => setTimeout(res, 3000)); // wait 3 secs so event propagates
-        }
-        let evtId: string | null = null;
-        let attempts = 0;
-        while (evtId === null && attempts < 20) { // try 20 times over 200 seconds to retrieve event
-          evtId = await findEventFromAzure(user.azureAccessToken!, startDate, endDate, iCalUid);
-          await new Promise((res) => setTimeout(res, 1000 * 10));
-          attempts++;
-        }
-        if (!evtId) {
-          res(false);
-          return;
-        }
-        const isSuccess = await rsvpEvent(evtId, iCalUid, user.azureAccessToken!, newAttendanceStatus);
-        res(isSuccess);
-      }),
-    ]).then(([s1, s2]) => {
-      if (s1 && s2) {
-        showTutorialMessage("firstCalendarAdd", "You can change your RSVP status to let the organizer know your intent on attending. You can even RSVP on your device's Calendar App! Head over to Settings to learn more.", undefined, [
-          { text: "Cancel", style: "cancel", onPress: () => {
-            Alert.alert("", "You can learn more about RSVPs anytime in Settings",
-              [{ text: "Got It", style: "cancel" }],
-              { cancelable: true }
-            );
-          }},
-          { text: "Learn More", style: "default", onPress: () => {
-            router.push("rsvpHelp");
-          }}
-        ]);
-      } else {
-        AttendanceCache.setAttendanceCacheForEmail(iCalUid, user.email, oldAttendanceStatus);
-        setAttendanceStatusState(oldAttendanceStatus);
+    let createdEvtId: string | null = null;
+    let deletedEvt: Event | null = null;
+    if (newAttendanceStatus === "accepted" || newAttendanceStatus === "tentative") {
+      createdEvtId = await createEventFromGathrPostData(gathrPostData);
+    } else {
+      deletedEvt = await findEventInCalendar(gathrPostData);
+      if (deletedEvt === null) return;
+      await deleteEventAsync(deletedEvt.id);
+    }
+    const isSuccess = await addEvent(gathrPostData.docId, newAttendanceStatus);
+    if (isSuccess) {
+      showTutorialMessage("firstCalendarAdd", "You can change your RSVP status to let the organizer know your intent on attending. Use the Calendar Tab to manage your events.");
+    } else { // fallback if failed
+      AttendanceCache.setAttendanceCacheForEmail(gathrPostData.docId, user.email, oldAttendanceStatus);
+      setAttendanceStatusState(oldAttendanceStatus);
+      if (createdEvtId !== null) {
+        await deleteEventAsync(createdEvtId);
+      } else if (deletedEvt !== null) {
+        await createEventFromGathrPostData(gathrPostData);
       }
-    });
-  }
+    }
+  };
 
   return (
     <View className="mb-8">
@@ -159,7 +144,7 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, tit
         }}>
           <View ref={carouselContainerRef}>
             <Carousel carouselIdx={carouselIdx} setCarouselIdx={setCarouselIdx}>
-              {imageUrls.map((url, idx) => (
+              {gathrPostData.imageUrls.map((url, idx) => (
                 <DynamicImage key={idx} imageUri={url} width={width - 16} />
               ))}
             </Carousel>
@@ -172,7 +157,7 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, tit
               pathname: "home/orgPage",
               params: {
                 filterType: "_org",
-                filterKey: userId,
+                filterKey: gathrPostData.igUserId,
                 username: profileCache.username,
                 description: profileCache.bio,
                 pfpUrl: profileCache.profilePicUrl ? encodeURI(profileCache.profilePicUrl) : profileCache.profilePicUrl,
@@ -233,7 +218,7 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, tit
             )}
           </View>
         }
-        {description !== null &&
+        {gathrPostData.description !== null &&
           <TouchableOpacity
             className="absolute flex-row right-0 bottom-0 p-2"
             onPress={() => {
@@ -271,9 +256,9 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, tit
             />
             <Text className="text-appSecondary ml-2">{location}</Text>
           </View> */}
-          {description &&
+          {gathrPostData.description &&
             <Text className="text-appPrimary mx-2 mb-4 mt-4">
-              {description}
+              {gathrPostData.description}
             </Text>
           }
           {/* <View className="flex-row flex-wrap mx-2 mb-2">

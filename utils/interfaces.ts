@@ -94,10 +94,8 @@ export interface GathrPostData {
   location: string;
   tags: string[];
   permalink: string;
-  rsvpCount: number;
+  docId: string;
   createdAt?: FirebaseFirestoreTypes.Timestamp;
-  iCalSequence: number;
-  iCalUid: string;
 }
 
 export interface IgGathrPostData {
@@ -114,17 +112,7 @@ export interface BasePostInternalProps {
 
 export interface BasePostExternalProps {
   profileCache: IgProfileCacheItem;
-  userId: string;
-  title: string;
-  imageUrls: string[];
-  description: string | null;
-  startDate: Date;
-  endDate: Date;
-  location: string;
-  tags: string[];
-  permalink: string;
-  iCalUid: string;
-  iCalSequence: number;
+  gathrPostData: GathrPostData;
   attendanceStatus: AttendanceStatus;
 }
 

@@ -9,7 +9,7 @@ import { useRouter } from "expo-router";
 import { FixedSafeAreaView } from "@/components/fixedSafeAreaView";
 import { getCategoryImage } from "@/utils/helpers";
 import { SearchManager } from "@/utils/api/search";
-import { InstagramProfileCache } from "@/utils/cache";
+import { IgProfileCacheItem } from "@/utils/interfaces";
 
 const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
@@ -88,7 +88,7 @@ const SearchFocused: React.FC<{ isFocused: boolean, setIsFocused: React.Dispatch
 
   const searchBarRef = useRef<TextInput>(null); // automatically focuses the actual search bar
   const [searchQuery, setSearchQuery] = useState(""); // state to store the value of search 
-  const [searchResults, setSearchResults] = useState<InstagramProfileCache[] | null>(null);
+  const [searchResults, setSearchResults] = useState<{ igId: string, profileCache: IgProfileCacheItem }[] | null>(null);
   const router = useRouter();
 
   useEffect(() => {
