@@ -8,7 +8,7 @@ import { AttendanceItem, AttendanceStatus } from "@/utils/interfaces";
 import { Spinner } from "../progress";
 import { AttendanceCache, InstagramMemberListCache } from "@/utils/cache";
 import { useGlobalContext } from "@/app/_layout";
-import { sendAnalyticsMail } from "@/utils/api/azure";
+import { sendAnalyticsMail } from "@/utils/api/org";
 import { formatDateLocal, formatTimeLocal, showAlert } from "@/utils/helpers";
 import { getNamesForEmails, saveFormResponsesManual } from "@/utils/api/org";
 
@@ -197,7 +197,7 @@ const Analytics: React.FC<{ attendanceItem: AttendanceItem, title: string }> = (
             Linking.openURL(`https://docs.google.com/forms/d/${attendanceItem.formId}/viewform`);
           } else if (e.nativeEvent.index === 2) {
             Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Rigid);
-            sendAnalyticsMail(user.azureAccessToken!, title, user.email, csvContent.current).then((isSuccess) => {
+            sendAnalyticsMail(title, user.email, csvContent.current).then((isSuccess) => {
               isSuccess && showAlert("Data sent to your email");
             });
           }

@@ -1,21 +1,19 @@
-import { View, ScrollView, Alert, Text, TouchableOpacity, Switch, Linking, Platform } from "react-native";
-import React, { useEffect, useMemo, useState } from "react";
-import Animated, { useSharedValue, useAnimatedStyle, withTiming, LinearTransition } from "react-native-reanimated";
-import { useGlobalContext } from "../../_layout";
-import { Avatar, Icon } from "@rneui/themed";
-import auth from "@react-native-firebase/auth";
-import { useLocalSearchParams, useNavigationContainerRef, useRouter } from "expo-router";
-import * as Haptics from "expo-haptics";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import auth from "@react-native-firebase/auth";
+import { Icon } from "@rneui/themed";
+import * as Haptics from "expo-haptics";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import React, { useEffect, useMemo, useState } from "react";
+import { Alert, Linking, Platform, ScrollView, Switch, Text, TouchableOpacity, View } from "react-native";
+import Animated, { LinearTransition } from "react-native-reanimated";
+import ContextMenu from "react-native-context-menu-view";
 
 import { FixedSafeAreaView } from "@/components/fixedSafeAreaView";
-import ContextMenu from "react-native-context-menu-view";
 import { MetadataHandler } from "@/utils/api/metadata";
 import { updateOrg } from "@/utils/api/org";
-import { toggleMailRule } from "@/utils/api/azure";
-import { StackActions, useIsFocused } from "@react-navigation/native";
-import { backgroundToActiveOrUnknown } from "@/utils/helpers";
 import { deleteUser } from "@/utils/api/user";
+import { backgroundToActiveOrUnknown } from "@/utils/helpers";
+import { useGlobalContext } from "@/app/_layout";
 
 const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
@@ -45,7 +43,7 @@ const SettingsGroup: React.FC<{ heading: string, children: React.ReactNode }> = 
   </Animated.View>
 )
 
-const SettingsToggleItem: React.FC<{ text: string, description?: string, icon: string, isSelected: boolean, onPress: () => Promise<void> }> = ({ text, description, icon, isSelected, onPress }) => {
+const SettingsToggleItem: React.FC<{ text: string; description?: string; icon: string; isSelected: boolean; onPress: () => Promise<void> }> = ({ text, description, icon, isSelected, onPress }) => {
   const [isDisabled, setIsDisabled] = useState(false);
   return (
     <View>
@@ -70,24 +68,54 @@ const SettingsToggleItem: React.FC<{ text: string, description?: string, icon: s
   )
 };
 
+const SettingsDropDownItem: React.FC<{ prefKey: string; options: [string, string][]; title: string; icon: string; description: string; defaultIdx?: number }> = ({ prefKey, options, title, icon, description, defaultIdx=0 }) => {
+  const [idx, setIdx] = useState(defaultIdx);
+  useEffect(() => {
+    AsyncStorage.getItem(prefKey, (_, pref) => {
+      const foundIdx = options.findIndex((option) => option[1] === pref);
+      setIdx(foundIdx === -1 ? defaultIdx : foundIdx);
+    });
+  })
+  return (
+    <View>
+      <ContextMenu
+        dropdownMenuMode
+        actions={options.map((option) => ({ title: option[0] }))}
+        onPress={(e) => {
+          if (idx === e.nativeEvent.index) return;
+          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Rigid);
+          setIdx(e.nativeEvent.index);
+          AsyncStorage.setItem(prefKey, options[e.nativeEvent.index][1]);
+        }}
+      >
+        <View className="flex-row items-center px-5 py-4">
+          <Icon className="mr-2" size={20} name={icon} color={colors.appPrimary} type="material" />
+          <Text className="font-semibold mr-auto text-appPrimary">{title}</Text>
+          <Text className="text-appSecondary">{options[idx][0]}</Text>
+        </View>
+      </ContextMenu>
+      <Text className="text-appSecondary mx-6 font-light mb-5 text-xs leading-4">{description}</Text>
+      <View className="h-[1] bg-appBackground2" />
+    </View>
+  );
+};
+
 const Settings = () => {
   const router = useRouter();
   const { user, isCreateOptionHidden, setIsCreateOptionHidden, appStates } = useGlobalContext();
   const givenName = useMemo(() => user.name.split(",")[1]?.trim() ?? user.name, []);
   const params = useLocalSearchParams();
-  const isFocused = useIsFocused();
-  const navigationContainerRef = useNavigationContainerRef();
 
   const [isIgCreateNotifEnabled, setIsIgCreateNotifEnabled] = useState(true);
-  const [calendarAddAskEveryTime, setCalendarAddAskEveryTime] = useState(false);
-  const [isEmailFolderDisabled, setIsEmailFolderDisabled] = useState(false);
+  const [isAdditionalReminderDisabled, setIsAdditionalReminderDisabled] = useState(true);
+  const [lightMode, setLightMode] = useState(false);
 
   useEffect(() => {
-    AsyncStorage.getItem("pref_calendarAddAskEveryTime", (_, calendarAddAskEveryTime_) => {
-      setCalendarAddAskEveryTime(calendarAddAskEveryTime_ === "true");
+    AsyncStorage.getItem("pref_additionalReminderDisabled", (_, additionalReminderDisabled) => {
+      setIsAdditionalReminderDisabled(additionalReminderDisabled === "true");
     });
-    AsyncStorage.getItem("pref_isEmailFolderDisabled", (_, isEmailFolderDisabled_) => {
-      setIsEmailFolderDisabled(isEmailFolderDisabled_ === "true");
+    AsyncStorage.getItem("pref_lightMode", (_, lightMode_) => {
+      setLightMode(lightMode_ === "true");
     });
     auth().currentUser?.getIdTokenResult().then((res) => {
       // "claims.in" means "instagram post notifications not allowed" (the param is named "in" due to the 1000b firebase claims limit)
@@ -97,7 +125,7 @@ const Settings = () => {
 
   useEffect(() => { // deep link handling
     if (backgroundToActiveOrUnknown(appStates) && params.setting === "manageOrgs") {
-      router.dismissTo("settings");
+      router.replace("settings"); // do not use dismissTo here, if we do then the following push replaces instead of pushing for some reason
       router.push("settings/manageOrgs");
     }
   }, [appStates]);
@@ -154,43 +182,59 @@ const Settings = () => {
           <SettingsItem text="Manage Joined Organizations" icon="manage-accounts" onPress={() => { router.push("settings/manageOrgs"); }} />
         </SettingsGroup>
         <SettingsGroup heading="Preferences">
-            <View>
-              <ContextMenu
-                dropdownMenuMode
-                actions={[
-                  { title: "Always \"Going\"" },
-                  { title: "Ask Every Time" },
-                ]}
-                onPress={(e) => {
-                  if (calendarAddAskEveryTime === Boolean(e.nativeEvent.index)) return;
-                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Rigid);
-                  setCalendarAddAskEveryTime(e.nativeEvent.index === 1);
-                  AsyncStorage.setItem("pref_calendarAddAskEveryTime", String(e.nativeEvent.index === 1));
-                }}
-              >
-                <View className="flex-row items-center px-5 py-4">
-                  <Icon className="mr-2" size={20} name="edit-calendar" color={colors.appPrimary} type="material" />
-                  <Text className="font-semibold mr-auto text-appPrimary">{"Individual Calendar\nAdditions"}</Text>
-                  <Text className="text-appSecondary">{calendarAddAskEveryTime ? "Ask Every Time" : "Always \"Going\""}</Text>
-                </View>
-              </ContextMenu>
-              <Text className="text-appSecondary mx-6 font-light mb-5 text-xs leading-4">Set behavior when adding individual events via your feed. You can either have the choice to tell the organizer you are "Going" or "Maybe Going" each time, or simply indicate you're "Going" by default.</Text>
-              <View className="h-[1] bg-appBackground2" />
-            </View>
+          <SettingsDropDownItem
+            prefKey="pref_calendarAddAskEveryTime"
+            options={[
+              ["Always \"Going\"", "false"],
+              ["Ask Every Time", "true"],
+            ]}
+            title={`Individual Calendar\nAdditions`}
+            icon="edit-calendar"
+            description={`Set behavior when adding individual events via your feed. You can either have the choice to tell the organizer you are "Going" or "Maybe Going" each time, or simply indicate you're "Going" by default.`}
+          />
+          <SettingsDropDownItem
+            prefKey="pref_relativeAlarm"
+            options={[
+              ["None", "none"],
+              ["At time of event", "0"],
+              ["5 minutes before", "5"],
+              ["10 minutes before", "10"],
+              ["15 minutes before", "15"],
+              ["30 minutes before", "30"],
+              ["1 hour before", "60"],
+              ["2 hours before", "120"],
+              ["1 day before", "1440"],
+              ["2 days before", "2880"],
+            ]}
+            title="Event Reminder"
+            icon="notifications"
+            description="Indicate when you would like to receive a calendar notification reminding you to attend an event."
+            defaultIdx={5}
+          />
+          {/* Absolute time alarm only works on iOS, see expo-calendar docs */}
+          {Platform.OS === "ios" &&
             <SettingsToggleItem
-              text="Hide Email Notifications"
-              icon="unsubscribe"
-              description="When enabled, all event invitations are sent to an email folder named Gathr to prevent spam. Disable this to receive event invitations in your primary inbox."
-              isSelected={!isEmailFolderDisabled}
+              text="Additional Event Reminder"
+              description="When enabled, you will receive an additional notification at 9:00 AM on the day an event occurs."
+              icon="notification-add"
+              isSelected={!isAdditionalReminderDisabled}
               onPress={async () => {
                 Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Rigid);
-                setIsEmailFolderDisabled((curr) => !curr);
-                const isSuccess = await toggleMailRule(user.azureAccessToken!, isEmailFolderDisabled);
-                if (!isSuccess) {
-                  setIsEmailFolderDisabled((curr) => !curr);
-                }
+                setIsAdditionalReminderDisabled(!isAdditionalReminderDisabled);
+                await AsyncStorage.setItem("pref_additionalReminderDisabled", String(!isAdditionalReminderDisabled));
               }}
             />
+          }
+          <SettingsToggleItem
+            text="Dark Mode"
+            icon={lightMode ? "light-mode" : "dark-mode"}
+            isSelected={!lightMode}
+            onPress={async () => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Rigid);
+              setLightMode(!lightMode);
+              await AsyncStorage.setItem("pref_lightMode", String(!lightMode));
+            }}
+          />
         </SettingsGroup>
         <SettingsGroup heading="Organization">
           <SettingsToggleItem

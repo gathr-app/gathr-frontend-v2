@@ -1,22 +1,36 @@
 import { View, Text, useWindowDimensions } from "react-native"
 import React, { useState } from "react"
-import { Image } from "expo-image"
-import { FEED_IMAGE_MAX_ASPECT_RATIO } from "@/utils/constants";
+import { Image, ImageSource } from "expo-image"
+import { feedConstants } from "@/utils/constants";
 
-const DynamicImage: React.FC<{ imageUri: string, width: number, initialAspectRatio?: number }> = ({ imageUri, width, initialAspectRatio=1 }) => {
-  const [aspectRatio, setAspectRatio] = useState(initialAspectRatio);
+const DynamicImage: React.FC<{ imgSource: ImageSource | string, width?: number }> = ({ imgSource, width }) => {
+  const [aspectRatio, setAspectRatio] = useState({
+    actual: 1,
+    scale: 1,
+  });
   const dim = useWindowDimensions();
+  const width_ = width ?? dim.width;
   return (
-    <Image
-      contentFit="contain"
-      className="rounded-md"
-      style={{ width: width, height: width * aspectRatio }}
-      source={{ uri: imageUri }}
-      onLoad={(e) => {
-        const { width, height } = e.source;
-        setAspectRatio(Math.min(height / width, FEED_IMAGE_MAX_ASPECT_RATIO));
-      }}
-    />
+    <View className="rounded-md bg-appBackground items-center" style={{ width: width_, height: width_ * aspectRatio.actual * aspectRatio.scale }}>
+      <Image
+        contentFit="contain"
+        className="rounded-md"
+        style={{ width: "100%", height: "100%" }}
+        source={imgSource}
+        onLoad={(e) => {
+          const { width, height } = e.source;
+          const actualRatio = height / width;
+          let scale = 1;
+          if (actualRatio > feedConstants.IMAGE_MAX_ASPECT_RATIO) {
+            scale = feedConstants.IMAGE_MAX_ASPECT_RATIO / actualRatio;
+          }
+          setAspectRatio({
+            actual: actualRatio,
+            scale: scale,
+          });
+        }}
+      />
+    </View>
   )
 }
 

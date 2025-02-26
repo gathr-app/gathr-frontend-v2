@@ -1,12 +1,13 @@
-import { View, Text, TouchableOpacity, Linking, ScrollView } from "react-native";
-import ContextMenu from "react-native-context-menu-view";
+import { Icon } from "@rneui/themed";
 import * as Clipboard from "expo-clipboard";
-import { FixedSafeAreaView } from "@/components/fixedSafeAreaView";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
+import { Linking, ScrollView, Text, TouchableOpacity, View } from "react-native";
+import ContextMenu from "react-native-context-menu-view";
+
+import { FixedSafeAreaView } from "@/components/fixedSafeAreaView";
 import { Spinner } from "@/components/progress";
 import { InstagramMemberListCache } from "@/utils/cache";
-import { Icon } from "@rneui/themed";
 
 const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;

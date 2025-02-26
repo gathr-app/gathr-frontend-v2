@@ -44,9 +44,13 @@ const Carousel: React.FC<{ children: React.ReactNode, carouselIdx: number, setCa
     })
     .onEnd((event) => {
       const offset = event.translationX;
-      const threshold = width / 16; // Minimum swipe distance to change slides
+      let threshold = width / 2; // Minimum swipe distance to change slides
+      if (Math.abs(event.velocityX) > 500) {
+        threshold /= 8;
+      }
       let newIndex = carouselIdx;
 
+      
       if (offset < -threshold && carouselIdx < totalSlides - 1) {
         newIndex = carouselIdx + 1; // Swipe left to next slide
       } else if (offset > threshold && carouselIdx > 0) {

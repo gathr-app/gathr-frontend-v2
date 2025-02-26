@@ -6,10 +6,11 @@ export const instagram = {
   INSTAGRAM_PERMISSIONS: "instagram_business_basic",
 };
 
-export const azure = {
-  TENANT_ID: "organizations",
-  CLIENT_ID: "5fa04e46-5c9d-4b98-81c2-c467f81729a6",
-};
+// no longer using azure
+// export const azure = {
+//   TENANT_ID: "organizations",
+//   CLIENT_ID: "5fa04e46-5c9d-4b98-81c2-c467f81729a6",
+// };
 
 export const INVITE_SENDER_ADDRESS = {
   address: "gathr-events@proxiedmail.com",
@@ -177,4 +178,6 @@ export const displayCategories = [
   { id: 18, name: "Environment", fileName: "environment" }
 ];
 
-export const FEED_IMAGE_MAX_ASPECT_RATIO = 1.5;
+export const feedConstants = {
+  IMAGE_MAX_ASPECT_RATIO: 1.5
+};

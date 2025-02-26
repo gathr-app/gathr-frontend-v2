@@ -5,6 +5,8 @@ import { handleError } from "../helpers";
 import { BasePostExternalProps, GathrPostData, IgProfileCacheItem } from "../interfaces";
 import { getFunctions, httpsCallable } from "@react-native-firebase/functions";
 
+const qrcode = require("qrcode-generator");
+
 export const updateOrg = async (obj: {[key: string]: any }): Promise<boolean> => {
   const functions = getFunctions();
   const updateOrgFunc = httpsCallable(functions, "updateOrg");
@@ -38,6 +40,22 @@ export const getNamesForEmails = async (emails: string[]): Promise<(string | nul
   } catch (error) {
     handleError(error);
     return null;
+  }
+};
+
+export const sendAnalyticsMail = async (title: string, email: string, csvContent: string): Promise<boolean> => {
+  try {
+    const functions = getFunctions();
+    const sendMail = httpsCallable(functions, "sendMail");
+    await sendMail({
+      mode: "attendance",
+      title: title,
+      csvContent: csvContent,
+    });
+    return true;
+  } catch (err) {
+    handleError(err);
+    return false;
   }
 };
 
@@ -95,4 +113,4 @@ export class JoinedOrgLoader {
       this.isLoading = false;
     }
   };
-}
+};

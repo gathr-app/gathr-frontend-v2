@@ -1,4 +1,4 @@
-import { View, Text, TextInput, ScrollView, Alert, Keyboard } from "react-native";
+import { View, Text, TextInput, ScrollView, Alert, Keyboard, Switch } from "react-native";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Image } from "expo-image";
 import DateTimePicker, { DateTimePickerEvent } from "@react-native-community/datetimepicker";
@@ -12,7 +12,6 @@ import { useGlobalContext } from "@/app/_layout";
 import { GlobalData } from "@/utils/globalData";
 import { AttendanceCache } from "@/utils/cache";
 import { createOrUpdatePost } from "@/utils/api/feed";
-import { sendAttendanceFormMail, sendInviteEmail } from "@/utils/api/azure";
 import * as Haptics from "expo-haptics";
 
 
@@ -108,7 +107,7 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean }> = ({ textInput
             onTouchEnd={() => { Keyboard.dismiss(); }}
           />
         </View>
-        <View className="flex-row items-center justify-between px-4 mb-4">
+        <View className="flex-row items-center justify-between px-4 mb-2">
           <Text className="text-appPrimary text-lg mr-3">Location:</Text>
           <View className="flex-1">
             <TextInput
@@ -121,6 +120,16 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean }> = ({ textInput
               editable={!textInputsDisabled}
             />
           </View>
+        </View>
+        <View className="flex-row items-center justify-between px-4 mb-4">
+          <Text className="text-appPrimary text-lg mr-3">Location TBD?</Text>
+          <Switch
+            value={location === "TBD"}
+            onChange={() => {
+              setLocation(location === "TBD" ? "" : "TBD");
+            }}
+            trackColor={{true: colors.appForeground, false: colors.appBackground2}}
+          />
         </View>
         {gathrPostData !== null &&
           <View className="px-4 mb-3">
@@ -191,16 +200,9 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean }> = ({ textInput
               return;
             }
             setNavigationDismissDisabled(true);
-            const newRsvpCount = postData.gathrPostData?.rsvpCount ?? 0;
-            const newIcalSequence = (postData.gathrPostData?.iCalSequence ?? 0) + 1;
-            const iCalUid = await createOrUpdatePost(isCreating ? "create" : "update", igId, eventTitle, igCaption, igMediaUrls, startDate.getTime(), endDate.getTime(), location, selectedTags, igPermalink);
-            if (iCalUid === null) return;
-            await sendInviteEmail(isCreating ? "create" : "update", user.azureAccessToken, user.igUsername!, user.igUserId!, eventTitle, igCaption, startDate, endDate, location, igMediaUrls[0], iCalUid, newIcalSequence, updateMessage);
-            let newattendanceItem: AttendanceItem | null = postData.attendanceItem;
-            if (isCreating) {
-              newattendanceItem = await AttendanceCache.fetchAttendanceItem(iCalUid, true);
-              await sendAttendanceFormMail(user.azureAccessToken, user.email, newattendanceItem.formId, eventTitle)
-            }
+            const docId = await createOrUpdatePost(isCreating ? "create" : "update", igId, eventTitle, igCaption, igMediaUrls, startDate.getTime(), endDate.getTime(), location, selectedTags, igPermalink, updateMessage);
+            if (docId === null) return;
+            const newattendanceItem = await AttendanceCache.fetchAttendanceItem(docId, true);
             const newPosts: IgGathrPostData[] = IgPostLoader.postData.map((post) => {
               if (post.igPostData.igId === igId) {
                 return {
@@ -216,9 +218,7 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean }> = ({ textInput
                     location: location,
                     tags: selectedTags,
                     permalink: igPermalink,
-                    rsvpCount: newRsvpCount,
-                    iCalSequence: newIcalSequence,
-                    iCalUid: iCalUid,
+                    docId: docId,
                   },
                   attendanceItem: newattendanceItem,
                 }

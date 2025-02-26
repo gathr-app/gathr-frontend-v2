@@ -1,34 +1,33 @@
-import React, { useState, useContext, createContext, useEffect, useRef, useCallback } from "react";
-import { StackAnimationTypes } from "react-native-screens";
-import { Stack, useRouter, useNavigationContainerRef, useLocalSearchParams, useGlobalSearchParams } from "expo-router";
-import { StackActions } from "@react-navigation/native";
-import auth from "@react-native-firebase/auth";
-import "expo-dev-client";
-import { GestureHandlerRootView } from "react-native-gesture-handler";
-import { NotifierWrapper } from "react-native-notifier";
-import { configureReanimatedLogger, ReanimatedLogLevel } from "react-native-reanimated";
-import messaging, { FirebaseMessagingTypes } from "@react-native-firebase/messaging";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import auth from "@react-native-firebase/auth";
+import messaging, { FirebaseMessagingTypes } from "@react-native-firebase/messaging";
+import "expo-dev-client";
+import * as Haptics from "expo-haptics";
+import { Stack, useGlobalSearchParams, useRouter } from "expo-router";
+import React, { createContext, useContext, useEffect, useRef, useState } from "react";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
+import { Notifier, NotifierComponents, NotifierWrapper } from "react-native-notifier";
+import { StackAnimationTypes } from "react-native-screens";
 
-import "@/utils/interopCssHelper";
-import "../global.css";
-import { refreshAzureToken } from "@/utils/api/azure";
-import { GlobalContextProps, IgGathrPostData, IsLoggedIn, UserProps } from "@/utils/interfaces";
-import { InstagramProfileCache } from "@/utils/cache";
-import { getFirestore } from "@react-native-firebase/firestore";
-import { uploadFcm } from "@/utils/api/user";
-import { GlobalData } from "@/utils/globalData";
+import { goToBasePost, UpcomingEventPostLoader } from "@/utils/api/feed";
 import { JoinedOrgLoader } from "@/utils/api/org";
+import { uploadFcm } from "@/utils/api/user";
+import { InstagramProfileCache } from "@/utils/cache";
+import { GlobalData } from "@/utils/globalData";
+import { createEventFromGathrPostData, findEventInCalendar } from "@/utils/helpers";
+import { GlobalContextProps, IsLoggedIn, UserProps } from "@/utils/interfaces";
+import "@/utils/interopCssHelper";
 import { setUserFromAuthUser } from "@/utils/user";
+import { getFirestore } from "@react-native-firebase/firestore";
+import { deleteEventAsync, getCalendarPermissionsAsync } from "expo-calendar";
 import { AppState, AppStateStatus } from "react-native";
-import { UpcomingEventPostLoader } from "@/utils/api/feed";
+import "../global.css";
+import { SearchManager } from "@/utils/api/search";
+
+const tailwindConfig = require("@/tailwind.config");
+const { colors } = tailwindConfig.theme.extend;
 
 const GlobalContext = createContext<GlobalContextProps | undefined>(undefined);
-
-configureReanimatedLogger({
-  level: ReanimatedLogLevel.warn,
-  strict: false,
-});
 
 export const useGlobalContext: () => GlobalContextProps = () => {
   const context = useContext(GlobalContext);
@@ -38,14 +37,65 @@ export const useGlobalContext: () => GlobalContextProps = () => {
   return context;
 };
 
+const handlePushBackgroundOperation = async (message: FirebaseMessagingTypes.RemoteMessage) => {
+  const data = message.data as Record<string, string> | undefined;
+  if (!data) return;
+  if (data.mode === "respondCreate") {
+    const permission = await getCalendarPermissionsAsync();
+    if (!permission.granted) return;
+    await createEventFromGathrPostData({
+      title: data.title,
+      startDate: Number(data.startDate),
+      endDate: Number(data.endDate),
+      location: data.location,
+      docId: data.docId,
+    });
+  } else if (data.mode === "respondUpdate") {
+    const permission = await getCalendarPermissionsAsync();
+    if (!permission.granted) return;
+    const oldEvt = await findEventInCalendar({
+      title: data.oldTitle,
+      startDate: Number(data.oldStart),
+      endDate: Number(data.oldEnd),
+      location: data.oldLocation,
+    });
+    if (oldEvt !== null) {
+      await deleteEventAsync(oldEvt.id);
+    }
+    await createEventFromGathrPostData({
+      title: data.title,
+      startDate: Number(data.startDate),
+      endDate: Number(data.endDate),
+      location: data.location,
+      docId: data.docId,
+    });
+  } else if (data.mode === "respondDelete") {
+    const permission = await getCalendarPermissionsAsync();
+    if (!permission.granted) return;
+    const oldEvt = await findEventInCalendar({
+      title: data.oldTitle,
+      startDate: Number(data.oldStart),
+      endDate: Number(data.oldEnd),
+      location: data.oldLocation,
+      docId: data.docId,
+    });
+    if (oldEvt !== null) {
+      await deleteEventAsync(oldEvt.id);
+    }
+  }
+};
+
+messaging().setBackgroundMessageHandler(async (message) => {
+  await handlePushBackgroundOperation(message);
+});
+
 global.Buffer = require("buffer").Buffer;
 
 const RootLayout: React.FC = () => {
-  // can be "unknown", "partial", "no", or "yes"
+  // can be "unknown", "no", or "yes"
   // "unknown" is set initially
-  // "partial" means that the firebase auth user exists, but the azure token is either expired or not found
-  // "no" means that there is no firebase auth user (azure is not checked, and will be reauthenticated)
-  // "yes" means that both the firebase auth user and valid azure auth token are found
+  // "no" means that there is no firebase auth user
+  // "yes" means that there is
   const [isLoggedIn, setIsLoggedIn] = useState<IsLoggedIn>("unknown"); // used for knowing if the user has logged in
   const [user, setUser] = useState<UserProps>({
     name: "",
@@ -59,8 +109,6 @@ const RootLayout: React.FC = () => {
     igPictureUrl: null,
     igUsername: null,
     igDisplayName: null,
-    azureAccessToken: null,
-    azureRefreshToken: null,
   });
   // navigation animation, usually set to "fade" or "default" (fade is used for intro screen, and none is used to
   // transition from the index.js screen to the auth.js screen if firebase auth not present)
@@ -73,49 +121,78 @@ const RootLayout: React.FC = () => {
   });
 
   const router = useRouter();
-  const navigationContainerRef = useNavigationContainerRef();
 
   const fcmInitUploaded = useRef(false); // the fcm must be uploaded only once per app open
 
   useEffect(() => {
     if (isLoggedIn === "unknown") { return; } // do not do anything on mount
-    if (router.canDismiss()) {
-      navigationContainerRef.dispatch(StackActions.popToTop()); // when auth state changed, start from beginning of stack
-    }
-    if (isLoggedIn === "partial") { // firebase auth is successful but not azure
-      const uid = auth().currentUser?.uid!;
-      getFirestore().collection("users").doc(uid).get().then((doc) => {
-        // if user had uninstalled app, we need to check from server whether onboarded
-        // we know the user has onboarded if their doc exist and does not contain the "isInit" flag that is set by the onCreate server trigger
-        router.replace(doc.exists && !doc.data()!.isInit ? "/userOnboarding1?hasConnectedBefore=true" : "userOnboarding0");
-    });
-    } else if (isLoggedIn === "yes") { // fully authenticated
+    if (isLoggedIn === "yes") { // firebase auth exists
       // the below to loaders are used across many views and need to be initialzed with email at root level
       InstagramProfileCache.setEmail(user.email);
       JoinedOrgLoader.setEmail(user.email);
       UpcomingEventPostLoader.setEmail(user.email);
+      SearchManager.setEmail(user.email);
+      const uid = auth().currentUser!.uid!;
+      getFirestore().collection("users").doc(uid).get().then((doc) => {
+        // if user had uninstalled app, we need to check from server whether onboarded
+        // we know the user has onboarded if their doc exist and does not contain the "isInit" flag that is set by the onCreate server trigger
+        const isOnboarded = doc.exists && !doc.data()!.isInit;
+        if (!isOnboarded) {
+          router.dismissTo("userOnboarding");
+          return;
+        }
+      });
       messaging().getInitialNotification().then((initMessage) => {
         if (initMessage === null) { // the app wasn't opened from a push notif so go to app as usual
           AsyncStorage.getItem("pref_isCreateOptionHidden", (_, isCreateOptionHidden_) => {
             setIsCreateOptionHidden(isCreateOptionHidden_ === "true");
             if (globalSearchParams.destination) { // deep link handling
-              router.replace(decodeURIComponent(globalSearchParams.destination as string));
+              router.dismissTo(decodeURIComponent(globalSearchParams.destination as string));
             } else {
-              router.replace(isCreateOptionHidden_ === "true" ? "home" : "create");
-            }  
+              router.dismissTo(isCreateOptionHidden_ === "true" ? "home" : "create");
+            }
           });
         } else { // the app was opened from a push notif so go to the relevent view now that we are authenticated
           handlePushNotif(initMessage, isLoggedIn);
         }
       });
     } else {
-      router.replace("auth"); // need to authenticate firebase, will force azure re-auth
+      router.dismissTo("auth"); // need to authenticate firebase
     }
     setTimeout(() => {
       setNavigationAnimation("default");
     }, 200); // after fade into home, reset animation
     // handle notification press when app opened from background state, updating isLoggedIn arg as needed
-    return messaging().onNotificationOpenedApp((message) => { handlePushNotif(message, isLoggedIn); });
+    const unsub1 = messaging().onNotificationOpenedApp((message) => { handlePushNotif(message, isLoggedIn); });
+    const unsub2 = messaging().onMessage((message) => {
+      handlePushBackgroundOperation(message);
+      if (!message.notification?.title || !message.notification.body) return;
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      Notifier.showNotification({
+        title: message.notification.title,
+        description: message.notification.body,
+        Component: NotifierComponents.Notification,
+        componentProps: {
+          titleStyle: {
+            color: colors.appPrimary
+          },
+          descriptionStyle: {
+            color: colors.appSecondary,
+          },
+          containerStyle: {
+            backgroundColor: colors.appBackground2,
+          },
+        },
+        onPress: () => {
+          handlePushNotif(message, isLoggedIn);
+        },
+        duration: 7000
+      });
+    });
+    return () => {
+      unsub1();
+      unsub2();
+    };
   }, [isLoggedIn]);
 
   useEffect(() => {
@@ -123,23 +200,15 @@ const RootLayout: React.FC = () => {
     const prepareAuth: () => Promise<IsLoggedIn | null> = async () => {
       const user = auth().currentUser; // is firebase user available (is logged in?)
       if (user !== null && user.email !== null) {
-        const azureTokenResponse = await refreshAzureToken(); // if firebase auth present, do we have azure token?
-        await setUserFromAuthUser(user, setUser, azureTokenResponse); // always use this function to set user details (3rd argument is optional)
+        await setUserFromAuthUser(user, setUser); // always use this function to set user details (3rd argument is optional)
         setNavigationAnimation("fade");
-        if (azureTokenResponse === null) {
-          return "partial";
-        } else {
-          return "yes";
-        }
+        return "yes";
       } else {
         return null; // don't return "no" as the "no" state will be set by the auth listener below
       };
     }
     const onAppStart = async () => {
-      const [isLoggedIn, _] = await Promise.all([
-        prepareAuth(),
-        new Promise((res) => setTimeout(res, 1000))
-      ]);
+      const isLoggedIn = await prepareAuth();
       if (isLoggedIn !== null) {
         setIsLoggedIn(isLoggedIn);
       }
@@ -161,23 +230,6 @@ const RootLayout: React.FC = () => {
         removeAuthListener();
       }
     };
-  }, []);
-
-  useEffect(() => { // the azure token might expire anytime while user is using the app
-    const interval = setInterval(() => {
-      refreshAzureToken().then((tokenResponse) => { // attempt refresh, if failed then pop entire stack, re-auth azure, and go back home
-        if (tokenResponse === null) {
-          setIsLoggedIn("partial");
-        } else {
-          setUser((current) => ({
-            ...current,
-            azureAccessToken: tokenResponse.accessToken,
-            azureRefreshToken: tokenResponse.refreshToken!,
-          }));
-        }
-      });
-    }, 1000 * 60 * 5); // refresh token every 5 minutes
-    return () => { clearInterval(interval); };
   }, []);
 
   useEffect(() => {
@@ -205,11 +257,10 @@ const RootLayout: React.FC = () => {
     const data = message.data;
     if (data === undefined) return;
     if (data.mode === "create" && typeof data.postId === "string") {
-      GlobalData.createPostFromNotifId = data.postId;
-      if (router.canDismiss()) {
-        navigationContainerRef.dispatch(StackActions.popToTop());
-      }
+      GlobalData.notifPressCode = data.postId;
       router.dismissTo("create");
+    } else if (data.mode === "respondCreate" || data.mode === "respondUpdate") {
+      goToBasePost(data.docId as string, user.email);
     }
   };
 
@@ -241,11 +292,6 @@ const RootLayout: React.FC = () => {
               presentation: "modal",
               gestureEnabled: false
             }} />{/* Orgs onboard screen */}
-            <Stack.Screen name="(modals)/calendarReconnectHelp" options={{
-              presentation: "modal",
-              gestureEnabled: false,
-            }} />{/* On click calendar in bottom tab, check if permissions available, else pop this modal */}
-            <Stack.Screen name="(modals)/rsvpHelp" options={{ presentation: "modal" }} />
             <Stack.Screen name="(modals)/viewMemberList" options={{ presentation: "modal" }} />
           </Stack>
         </GlobalContext.Provider>

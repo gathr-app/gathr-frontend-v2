@@ -1,18 +1,75 @@
 import { FirebaseFirestoreTypes, getFirestore } from "@react-native-firebase/firestore";
 import { InstagramProfileCache } from "../cache";
-import { handleError } from "../helpers";
-import { BasePostExternalProps, FeedFilter, FeedFilterChoice, GathrPostData } from "../interfaces";
+import { getUniversityDomain, handleError } from "../helpers";
+import { BasePostExternalProps, FeedFilter, FeedFilterChoice, GathrPostData, IgProfileCacheItem } from "../interfaces";
 import { getFunctions, httpsCallable } from "@react-native-firebase/functions";
 import { distance } from "fastest-levenshtein";
+
+export class SearchPaginator {
+  domain: string;
+  tagFilter: string;
+  lastItem: {
+    memberCount: number,
+    username: string,
+  } | null;
+  noMoreLeft: boolean;
+  firestore: FirebaseFirestoreTypes.Module;
+  batchSize: number;
+  searchResults: { igId: string, profileCache: IgProfileCacheItem }[];
+  
+  constructor(tagFilter: string, email: string) {
+    this.domain = getUniversityDomain(email);
+    this.tagFilter = tagFilter;
+    this.lastItem = null;
+    this.noMoreLeft = false;
+    this.firestore = getFirestore();
+    this.batchSize = 5;
+    this.searchResults = [];
+  };
+
+  fetchOrgs = async () => {
+    if (this.noMoreLeft) return;
+    let query = this.firestore.collection("igProfileMappings")
+      .where("universityDomain", "==", this.domain)
+      .where("tags", "array-contains", this.tagFilter)
+      .orderBy("memberCount", "desc")
+      .orderBy("username", "desc");
+    if (this.lastItem) {
+      query = query.startAfter(this.lastItem.memberCount, this.lastItem.username);
+    }
+    const snapshot = await query.limit(this.batchSize).get();
+    if (snapshot.empty) {
+      this.noMoreLeft = true;
+      return;
+    }
+    const cacheItems = await InstagramProfileCache.getProfilesBySnapshot(snapshot);
+    if (cacheItems === null) return;
+    const newResults = snapshot.docs.map((doc, idx) => ({
+      igId: doc.data().igId as string,
+      profileCache: cacheItems[idx]
+    }));
+    this.searchResults = [...this.searchResults, ...newResults];
+  }
+}
 
 export class SearchManager {
   static orgNameMappings: { [key: string]: string } = {};
   private static isPreloaded = false;
   static firestore = getFirestore();
+  static email: string | null = null;
+  static resultsByFilter: Record<string, SearchPaginator> = {};
+
+  static setEmail = (email: string) => {
+    this.email = email;
+  };
 
   static preloadOrgNames = async () => {
     if (this.isPreloaded) return;
-    const doc = await this.firestore.collection("allOrgs").doc("allOrgs").get();
+    if (this.email === null) {
+      throw new Error("Null email");
+    }
+    const domain = getUniversityDomain(this.email);
+    const doc = await this.firestore.collection(domain).doc("allOrgs").get();
     this.orgNameMappings = doc.data() ?? {};
     this.isPreloaded = true;
   };
@@ -27,19 +84,30 @@ export class SearchManager {
     return keysWithDistances.map((item) => this.orgNameMappings[item.orgName]).slice(0, 30);
   };
 
-  static fetchOrgs = async (search: string): Promise<{ igId: string, profileCache: InstagramProfileCache }[]> => {
+  static fetchOrgsByFilter = async (tagFilter: string): Promise<{ igId: string, profileCache: IgProfileCacheItem }[]> => {
+    if (this.email === null) {
+      throw new Error("Null email");
+    }
+    if (!this.resultsByFilter.hasOwnProperty(tagFilter)) {
+      this.resultsByFilter[tagFilter] = new SearchPaginator(tagFilter, this.email);
+    }
+    const paginator = this.resultsByFilter[tagFilter];
+    await paginator.fetchOrgs();
+    return paginator.searchResults;
+  };
+
+  static fetchOrgsByQuery = async (search: string): Promise<{ igId: string, profileCache: IgProfileCacheItem }[]> => {
     if (search === "") return [];
 
     const igIds = this.getIdsWithSimilarityThreshold(search, 5);
     if (igIds.length === 0) return [];
 
-    const profiles = (await InstagramProfileCache.getProfilesByIds(igIds)) || [];
+    const profiles = await InstagramProfileCache.getProfilesByIds(igIds);
+    if (profiles === null) return [];
 
-    return igIds
-      .map((igId, index) => ({
-        igId,
-        profileCache: profiles[index] ?? null
-      }))
-      .filter(entry => entry.profileCache !== null)
+    return igIds.map((igId, index) => ({
+      igId,
+      profileCache: profiles[index]
+    }));
   };
-}
+};

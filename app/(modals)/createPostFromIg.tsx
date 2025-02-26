@@ -1,28 +1,15 @@
-import { Text, TextInput, View, ScrollView, TouchableOpacity, Alert, LayoutAnimation, Animated, useWindowDimensions } from "react-native"
-import React, { useEffect, useMemo, useRef, useState } from "react"
-import DateTimePicker, { DateTimePickerEvent } from "@react-native-community/datetimepicker";
-import { Image } from "expo-image";
-import { useRouter } from "expo-router";
 import { Icon } from "@rneui/themed";
-import ContextMenu from "react-native-context-menu-view";
-import * as Haptics from "expo-haptics";
-import { Keyboard } from "react-native";
+import { useRouter } from "expo-router";
+import React, { useEffect, useRef, useState } from "react";
+import { Animated, Keyboard, LayoutAnimation, Text, TouchableOpacity, useWindowDimensions, View } from "react-native";
 import PagerView from 'react-native-pager-view';
 
 import { useGlobalContext } from "@/app/_layout";
-import { GlobalData } from "@/utils/globalData";
-import { TagsPill } from "@/components/interestsPill";
-import PossiblyDisabledButton from "@/components/buttons/PossiblyDisabledButton";
-import { FixedSafeAreaView } from "@/components/fixedSafeAreaView";
-import { tags } from "@/utils/constants";
-import { IgGathrPostData } from "@/utils/interfaces";
-import { createOrUpdatePost, deletePost } from "@/utils/api/feed";
-import { IgPostLoader } from "@/utils/api/instagram";
-import { sendInviteEmail } from "@/utils/api/azure";
-import { InstagramMemberListCache, InstagramProfileCache } from "@/utils/cache";
+import Analytics from "@/components/createPostTabs/analytics";
 import CreateUpdatePost from "@/components/createPostTabs/createUpdate";
 import DeletePost from "@/components/createPostTabs/delete";
-import Analytics from "@/components/createPostTabs/analytics";
+import { FixedSafeAreaView } from "@/components/fixedSafeAreaView";
+import { GlobalData } from "@/utils/globalData";
 
 const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;

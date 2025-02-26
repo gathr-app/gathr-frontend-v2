@@ -3,12 +3,11 @@ import { Stack } from "expo-router";
 
 const SearchLayout = () => {
   const { navigationAnimation, navigationDismissDisabled } = useGlobalContext();
-  return (<Stack screenOptions={{
+  return <Stack screenOptions={{
     animation: navigationAnimation,
     gestureEnabled: !navigationDismissDisabled,
     headerShown: false
   }}/>
-  )
 }
 
 export default SearchLayout;

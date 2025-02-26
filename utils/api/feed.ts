@@ -1,8 +1,52 @@
-import { FieldPath, FirebaseFirestoreTypes, getFirestore } from "@react-native-firebase/firestore";
+import { FirebaseFirestoreTypes, getFirestore } from "@react-native-firebase/firestore";
 import { AttendanceCache, InstagramProfileCache } from "../cache";
 import { attendanceStatusFromAttendanceItem, formatMonthYearLocal, getUniversityDomain, handleError } from "../helpers";
 import { AttendanceItem, AttendanceStatus, BasePostExternalProps, FeedFilter, FeedFilterChoice, GathrPostData } from "../interfaces";
 import { getFunctions, httpsCallable } from "@react-native-firebase/functions";
+import { GlobalData } from "../globalData";
+import { router } from "expo-router";
+
+export const getOneBasePost = async (docId: string, email: string): Promise<BasePostExternalProps | null> => {
+  try {
+    const doc = await getFirestore().collection("posts").doc(docId).get();
+    if (!doc.exists) return null;
+    const gathrPostData = {
+      ...doc.data()!,
+      docId,
+    } as GathrPostData;
+    const [profileCache, attendanceStatus] = await Promise.all([
+      InstagramProfileCache.getProfileById(gathrPostData.igUserId),
+      AttendanceCache.getAttendanceStatusForEmail(doc.id, email),
+    ]);
+    if (profileCache === null || attendanceStatus === null) return null;
+    return {
+      gathrPostData: gathrPostData,
+      attendanceStatus: attendanceStatus,
+      profileCache: profileCache,
+    } as BasePostExternalProps;
+  } catch {
+    return null;
+  }
+};
+
+export const goToBasePost = (docId: string, email: string, baseRoute: string = "home") => {
+  getOneBasePost(docId, email).then((injectedPost) => {
+    if (injectedPost === null) return;
+    router.replace(baseRoute);
+    router.push({
+      pathname: `/${baseRoute}/orgPage`,
+      params: {
+        filterType: "_org",
+        filterKey: injectedPost.gathrPostData.igUserId,
+        username: injectedPost.profileCache.username,
+        description: injectedPost.profileCache.bio,
+        pfpUrl: injectedPost.profileCache.profilePicUrl ? encodeURI(injectedPost.profileCache.profilePicUrl) : injectedPost.profileCache.profilePicUrl,
+        memberCount: injectedPost.profileCache.memberCount,
+        injectedPost: encodeURIComponent(JSON.stringify(injectedPost))
+      }
+    });
+  });
+};
 
 export class GathrPostLoader {
   lastDate: FirebaseFirestoreTypes.Timestamp | null;
@@ -43,6 +87,18 @@ export class GathrPostLoader {
       this.feedFilterKey = filter.filterKey;
     }
   }
+
+  async propagateAttendanceCache() {
+    const newPropsPromises = this.postPropsList.map(async (basePostProps) => {
+      const newStatus_ = await AttendanceCache.getAttendanceStatusForEmail(basePostProps.gathrPostData.docId, this.email);
+      const newStatus = newStatus_ ?? basePostProps.attendanceStatus;
+      return {
+        ...basePostProps,
+        attendanceStatus: newStatus,
+      } as BasePostExternalProps;
+    });
+    this.postPropsList = await Promise.all(newPropsPromises);
+  };
 
   async getPosts() {
     try {
@@ -89,7 +145,7 @@ export class GathrPostLoader {
       const postPromises = docs.map(async (doc, idx) => {
         const postData = {
           ...doc.data(),
-          iCalUid: doc.id,
+          docId: doc.id,
         } as GathrPostData;
         const [profileCache, attendanceStatus] = await Promise.all([
           InstagramProfileCache.getProfileById(postData.igUserId),
@@ -103,17 +159,7 @@ export class GathrPostLoader {
       this.lastDate = postItems[postItems.length - 1].postData.createdAt!;
       const newPosts: BasePostExternalProps[] = postItems.map((postItem) => ({
         profileCache: postItem.profileCache,
-        title: postItem.postData.title,
-        userId: postItem.postData.igUserId,
-        imageUrls: postItem.postData.imageUrls,
-        description: postItem.postData.description,
-        startDate: new Date(postItem.postData.startDate),
-        endDate: new Date(postItem.postData.endDate),
-        location: postItem.postData.location,
-        tags: postItem.postData.tags,
-        permalink: postItem.postData.permalink,
-        iCalUid: postItem.docId,
-        iCalSequence: postItem.postData.iCalSequence,
+        gathrPostData: postItem.postData,
         attendanceStatus: postItem.attendanceStatus,
       }));
       this.postPropsList = [...this.postPropsList, ...newPosts];
@@ -186,7 +232,7 @@ export class UpcomingEventPostLoader {
     this.email = email;
     this.paginators = [
       new UpcomingPostPaginator(email, "accepted", this.batchSize),
-      new UpcomingPostPaginator(email, "declined", this.batchSize),
+      // new UpcomingPostPaginator(email, "declined", this.batchSize), // do not show declined events
       new UpcomingPostPaginator(email, "tentative", this.batchSize),
       new UpcomingPostPaginator(email, "notResponded", this.batchSize),
     ];
@@ -198,6 +244,19 @@ export class UpcomingEventPostLoader {
     this.noMoreLeft = false;
     this.paginators.forEach((paginator) => { paginator.reset(); });
   }
+
+  static async propagateAttendanceCache() {
+    const newPropsPromises = this.postPropsList.map(async (basePostProps) => {
+      if (typeof basePostProps === "string") return basePostProps;
+      const newStatus_ = await AttendanceCache.getAttendanceStatusForEmail(basePostProps.gathrPostData.docId, this.email!);
+      const newStatus = newStatus_ ?? basePostProps.attendanceStatus;
+      return {
+        ...basePostProps,
+        attendanceStatus: newStatus,
+      } as BasePostExternalProps;
+    });
+    this.postPropsList = await Promise.all(newPropsPromises);
+  };
 
   static getPosts = async () => {
     try {
@@ -222,31 +281,21 @@ export class UpcomingEventPostLoader {
         const doc = postSnapshot.docs[i];
         const gathrPostData = {
           ...doc.data(),
-          iCalUid: doc.id,
+          docId: doc.id,
         } as GathrPostData;
         const attendanceItem = allAttendance[doc.id];
         const basePostProps = {
           profileCache: profileCaches[i],
-          userId: igUserIds[i],
-          title: gathrPostData.title,
-          imageUrls: gathrPostData.imageUrls,
-          description: gathrPostData.description,
-          startDate: new Date(gathrPostData.startDate),
-          endDate: new Date(gathrPostData.endDate),
-          location: gathrPostData.location,
-          tags: gathrPostData.tags,
-          permalink: gathrPostData.permalink,
-          iCalUid: gathrPostData.iCalUid,
-          iCalSequence: gathrPostData.iCalSequence,
+          gathrPostData: gathrPostData,
           attendanceStatus: attendanceStatusFromAttendanceItem(this.email, attendanceItem),
         } as BasePostExternalProps;
         postProps.push(basePostProps);
       }
-      postProps.sort((a, b) => b.startDate.getTime() - a.startDate.getTime());
+      postProps.sort((a, b) => b.gathrPostData.startDate - a.gathrPostData.startDate);
       const interLeavedPostProps: (string | BasePostExternalProps)[] = [];
       let lastMonth = "";
       for (const post of postProps) {
-        const currentMonth = formatMonthYearLocal(post.startDate);
+        const currentMonth = formatMonthYearLocal(post.gathrPostData.startDate);
         if (currentMonth !== lastMonth) {
           interLeavedPostProps.push(currentMonth);
           lastMonth = currentMonth;
@@ -262,11 +311,11 @@ export class UpcomingEventPostLoader {
   };
 };
 
-export const createOrUpdatePost = async (method: "create" | "update", igId: string, title: string, description: string | null, imageUrls: string[], startDate: number, endDate: number, location: string, tags: string[], permalink: string): Promise<string | null> => {
+export const createOrUpdatePost = async (method: "create" | "update", igId: string, title: string, description: string | null, imageUrls: string[], startDate: number, endDate: number, location: string, tags: string[], permalink: string, updateMessage: string): Promise<string | null> => {
   const functions = getFunctions();
   const createUpdatePostFunc = httpsCallable(functions, `${method}Post`);
   try {
-    const res = await createUpdatePostFunc({ igId, title, description, imageUrls, startDate, endDate, location, tags, permalink });
+    const res = await createUpdatePostFunc({ igId, title, description, imageUrls, startDate, endDate, location, tags, permalink, updateMessage });
     return res.data as string;
   } catch (error) {
     handleError(error);
@@ -274,11 +323,11 @@ export const createOrUpdatePost = async (method: "create" | "update", igId: stri
   }
 };
 
-export const deletePost = async (igId: string): Promise<boolean> => {
+export const deletePost = async (igId: string, updateMessage: string): Promise<boolean> => {
   const functions = getFunctions();
   const deletePostFunc = httpsCallable(functions, "deletePost");
   try {
-    await deletePostFunc({ igId }) as { data: string };
+    await deletePostFunc({ igId, updateMessage }) as { data: string };
     return true;
   } catch (error) {
     handleError(error);

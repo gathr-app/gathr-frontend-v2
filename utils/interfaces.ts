@@ -5,7 +5,7 @@ import { AppStateStatus, TouchableOpacityProps, ViewProps } from "react-native";
 import { PanGesture } from "react-native-gesture-handler";
 import { StackAnimationTypes } from "react-native-screens";
 
-export type IsLoggedIn = "yes" | "no" | "partial" | "unknown";
+export type IsLoggedIn = "yes" | "no" | "unknown";
 export type FeedFilterChoice = "Your Interests" | "Your Orgs" | "All" | "_org" | "_interest";
 export type ExtendedPermissionStatus = "granted" | "denied" | "undetermined" | "full";
 export type AttendanceStatus = "accepted" | "declined" | "tentative" | "notResponded" | "notInvited";
@@ -22,8 +22,6 @@ export interface UserProps {
   igUsername: string | null;
   igPictureUrl: string | null;
   igToken: string | null;
-  azureAccessToken: string | null;
-  azureRefreshToken: string | null;
 }
 
 export interface UserRemoteDetails {
@@ -94,10 +92,8 @@ export interface GathrPostData {
   location: string;
   tags: string[];
   permalink: string;
-  rsvpCount: number;
+  docId: string;
   createdAt?: FirebaseFirestoreTypes.Timestamp;
-  iCalSequence: number;
-  iCalUid: string;
 }
 
 export interface IgGathrPostData {
@@ -114,17 +110,7 @@ export interface BasePostInternalProps {
 
 export interface BasePostExternalProps {
   profileCache: IgProfileCacheItem;
-  userId: string;
-  title: string;
-  imageUrls: string[];
-  description: string | null;
-  startDate: Date;
-  endDate: Date;
-  location: string;
-  tags: string[];
-  permalink: string;
-  iCalUid: string;
-  iCalSequence: number;
+  gathrPostData: GathrPostData;
   attendanceStatus: AttendanceStatus;
 }
 
@@ -146,6 +132,7 @@ export interface OrgProps {
   filterType?: FeedFilterChoice;
   filterKey?: string;
   isHomePage?: boolean;
+  injectedPost?: string;
 }
 
 export interface IgProfileCacheItem {
@@ -157,6 +144,7 @@ export interface IgProfileCacheItem {
   tags: string[],
   majors: string[];
   isMember: boolean;
+  mostRecentAdmin: string;
 }
 
 export interface IcsParticipant {

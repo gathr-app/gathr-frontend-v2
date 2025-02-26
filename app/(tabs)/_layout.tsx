@@ -1,8 +1,14 @@
-import React from "react";
-import { Tabs } from "expo-router";
+import React, { useEffect } from "react";
+import { Tabs, usePathname } from "expo-router";
+import * as Haptics from "expo-haptics";
 
 import { TabIcon } from "@/components/tabs";
 import { useGlobalContext } from "../_layout";
+import { requestAllPermissionsAskRedirectIfDeclined, showTutorialMessage } from "@/utils/helpers";
+import { IgPostLoader } from "@/utils/api/instagram";
+import { UpcomingEventPostLoader } from "@/utils/api/feed";
+import { JoinedOrgLoader } from "@/utils/api/org";
+import { InstagramProfileCache } from "@/utils/cache";
 
 const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
@@ -19,6 +25,25 @@ const tabs = [
 const TabLayout = () => {
 
   const { isCreateOptionHidden } = useGlobalContext();
+  const pathname = usePathname();
+
+  const pathLoadHelperAlerts = () => {
+    if (pathname.includes("/home")) {
+      showTutorialMessage("firstHomeLoad", "You can browse upcoming events on this page. Use the Calendar Button on each event to receive updates about it!", "Welcome to Gathr!");
+    }
+  };
+
+  useEffect(() => {
+    requestAllPermissionsAskRedirectIfDeclined().then(() => {
+      pathLoadHelperAlerts;
+    });
+    return () => {
+      IgPostLoader.resetPosts();
+      UpcomingEventPostLoader.reset();
+      JoinedOrgLoader.reset();
+      InstagramProfileCache.clear(); // need to reset this as it contains properties of whether member or not
+    };
+  }, []);
 
   return (
     <>
@@ -36,6 +61,12 @@ const TabLayout = () => {
           tabBarIconStyle: {
             width: "100%"
           },
+        }}
+        screenListeners={{
+          tabPress: () => {
+            Haptics.selectionAsync();
+            pathLoadHelperAlerts();
+          }
         }}
       >
         {tabs.map(([tab, iconName, tabName], idx) => {
