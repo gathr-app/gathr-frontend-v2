@@ -1,8 +1,52 @@
-import { FieldPath, FirebaseFirestoreTypes, getFirestore } from "@react-native-firebase/firestore";
+import { FirebaseFirestoreTypes, getFirestore } from "@react-native-firebase/firestore";
 import { AttendanceCache, InstagramProfileCache } from "../cache";
 import { attendanceStatusFromAttendanceItem, formatMonthYearLocal, getUniversityDomain, handleError } from "../helpers";
 import { AttendanceItem, AttendanceStatus, BasePostExternalProps, FeedFilter, FeedFilterChoice, GathrPostData } from "../interfaces";
 import { getFunctions, httpsCallable } from "@react-native-firebase/functions";
+import { GlobalData } from "../globalData";
+import { router } from "expo-router";
+
+export const getOneBasePost = async (docId: string, email: string): Promise<BasePostExternalProps | null> => {
+  try {
+    const doc = await getFirestore().collection("posts").doc(docId).get();
+    if (!doc.exists) return null;
+    const gathrPostData = {
+      ...doc.data()!,
+      docId,
+    } as GathrPostData;
+    const [profileCache, attendanceStatus] = await Promise.all([
+      InstagramProfileCache.getProfileById(gathrPostData.igUserId),
+      AttendanceCache.getAttendanceStatusForEmail(doc.id, email),
+    ]);
+    if (profileCache === null || attendanceStatus === null) return null;
+    return {
+      gathrPostData: gathrPostData,
+      attendanceStatus: attendanceStatus,
+      profileCache: profileCache,
+    } as BasePostExternalProps;
+  } catch {
+    return null;
+  }
+};
+
+export const goToBasePost = (docId: string, email: string, baseRoute: string = "home") => {
+  getOneBasePost(docId, email).then((injectedPost) => {
+    if (injectedPost === null) return;
+    router.replace(baseRoute);
+    router.push({
+      pathname: `/${baseRoute}/orgPage`,
+      params: {
+        filterType: "_org",
+        filterKey: injectedPost.gathrPostData.igUserId,
+        username: injectedPost.profileCache.username,
+        description: injectedPost.profileCache.bio,
+        pfpUrl: injectedPost.profileCache.profilePicUrl ? encodeURI(injectedPost.profileCache.profilePicUrl) : injectedPost.profileCache.profilePicUrl,
+        memberCount: injectedPost.profileCache.memberCount,
+        injectedPost: encodeURIComponent(JSON.stringify(injectedPost))
+      }
+    });
+  });
+};
 
 export class GathrPostLoader {
   lastDate: FirebaseFirestoreTypes.Timestamp | null;
@@ -279,11 +323,11 @@ export const createOrUpdatePost = async (method: "create" | "update", igId: stri
   }
 };
 
-export const deletePost = async (igId: string): Promise<boolean> => {
+export const deletePost = async (igId: string, updateMessage: string): Promise<boolean> => {
   const functions = getFunctions();
   const deletePostFunc = httpsCallable(functions, "deletePost");
   try {
-    await deletePostFunc({ igId }) as { data: string };
+    await deletePostFunc({ igId, updateMessage }) as { data: string };
     return true;
   } catch (error) {
     handleError(error);

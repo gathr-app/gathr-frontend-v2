@@ -1,20 +1,14 @@
-import { View, Text, TextInput, ScrollView, Alert } from "react-native";
-import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Image } from "expo-image";
-import { FixedSafeAreaView } from "../fixedSafeAreaView";
-import DateTimePicker, { DateTimePickerEvent } from "@react-native-community/datetimepicker";
-import PossiblyDisabledButton from "../buttons/PossiblyDisabledButton";
-import { IgPostLoader } from "@/utils/api/instagram";
-import { TagsPill } from "../interestsPill";
-import { tags } from "@/utils/constants";
-import { useRouter } from "expo-router";
-import { AttendanceItem, IgGathrPostData } from "@/utils/interfaces";
-import { useGlobalContext } from "@/app/_layout";
-import { GlobalData } from "@/utils/globalData";
-import { AttendanceCache, InstagramMemberListCache } from "@/utils/cache";
-import { createOrUpdatePost, deletePost } from "@/utils/api/feed";
-import { sendInviteEmail } from "@/utils/api/azure";
+import { IgGathrPostData } from "@/utils/interfaces";
 import * as Haptics from "expo-haptics";
+import { useRouter } from "expo-router";
+import React, { useState } from "react";
+import { Alert, Text, TextInput, View } from "react-native";
+
+import PossiblyDisabledButton from "../buttons/PossiblyDisabledButton";
+import { useGlobalContext } from "@/app/_layout";
+import { deletePost } from "@/utils/api/feed";
+import { IgPostLoader } from "@/utils/api/instagram";
+import { GlobalData } from "@/utils/globalData";
 
 
 const tailwindConfig = require("@/tailwind.config");
@@ -22,48 +16,13 @@ const { colors } = tailwindConfig.theme.extend;
 
 const DeletePost: React.FC<{ textInputsDisabled: boolean }> = ({ textInputsDisabled }) => {
 
-  const now = useRef(new Date()).current;
-  const { navigationDismissDisabled, setNavigationDismissDisabled, user } = useGlobalContext();
-  const igUserId = user.igUserId!;
+  const { navigationDismissDisabled, setNavigationDismissDisabled } = useGlobalContext();
   const postData = GlobalData.postData!;
   const { igPostData, gathrPostData } = postData;
-  const { igId, igCaption, igMediaUrls, igPermalink } = igPostData;
+  const { igId } = igPostData;
 
   const router = useRouter();
-
-  const [eventTitle, setEventTitle] = useState(gathrPostData?.title ?? "");
-  const [location, setLocation] = useState(gathrPostData?.location ?? "");
   const [updateMessage, setUpdateMessage] = useState("");
-  const [startDate, setStartDate] = useState(gathrPostData?.startDate ? new Date(gathrPostData.startDate) : new Date());
-  const [endDate, setEndDate] = useState(gathrPostData?.endDate ? new Date(gathrPostData.endDate) : new Date());
-  const [tagSelectionState, setTagSelectionState] = useState<boolean[]>((() => {
-    if (gathrPostData?.tags) {
-      const selectedTagSet = new Set(gathrPostData.tags);
-      return tags.map((tag) => selectedTagSet.has(tag));
-    }
-    return Array(tags.length).fill(false);
-  })());
-
-  const isPostButtonDisabled = useMemo(() => eventTitle.trim().length === 0 || location.trim().length === 0, [eventTitle, location]);
-  
-  useEffect(() => {
-    let minEndDate;
-    if (startDate < now) {
-      setStartDate(now);
-      minEndDate = new Date(now.getTime() + 15 * 60 * 1000)
-    } else {
-      minEndDate = new Date(startDate.getTime() + 15 * 60 * 1000)
-    }
-    if (endDate < minEndDate) {
-      setEndDate(minEndDate);
-    }
-  }, [startDate, endDate]);
-
-  const setDate = (setDateState: React.Dispatch<React.SetStateAction<Date>>, event: DateTimePickerEvent, date: Date | undefined) => {
-    if (date !== undefined) {
-      setDateState(date);
-    }
-  };
 
   return (
     <>
@@ -83,7 +42,7 @@ const DeletePost: React.FC<{ textInputsDisabled: boolean }> = ({ textInputsDisab
       <View className="w-full">
         <PossiblyDisabledButton
           isDanger={true}
-          disabled={isPostButtonDisabled || navigationDismissDisabled}
+          disabled={navigationDismissDisabled}
           text="Cancel Event"
           action={async () => {
             Alert.alert(
@@ -95,7 +54,7 @@ const DeletePost: React.FC<{ textInputsDisabled: boolean }> = ({ textInputsDisab
                   const runAsync = async () => {
                     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
                     setNavigationDismissDisabled(true);
-                    const isSuccess = await deletePost(igId);
+                    const isSuccess = await deletePost(igId, updateMessage);
                     if (!isSuccess) return;
                     const newPosts: IgGathrPostData[] = IgPostLoader.postData.map((post) => {
                       if (post.igPostData.igId === igId) {

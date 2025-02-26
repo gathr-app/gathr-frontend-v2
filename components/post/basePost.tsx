@@ -1,11 +1,12 @@
-import { View, Text, LayoutAnimation, TouchableOpacity, useWindowDimensions, Pressable, Linking, Alert, Platform } from "react-native";
+import { View, Text, LayoutAnimation, TouchableOpacity, useWindowDimensions, Pressable } from "react-native";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "@rneui/themed";
 import { useRouter } from "expo-router";
 import { Image, ImageSource } from "expo-image";
 import * as Haptics from "expo-haptics";
+import { Notifier, NotifierComponents } from "react-native-notifier";
 
-import { AttendanceStatus, BasePostProps, GathrPostData, OrgProps } from "@/utils/interfaces";
+import { AttendanceStatus, BasePostProps } from "@/utils/interfaces";
 import { useGlobalContext } from "@/app/_layout";
 import DynamicImage from "../dynamicImage";
 import Carousel from "../Carousel";
@@ -15,7 +16,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import ContextMenu from "react-native-context-menu-view";
 import { useIsFocused } from "@react-navigation/native";
 import { createEventFromGathrPostData, findEventInCalendar, showTutorialMessage } from "@/utils/helpers";
-import { createEventAsync, deleteEventAsync, Event, getDefaultCalendarAsync } from "expo-calendar";
+import { deleteEventAsync, Event, openEventInCalendarAsync } from "expo-calendar";
 
 const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
@@ -23,17 +24,17 @@ const { colors } = tailwindConfig.theme.extend;
 // [status, display text] mapping
 export const attendanceStatusText: Record<AttendanceStatus, [string, string, string]> = {
   accepted: [
-    "Going",
+    "Attending",
     colors.appPrimary,
     "event-available"
   ],
   declined: [
-    "Not Going",
-    colors.appDanger,
+    "Not Attending",
+    colors.appPrimary,
     "event-busy",
   ],
   tentative: [
-    "Going Tentatively",
+    "Maybe Attending",
     colors.appPrimary,
     "today"
   ],
@@ -97,7 +98,7 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, pro
   }, [attendanceStatus]);
 
   const eventAddHelper = async (newAttendanceStatus: AttendanceStatus) => {
-    if (isExpired.current || newAttendanceStatus === "notInvited") return;
+    if (isExpired.current) return;
     const oldAttendanceStatus = attendanceStatusState;
     if (oldAttendanceStatus === newAttendanceStatus) return;
     setAttendanceStatusState(newAttendanceStatus);
@@ -105,15 +106,40 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, pro
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
     let createdEvtId: string | null = null;
     let deletedEvt: Event | null = null;
-    if (newAttendanceStatus === "accepted" || newAttendanceStatus === "tentative") {
+    if ((newAttendanceStatus === "accepted" || newAttendanceStatus === "tentative") && (oldAttendanceStatus === "notInvited" || oldAttendanceStatus === "declined")) {
       createdEvtId = await createEventFromGathrPostData(gathrPostData);
-    } else {
+    } else if (newAttendanceStatus === "declined") {
       deletedEvt = await findEventInCalendar(gathrPostData);
       if (deletedEvt === null) return;
       await deleteEventAsync(deletedEvt.id);
     }
     const isSuccess = await addEvent(gathrPostData.docId, newAttendanceStatus);
     if (isSuccess) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      Notifier.showNotification({
+        title: "Success!",
+        description: oldAttendanceStatus === "notInvited" ? `${gathrPostData.title} was added to your calendar.` : "Your response was updated.",
+        Component: NotifierComponents.Notification,
+        componentProps: {
+          titleStyle: {
+            color: colors.appPrimary
+          },
+          descriptionStyle: {
+            color: colors.appSecondary,
+          },
+          containerStyle: {
+            backgroundColor: colors.appBackground2,
+            shadowColor: colors.appSecondary
+          },
+        },
+        onPress: async () => {
+          if (newAttendanceStatus === "declined") return;
+          const evt = await findEventInCalendar(gathrPostData);
+          if (evt === null) return;
+          openEventInCalendarAsync({ id: evt.id });
+        },
+        duration: 7000
+      });
       showTutorialMessage("firstCalendarAdd", "You can change your RSVP status to let the organizer know your intent on attending. Use the Calendar Tab to manage your events.");
     } else { // fallback if failed
       AttendanceCache.setAttendanceCacheForEmail(gathrPostData.docId, user.email, oldAttendanceStatus);
@@ -127,7 +153,7 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, pro
   };
 
   return (
-    <View className="mb-8">
+    <View className="mb-12">
       <View className="mx-2 overflow-hidden">
         <Pressable onPress={() => {
           if (zoomIdx !== null || imgSourcesRef.current.length === 0) return;
@@ -145,13 +171,13 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, pro
           <View ref={carouselContainerRef}>
             <Carousel carouselIdx={carouselIdx} setCarouselIdx={setCarouselIdx}>
               {gathrPostData.imageUrls.map((url, idx) => (
-                <DynamicImage key={idx} imageUri={url} width={width - 16} />
+                <DynamicImage key={idx} imgSource={url} width={width - 16} />
               ))}
             </Carousel>
           </View>
         </Pressable>
         <TouchableOpacity
-          className="absolute top-0 left-0 flex-row ml-1 mt-1 items-center self-start rounded-full p-1 bg-appBackground2/20"
+          className="absolute top-0 left-0 flex-row ml-1 mt-1 items-center self-start rounded-full p-1 bg-appBackground2/40"
           onPress={() => {
             router.push({
               pathname: "home/orgPage",
@@ -171,70 +197,73 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, pro
           }
           {/* <Text className="text-appPrimary font-bold mx-1">{profileCache.username}</Text> */}
         </TouchableOpacity>
-        <ContextMenu
-          disabled={!calendarAddAskEveryTime && attendanceStatusState === "notInvited" || isExpired.current}
-          dropdownMenuMode
-          className="absolute bottom-0 left-0 p-2"
-          actions={attendanceStatusState === "notInvited" ? [
-            {title: "Going"},
-            {title: "Going Tentatively"},
-          ] : [
-            {title: "Going"},
-            {title: "Going Tentatively"},
-            {title: "Not Going"},
-          ]}
-          onPress={(e) => { eventAddHelper(
-            (["accepted", "tentative", "declined"] as AttendanceStatus[])[e.nativeEvent.index]
-          )}}
-        >
-          <TouchableOpacity
-            disabled={calendarAddAskEveryTime || attendanceStatusState !== "notInvited" || isExpired.current} // negation of context menu disable
-            onPress={() => { eventAddHelper("accepted"); }}
+        <View className="absolute bottom-0 flex-row items-baseline justify-between w-full">
+          <ContextMenu
+            disabled={!calendarAddAskEveryTime && attendanceStatusState === "notInvited" || isExpired.current}
+            dropdownMenuMode
+            className=""
+            actions={attendanceStatusState === "notInvited" ? [
+              {title: "Attending"},
+              {title: "Maybe"},
+            ] : [
+              {title: "Attending"},
+              {title: "Maybe"},
+              {title: "Not Attending"},
+            ]}
+            onPress={(e) => { eventAddHelper(
+              (["accepted", "tentative", "declined"] as AttendanceStatus[])[e.nativeEvent.index]
+            )}}
           >
-            <View className="rounded-full p-2 mr-3 mt-3 flex-row items-center bg-appBackground2/20">
-              <Icon
-                color={isExpired.current ? colors.appSecondary : attendanceStatusText[attendanceStatusState][1]}
-                name={isExpired.current ? "event-busy" : attendanceStatusText[attendanceStatusState][2]}
-                size={25}
-                type="material"
-              />
-              {isExpired.current ?
-                <Text className="text-appSecondary mx-1 font-semibold">Expired</Text> :
-                <Text style={{color: attendanceStatusText[attendanceStatusState][1]}} className="mx-1 font-semibold">{attendanceStatusText[attendanceStatusState][0]}</Text>
-              }
+            <TouchableOpacity
+              className="p-2"
+              disabled={calendarAddAskEveryTime || attendanceStatusState !== "notInvited" || isExpired.current} // negation of context menu disable
+              onPress={() => { eventAddHelper("accepted"); }}
+            >
+              <View className="rounded-full p-2 mr-3 mt-3 flex-row items-center bg-appBackground2/40">
+                <Icon
+                  color={isExpired.current ? colors.appSecondary : attendanceStatusText[attendanceStatusState][1]}
+                  name={isExpired.current ? "event-busy" : attendanceStatusText[attendanceStatusState][2]}
+                  size={25}
+                  type="material"
+                />
+                {isExpired.current ?
+                  <Text className="text-appSecondary mx-1 font-semibold">Expired</Text> :
+                  <Text style={{color: attendanceStatusText[attendanceStatusState][1]}} className="mx-1 font-semibold">{attendanceStatusText[attendanceStatusState][0]}</Text>
+                }
+              </View>
+            </TouchableOpacity>
+          </ContextMenu>
+          {carouselSelectionIndication.length > 1 &&
+            <View className="items-center justify-center flex-row gap-[2]">
+              {carouselSelectionIndication.map((isSelected, idx) =>
+                <Icon
+                  key={idx}
+                  color={colors.appPrimary}
+                  name={isSelected ? "radio-button-checked" : "radio-button-unchecked"}
+                  size={isSelected ? 10 : 8}
+                  type="material"
+                />
+              )}
             </View>
-          </TouchableOpacity>
-        </ContextMenu>
-        {carouselSelectionIndication.length > 1 &&
-          <View className="absolute bottom-0 mb-4 left-0 w-full items-center justify-center flex-row gap-[2]">
-            {carouselSelectionIndication.map((isSelected, idx) =>
-              <Icon
-                key={idx}
-                color={colors.appPrimary}
-                name={isSelected ? "radio-button-checked" : "radio-button-unchecked"}
-                size={isSelected ? 10 : 8}
-                type="material"
-              />
-            )}
-          </View>
-        }
-        {gathrPostData.description !== null &&
-          <TouchableOpacity
-            className="absolute flex-row right-0 bottom-0 p-2"
-            onPress={() => {
-              configureAnimation();
-              setIsDescriptionShown(!isDescriptionShown);
-            }}>
-            <View className="p-2 ml-3 mt-3 rounded-full bg-appBackground2/20">
-              <Icon
-                color={colors.appPrimary}
-                name={isDescriptionShown ? "close" : "more-horiz"}
-                size={25}
-                type="material"
-              />
-            </View>
-          </TouchableOpacity>
-        }
+          }
+          {gathrPostData.description !== null &&
+            <TouchableOpacity
+              className="p-2"
+              onPress={() => {
+                configureAnimation();
+                setIsDescriptionShown(!isDescriptionShown);
+              }}>
+              <View className="p-2 ml-3 mt-3 rounded-full bg-appBackground2/40">
+                <Icon
+                  color={colors.appPrimary}
+                  name={isDescriptionShown ? "close" : "more-horiz"}
+                  size={25}
+                  type="material"
+                />
+              </View>
+            </TouchableOpacity>
+          }
+        </View>
       </View>
       {isDescriptionShown &&
         <View className="bg-appBackground2 rounded-md mx-2 relative pt-2 -mt-2 z-[-1]">

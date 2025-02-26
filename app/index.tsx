@@ -6,7 +6,6 @@ import { useEffect } from "react";
 import { useGlobalContext } from "./_layout";
 import { IsLoggedIn } from "@/utils/interfaces";
 import { setUserFromAuthUser } from "@/utils/user";
-import { refreshAzureToken } from "@/utils/api/azure";
 import { useFonts } from "expo-font";
 
 // this view effectively serves as the splash screen, performing calls on app start and determining auth state

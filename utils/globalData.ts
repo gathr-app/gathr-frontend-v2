@@ -1,5 +1,4 @@
-import { FirebaseMessagingTypes } from "@react-native-firebase/messaging";
-import { IgGathrPostData } from "./interfaces";
+import { BasePostExternalProps, IgGathrPostData } from "./interfaces";
 
 export class GlobalData { // placed in separate file to avoid cyclic imports
   static notifPressCode: string | null = null;

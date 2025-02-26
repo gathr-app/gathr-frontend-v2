@@ -34,7 +34,7 @@ const getUserRemoteDetails = async (authUser: FirebaseAuthTypes.User): Promise<U
   }
 }
 
-export const setUserFromAuthUser: (authUser: FirebaseAuthTypes.User, setUserState: React.Dispatch<React.SetStateAction<UserProps>>, azureDetails?: TokenResponse | null) => Promise<void> = async (authUser, setUserState, azureDetails = null) => {
+export const setUserFromAuthUser: (authUser: FirebaseAuthTypes.User, setUserState: React.Dispatch<React.SetStateAction<UserProps>>) => Promise<void> = async (authUser, setUserState) => {
   const email = authUser?.email;
   const name = authUser?.displayName;
   if (!email || !name) {
@@ -54,13 +54,9 @@ export const setUserFromAuthUser: (authUser: FirebaseAuthTypes.User, setUserStat
     userDetails = await getUserRemoteDetails(authUser);
   }
   if (userDetails === null) return;
-  const azureAccessToken = azureDetails?.accessToken ?? null;
-  const azureRefreshToken = azureDetails?.refreshToken ?? null;
   setUserState((current) => {
     return {
       ...current,
-      azureAccessToken,
-      azureRefreshToken,
       name: name,
       email: email,
       gradYear: userDetails.gradYear,

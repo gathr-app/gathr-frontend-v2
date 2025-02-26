@@ -17,7 +17,7 @@ const years = Array.from({ length: 6 }, (_, idx) => String(idx + new Date().getF
 const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
 
-const UserOnboarding0 = () => {
+const UserOnboarding = () => {
 
   const [selectedMajorIdx, setSelectedMajorIdx] = useState<null | number>(null);
   const [selectedYearIdx, setSelectedYearIdx] = useState<null | number>(null);
@@ -77,9 +77,9 @@ const UserOnboarding0 = () => {
         const selectedTags = tags.filter((_, idx) => tagSelectionState[idx]);
         const isSuccess = await onboardUser(majors[selectedMajorIdx], years[selectedYearIdx], selectedTags);
         if (!isSuccess) return;
-        router.replace("/userOnboarding1?hasConnectedBefore=false");
+        router.replace("home");
       }} />
     </FixedSafeAreaView>
   )
 }
-export default UserOnboarding0;
+export default UserOnboarding;

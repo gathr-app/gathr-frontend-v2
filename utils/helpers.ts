@@ -1,11 +1,11 @@
-import { Notifier, NotifierComponents } from "react-native-notifier";
-import { getRandomBytes } from "expo-crypto";
-import { AttendanceItem, AttendanceStatus, ExtendedPermissionStatus, GathrPostData, IcsParticipant } from "./interfaces";
-import { CalendarType, createEventAsync, EntityTypes, Event, getCalendarPermissionsAsync, getCalendarsAsync, getDefaultCalendarAsync, getEventsAsync } from "expo-calendar";
-import { getFirestore } from "@react-native-firebase/firestore";
-import { GlobalData } from "@/utils/globalData";
-import { Alert, AlertButton, AppStateStatus } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import messaging from "@react-native-firebase/messaging";
+import { createEventAsync, EntityTypes, Event, getCalendarsAsync, getDefaultCalendarAsync, getEventsAsync, requestCalendarPermissionsAsync, PermissionStatus, Availability, EventStatus, Alarm } from "expo-calendar";
+import { Alert, AlertButton, AppStateStatus, Linking, Platform } from "react-native";
+import { Notifier, NotifierComponents } from "react-native-notifier";
+
+import { AttendanceItem, AttendanceStatus, GathrPostData } from "./interfaces";
+import { GlobalData } from "@/utils/globalData";
 
 const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
@@ -24,8 +24,7 @@ export const showAlert = (message: string, color: string = "success") => {
 };
 
 export const handleError: (err: unknown) => void = (err) => {
-  // disable errors in review mode because we are breaking
-  // the azure apis that the reviewers don't have access to lol
+  // disable errors in review mode lol
   if (GlobalData.isReview) return;
   if (typeof err === "string") {
     console.error(err);
@@ -74,9 +73,9 @@ export const formatDateRangeLocal = (startDate: Date | number, endDate: Date | n
   const part1 = dateFormatter.format(startDate);
 
   let part2Formatter: Intl.DateTimeFormat;
-  const startDateNum = typeof startDate === "number" ? startDate : startDate.getTime();
-  const endDateNum = typeof endDate === "number" ? endDate : endDate.getTime();
-  if (startDateNum === endDateNum) {
+  const startDateObj = typeof startDate === "number" ? new Date(startDate) : startDate;
+  const endDateObj = typeof endDate === "number" ? new Date(endDate) : endDate;
+  if (startDateObj.toDateString() === endDateObj.toDateString()) {
     part2Formatter = new Intl.DateTimeFormat("en-US", {
       hour: "numeric",
       minute: "2-digit",
@@ -150,13 +149,59 @@ export const findEventInCalendar = async (gathrPostData: Partial<GathrPostData>)
   return foundEvents[0];
 };
 
-export const createEventFromGathrPostData = async (gathrPostData: Partial<GathrPostData>): Promise<string> => {
+export const createEventFromGathrPostData = async (gathrPostData: Partial<GathrPostData>, attendanceStatus?: AttendanceStatus): Promise<string> => {
   const defaultCal = await getDefaultCalendarAsync();
-  return await createEventAsync(defaultCal.id, {
+  const formattedUrl = `https://getgathr.app/app/home?post=${gathrPostData.docId}`;
+  const eventOptions: Omit<Partial<Event>, "id" | "organizer"> = {
     title: gathrPostData.title!,
     startDate: new Date(gathrPostData.startDate!),
     endDate: new Date(gathrPostData.endDate!),
     location: gathrPostData.location!,
-  });
+    notes: (
+      attendanceStatus === "accepted" ? `You responded that you're going.\n\nView the event or change your response on Gathr:\n${formattedUrl}` :
+      attendanceStatus === "tentative" ? `You responded that you might be going.\n\nView the event or change your response on Gathr:\n${formattedUrl}` :
+      `Please RSVP on Gathr:\n${formattedUrl}`
+    ),
+  };
+  const alarms: Alarm[] = [];
+  const alarm1Pref = await AsyncStorage.getItem("pref_relativeAlarm");
+  if (alarm1Pref !== "none") {
+    alarms.push({ relativeOffset: -Number(alarm1Pref ?? "30") });
+  }
+  const alarm2Pref = await AsyncStorage.getItem("pref_additionalReminderDisabled");
+  if (alarm2Pref !== "true" && Platform.OS === "ios") {
+    const localDate = new Date();
+    localDate.setHours(9, 0, 0, 0);
+    alarms.push({ absoluteDate: localDate.toISOString() });
+  }
+  if (alarms) {
+    eventOptions.alarms = alarms;
+  }
+  return await createEventAsync(defaultCal.id, eventOptions);
 };
+
+export const requestAllPermissionsAskRedirectIfDeclined = async () => {
+  const messagingPermissions = await messaging().requestPermission();
+  const calendarPermissions = await requestCalendarPermissionsAsync();
+  const messagingDenied = messagingPermissions === messaging.AuthorizationStatus.DENIED;
+  const calendarDenied = calendarPermissions.status === PermissionStatus.DENIED;
+  const denyStr =
+  messagingDenied && calendarDenied ? "to both access your calendar and send you notifications" :
+  messagingDenied ? "to send you notifications" :
+  calendarDenied ? "to access your calendar" : "";
+  if (denyStr) {
+    Alert.alert(
+      "Well, that's awkward...",
+      `Gathr needs permission ${denyStr} in order to work properly! You will not be able to receive real-time event updates if not granted. Please grant access in Settings.`,
+      [
+        { text: "Open Settings", onPress: () => { Linking.openSettings(); }, style: "default" },
+        { text: "Cancel", style: "cancel" },
+      ],
+    );
+    return false;
+  } else {
+    return true;
+  }
+};
+
 

@@ -1,4 +1,4 @@
-import { View, Text, RefreshControl, Animated, useWindowDimensions, Pressable, TouchableOpacity, LayoutAnimation, Alert } from "react-native";
+import { View, Text, RefreshControl, Animated, useWindowDimensions, Pressable, TouchableOpacity, LayoutAnimation, Alert, Linking } from "react-native";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Easing } from "react-native-reanimated";
 import { Zoomable } from "@likashefqet/react-native-image-zoom";
@@ -9,20 +9,20 @@ import { Image } from "expo-image";
 import { ViewToken } from "react-native";
 import { FlatList } from "react-native-gesture-handler";
 import * as Haptics from "expo-haptics";
-import messaging from "@react-native-firebase/messaging";
 import * as WebBrowser from "expo-web-browser";
 
 import { FixedSafeAreaView } from "@/components/fixedSafeAreaView";
 import BasePost from "@/components/post/basePost";
 import { BasePostExternalProps, FeedFilterChoice, OrgProps, ZoomImageProps } from "@/utils/interfaces";
-import { GathrPostLoader } from "@/utils/api/feed";
+import { GathrPostLoader, goToBasePost } from "@/utils/api/feed";
 import { Spinner } from "@/components/progress";
 import { useGlobalContext } from "@/app/_layout";
 import { backgroundToActiveOrUnknown, showTutorialMessage } from "@/utils/helpers";
-import { FEED_IMAGE_MAX_ASPECT_RATIO } from "@/utils/constants";
+import { feedConstants } from "@/utils/constants";
 import { InstagramProfileCache } from "@/utils/cache";
 import { joinLeaveOrg } from "@/utils/api/user";
 import { useIsFocused } from "@react-navigation/native";
+import { GlobalData } from "@/utils/globalData";
 
 const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
@@ -65,6 +65,10 @@ const HomeView: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHo
   const postLoader = useRef(new GathrPostLoader({ filterType: filterTypeState, filterKey: filterKeyState }, user.email, user.following, user.tags)).current;
 
   const loadPosts = async () => { // load posts and then set state to the loaded posts
+    if (orgProps.injectedPost) { // single post view
+      setPostPropsList([JSON.parse(orgProps.injectedPost)]);
+      return;
+    }
     if (postLoader.isLoading || postLoader.noMoreLeft) return;
     setIsPostsLoading(true);
     await postLoader.getPosts();
@@ -97,7 +101,11 @@ const HomeView: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHo
 
   const handleZoomDismiss = () => { // zoom out
     if (!zoomImageData?.imageSource?.height || !zoomImageData.imageSource.width) return;
-    const aspectRatio = Math.min(zoomImageData.imageSource.height / zoomImageData.imageSource.width, FEED_IMAGE_MAX_ASPECT_RATIO);
+    const actualAspectRatio = zoomImageData.imageSource.height / zoomImageData.imageSource.width;
+    let ratioScale = 1;
+    if (actualAspectRatio > feedConstants.IMAGE_MAX_ASPECT_RATIO) {
+      ratioScale = feedConstants.IMAGE_MAX_ASPECT_RATIO / actualAspectRatio;
+    }
     Animated.parallel([
       Animated.timing(positionAnim, {
         toValue: { x: zoomImageData.startX, y: zoomImageData.startY },
@@ -112,7 +120,7 @@ const HomeView: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHo
         useNativeDriver: false,
       }),
       Animated.timing(heightAnim, {
-        toValue: zoomImageData.size * aspectRatio,
+        toValue: zoomImageData.size * actualAspectRatio * ratioScale,
         duration: animationDuration,
         easing: Easing.out(Easing.exp),
         useNativeDriver: false,
@@ -149,15 +157,19 @@ const HomeView: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHo
   useEffect(() => { // zoom in image
     if (!zoomImageData?.imageSource?.height || !zoomImageData.imageSource.width) return;
     // clamp image aspect ratio so images that are too tall don't take up entire screen
-    const aspectRatio = Math.min(zoomImageData.imageSource.height / zoomImageData.imageSource.width, FEED_IMAGE_MAX_ASPECT_RATIO);
+    const actualAspectRatio = zoomImageData.imageSource.height / zoomImageData.imageSource.width;
+    let ratioScale = 1;
+    if (actualAspectRatio > feedConstants.IMAGE_MAX_ASPECT_RATIO) {
+      ratioScale = feedConstants.IMAGE_MAX_ASPECT_RATIO / actualAspectRatio;
+    }
     positionAnim.setValue({ x: zoomImageData.startX, y: zoomImageData.startY });
     widthAnim.setValue(zoomImageData.size);
-    heightAnim.setValue(zoomImageData.size * aspectRatio)
-    fadeAnim.setValue(0);
+    heightAnim.setValue(zoomImageData.size * actualAspectRatio * ratioScale);
+    fadeAnim.setValue(0);//fadeAnim.setValue(0);
 
     Animated.parallel([
       Animated.timing(positionAnim, {
-        toValue: { x: 0, y: height / 2 - (zoomImageData.size + 16) * aspectRatio / 2 },
+        toValue: { x: 0, y: height / 2 - (zoomImageData.size + 16) * actualAspectRatio * ratioScale / 2 },
         duration: animationDuration,
         easing: Easing.out(Easing.exp),
         useNativeDriver: false,
@@ -169,7 +181,7 @@ const HomeView: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHo
         useNativeDriver: false,
       }),
       Animated.timing(heightAnim, {
-        toValue: (zoomImageData.size + 16) * aspectRatio,
+        toValue: (zoomImageData.size + 16) * actualAspectRatio * ratioScale,
         duration: animationDuration,
         easing: Easing.out(Easing.exp),
         useNativeDriver: false,
@@ -183,19 +195,18 @@ const HomeView: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHo
     ]).start();
   }, [zoomImageData]);
 
-  useEffect(() => {
-    messaging().requestPermission();
-  }, []);
-
   useEffect(() => { // deep link handling
-    if (backgroundToActiveOrUnknown(appStates) && params.formId) {
-      router.dismissTo("home");
-      WebBrowser.openBrowserAsync(`https://docs.google.com/forms/d/${params.formId}/viewform?entry.0=${user.name}&entry.1=${user.email}`);
+    if (backgroundToActiveOrUnknown(appStates)) {
+      if (params.formId) {
+        router.dismissTo("home");
+        WebBrowser.openBrowserAsync(`https://docs.google.com/forms/d/${params.formId}/viewform?entry.0=${user.name}&entry.1=${user.email}`);
+      } else if (params.post) {
+        goToBasePost(params.post as string, user.email);
+      }
     }
   }, [appStates]);
 
   useEffect(() => {
-    // if the user changes rsvp in calendar tab it needs to be reflected here
     if (!isFocused || postLoader.postPropsList.length === 0) return;
     postLoader.propagateAttendanceCache().then(() => {
       setPostPropsList(postLoader.postPropsList);
@@ -335,6 +346,7 @@ const HomeView: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHo
       <View className="relative flex-1">
         <FlatList
           style={{ paddingTop: orgDescriptionHeight + 16 }} // if in "_org" filter, need extra padding at top since description is absolutely positioned
+          contentContainerStyle={{ paddingBottom: orgDescriptionHeight }}
           className="bg-appBackground"
           showsVerticalScrollIndicator={false}
           data={postPropsList}
@@ -388,12 +400,18 @@ const HomeView: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHo
             className="absolute w-full left-0 bg-appBackground2"
             style={{ top: isOrgDescriptionHidden ? -orgDescriptionHeight : 0 }}
           >
-            <Text className="text-appPrimary font-light mx-4 mb-3">{orgProps.description}</Text>
+            <Text className="text-appPrimary font-light mx-4 mb-1">{orgProps.description}</Text>
+            <Text className="font-bold text-appSecondary mx-4 mb-3" onPress={() => {
+              InstagramProfileCache.getProfileById(filterKey).then((cacheItem) => {
+                if (cacheItem === null) return;
+                Linking.openURL(`mailto:${cacheItem.mostRecentAdmin}?subject=${cacheItem.username} - Reaching Out`);
+              })
+            }}>Contact</Text>
           </View>
         }
       </View>
       {/* Show zoomable image if present */}
-      {zoomImageData && (
+      {zoomImageData && zoomImageData.imageSource && (
         <>
           <Animated.View
             className="absolute bg-appBackground w-screen h-screen z-10"
@@ -417,7 +435,12 @@ const HomeView: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHo
                   height: heightAnim,
                 }}
               >
-                <Image source={zoomImageData.imageSource} style={{ width: "100%", height: "100%" }} />
+                <Image
+                  contentFit="contain"
+                  className="rounded-md"
+                  style={{ width: "100%", height: "100%" }}
+                  source={zoomImageData.imageSource}
+                />
               </Animated.View>
             </Zoomable>
           </Pressable>

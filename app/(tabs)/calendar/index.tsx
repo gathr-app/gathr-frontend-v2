@@ -1,22 +1,24 @@
 import { useIsFocused } from "@react-navigation/native";
 import { Icon } from "@rneui/themed";
-import { AttendeeStatus, deleteEventAsync, Event, getAttendeesForEventAsync, getCalendarPermissionsAsync, getDefaultCalendarAsync, getEventsAsync, openEventInCalendarAsync, PermissionStatus, requestCalendarPermissionsAsync } from "expo-calendar";
+import { openEventInCalendarAsync } from "expo-calendar";
 import * as Haptics from "expo-haptics";
 import { Image } from "expo-image";
 import { useRouter } from "expo-router";
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { Alert, FlatList, LayoutAnimation, Linking, Platform, RefreshControl, Text, TouchableOpacity, View, ViewToken } from "react-native";
+import { Alert, RefreshControl, Text, TouchableOpacity, View, ViewToken } from "react-native";
 import Animated, {
   LinearTransition,
 } from "react-native-reanimated";
+
+import { useGlobalContext } from "@/app/_layout";
 import { FixedSafeAreaView } from "@/components/fixedSafeAreaView";
 import { Spinner } from "@/components/progress";
 import { UpcomingEventPostLoader } from "@/utils/api/feed";
-import { AttendanceCache } from "@/utils/cache";
-import { backgroundToActiveOrUnknown, createEventFromGathrPostData, findEventInCalendar, formatDateRangeLocal } from "@/utils/helpers";
-import { AttendanceStatus, BasePostExternalProps, ExtendedPermissionStatus } from "@/utils/interfaces";
-import { useGlobalContext } from "../_layout";
 import { addEvent } from "@/utils/api/user";
+import { AttendanceCache } from "@/utils/cache";
+import { backgroundToActiveOrUnknown, findEventInCalendar, formatDateRangeLocal } from "@/utils/helpers";
+import { AttendanceStatus, BasePostExternalProps } from "@/utils/interfaces";
+import { GlobalData } from "@/utils/globalData";
 
 
 const tailwindConfig = require("@/tailwind.config");
@@ -24,9 +26,9 @@ const { colors } = tailwindConfig.theme.extend;
 
 // [status, display text] mapping
 const attendanceStatuses: [AttendanceStatus, string][] = [
-  ["accepted", "Going"],
-  ["declined", "Not Going"],
+  ["accepted", "Attending"],
   ["tentative", "Maybe"],
+  ["declined", "Not Attending"],
 ];
 
 // interface to determine the dimensions and position of expanding view that appears when calendar item clicked
@@ -50,28 +52,8 @@ const Calendar = () => {
   }, []);
 
   const loadMorePosts = async () => {
-    // load more events from azure, pagination handled internally
     await UpcomingEventPostLoader.getPosts();
     setPostProps(UpcomingEventPostLoader.postPropsList);
-  };
-
-  const checkPermissionsAndProceed = async () => {
-    let permissionResponse = await getCalendarPermissionsAsync();
-    if (permissionResponse.status === PermissionStatus.UNDETERMINED) {
-      permissionResponse = await requestCalendarPermissionsAsync();
-    }
-    if (permissionResponse.granted) {
-      loadMorePosts();
-    } else {
-      Alert.alert(
-        "Well, that's awkward...",
-        "Gathr needs access to your calendar to connect you to events and organizations! Please grant access in Settings.",
-        [
-          { text: "Open Settings", onPress: () => { Linking.openSettings(); }, style: "default" },
-          { text: "Cancel", onPress: () => { router.dismissTo("home"); }, style: "cancel" },
-        ],
-      );
-    }
   };
 
   const acceptOrTentativeEvent = async (index: number, attendanceStatus: AttendanceStatus) => {
@@ -95,7 +77,7 @@ const Calendar = () => {
   // also, re-check permissions on focus from another tab
   useEffect(() => {
     if (isFocused && backgroundToActiveOrUnknown(appStates)) {
-      checkPermissionsAndProceed();
+      loadMorePosts();
     }
   }, [isFocused, appStates]);
 
@@ -145,30 +127,46 @@ const Calendar = () => {
                   source={item.profileCache.profilePicUrl}
                   style={{ width: 35, height: 35 }}
                 />
-                <View className="flex-1">
-                  <TouchableOpacity onPress={async () => {
-                    if (now.current.getTime() > item.gathrPostData.startDate) {
-                      Alert.alert(
-                        "",
-                        "This event has expired.",
-                        [{ text: "Got It", style: "cancel" }],
-                        { cancelable: true },
-                      );
-                      return;
-                    }
-                    const evt = await findEventInCalendar(item.gathrPostData);
-                    if (evt === null) return;
-                    await openEventInCalendarAsync({ id: evt.id });
+                <View>
+                  <TouchableOpacity onPress={() => {
+                    router.push({
+                      pathname: "/calendar/orgPage",
+                      params: {
+                        filterType: "_org",
+                        filterKey: item.gathrPostData.igUserId,
+                        username: item.profileCache.username,
+                        description: item.profileCache.bio,
+                        pfpUrl: item.profileCache.profilePicUrl ? encodeURI(item.profileCache.profilePicUrl) : item.profileCache.profilePicUrl,
+                        memberCount: item.profileCache.memberCount,
+                        injectedPost: encodeURIComponent(JSON.stringify(item)),
+                      }
+                    });
                   }}>
-                    <View className="flex-row justify-between items-baseline mb-[-2]">
-                      <Text className="text-appPrimary text-lg font-semibold">{`${item.profileCache.name} - ${item.gathrPostData.title}`}</Text>
-                      <Icon
-                        className="mr-2"
-                        color={colors.appPrimary}
-                        name="arrow-forward-ios"
-                        size={20}
-                        type="material"
-                      />
+                    <View className="flex-row items-center">
+                      <View className="w-5/6">
+                        <Text className="text-appPrimary text-lg font-semibold text-wrap">{`${item.profileCache.name} - ${item.gathrPostData.title}`}</Text>
+                      </View>
+                      <TouchableOpacity className="flex-row pr-2 pl-1 py-1" onPress={async () => {
+                        if (now.current.getTime() > item.gathrPostData.startDate) {
+                          Alert.alert(
+                            "",
+                            "This event has expired.",
+                            [{ text: "Got It", style: "cancel" }],
+                            { cancelable: true },
+                          );
+                          return;
+                        }
+                        const evt = await findEventInCalendar(item.gathrPostData);
+                        if (evt === null) return;
+                        await openEventInCalendarAsync({ id: evt.id });
+                      }}>
+                        <Icon
+                          color={colors.appPrimary}
+                          name="calendar-month"
+                          size={25}
+                          type="material"
+                        />
+                      </TouchableOpacity>
                     </View>
                     <Text className="text-appSecondary italic font-light">{item.gathrPostData.location}</Text>
                     <Text className="text-appSecondary font-light mb-2">{formatDateRangeLocal(item.gathrPostData.startDate, item.gathrPostData.endDate)}</Text>

@@ -6,10 +6,7 @@ import { Icon } from "@rneui/themed";
 
 export const TabIcon: React.FC<{ iconName: string; color: string }> = ({ iconName, color }) => {
   return (
-    <View className="flex-1 w-full items-center justify-center" onStartShouldSetResponder={() => {
-      Haptics.selectionAsync();
-      return false;
-    }}>
+    <View className="flex-1 w-full items-center justify-center">
       <Icon
         color={color}
         name={iconName}

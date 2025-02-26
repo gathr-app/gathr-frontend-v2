@@ -1,15 +1,12 @@
-import React from "react"
 import auth from "@react-native-firebase/auth";
-import { useRouter, Router } from "expo-router";
 import { GoogleSignin } from '@react-native-google-signin/google-signin';
+import React, { useEffect } from "react";
 
 import { useGlobalContext } from "@/app/_layout";
-import { GlobalData } from "@/utils/globalData";
 import { handleError } from "@/utils/helpers";
 import { IsLoggedIn, UserProps } from "@/utils/interfaces";
-import { StackAnimationTypes } from "react-native-screens";
-import PossiblyDisabledButton from "./PossiblyDisabledButton";
 import { setUserFromAuthUser } from "@/utils/user";
+import PossiblyDisabledButton from "./PossiblyDisabledButton";
 
 const buttonTexts = [
   "Continue",
@@ -24,10 +21,15 @@ const domains = [
 
 const GoogleSignIn: React.FC<{ textIdx: number | null }> = ({ textIdx }) => {
 
-  const { setIsLoggedIn, setUser, setNavigationAnimation } = useGlobalContext();
-  const router = useRouter();
+  const { setIsLoggedIn, user, setUser } = useGlobalContext();
 
-  const onGoogleButtonPress: (setIsLoggedIn: React.Dispatch<React.SetStateAction<IsLoggedIn>>, setUser: React.Dispatch<React.SetStateAction<UserProps>>, setNavigationAnimation: React.Dispatch<React.SetStateAction<StackAnimationTypes>>, router: Router) => Promise<void> = async (setIsLoggedIn, setUser, setNavigationAnimation, router) => {
+  useEffect(() => {
+    if (auth().currentUser && user.email) { // wait for user state update to reflect
+      setIsLoggedIn("yes");
+    }
+  }, [user])
+
+  const onGoogleButtonPress: (setIsLoggedIn: React.Dispatch<React.SetStateAction<IsLoggedIn>>, setUser: React.Dispatch<React.SetStateAction<UserProps>>) => Promise<void> = async (setIsLoggedIn, setUser) => {
     try {
       GoogleSignin.configure({
         hostedDomain: domains[textIdx!],
@@ -47,9 +49,7 @@ const GoogleSignIn: React.FC<{ textIdx: number | null }> = ({ textIdx }) => {
         throw new Error("Failed to retrieve user details");
       }
       await setUserFromAuthUser(currentUser, setUser);
-      // bypass azure auth in review mode, this will cause errors in calendar functionality but we simply hide them lol
-      setIsLoggedIn(GlobalData.isReview ? "yes" : "partial");
-      await new Promise((res) => setTimeout(res, 2000)); // persist the spinner a bit longer to prevent bug by click spam
+      await new Promise((res) => setTimeout(res, 3000)); // persist the spinner a bit longer to prevent bug by click spam
     } catch (error) {
       handleError(error);
     }
@@ -57,7 +57,7 @@ const GoogleSignIn: React.FC<{ textIdx: number | null }> = ({ textIdx }) => {
 
   return (
     <PossiblyDisabledButton className="w-4/5 h-12 mx-auto items-center justify-center" text={buttonTexts[textIdx === null ? 0 : textIdx + 1]} disabled={textIdx === null} action={async () => {
-      await onGoogleButtonPress(setIsLoggedIn, setUser, setNavigationAnimation, router);
+      await onGoogleButtonPress(setIsLoggedIn, setUser);
     }} />
   );
 };

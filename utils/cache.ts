@@ -11,6 +11,10 @@ export class InstagramProfileCache {
     this.userEmail = email;
   };
 
+  static clear() {
+    this.cache = {};
+  }
+
   static async getProfileById(igId: string, forceRefresh: boolean = false): Promise<IgProfileCacheItem | null> {
     try {
       if (this.userEmail === null) throw new Error("Email not initialized");
