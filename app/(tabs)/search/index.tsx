@@ -10,6 +10,7 @@ import { FixedSafeAreaView } from "@/components/fixedSafeAreaView";
 import { getCategoryImage } from "@/utils/helpers";
 import { SearchManager } from "@/utils/api/search";
 import { IgProfileCacheItem } from "@/utils/interfaces";
+import { useGlobalContext } from "@/app/_layout";
 
 const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
@@ -102,7 +103,7 @@ const SearchFocused: React.FC<{ isFocused: boolean, setIsFocused: React.Dispatch
 
   useEffect(() => { // fetch org list when search query changes
     if (searchQuery) {
-      SearchManager.fetchOrgs(searchQuery).then((results) => {
+      SearchManager.fetchOrgsByQuery(searchQuery).then((results) => {
         setSearchResults(results);
       });
     } else {

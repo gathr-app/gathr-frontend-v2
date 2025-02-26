@@ -190,14 +190,19 @@ export const requestAllPermissionsAskRedirectIfDeclined = async () => {
   messagingDenied ? "to send you notifications" :
   calendarDenied ? "to access your calendar" : "";
   if (denyStr) {
-    Alert.alert(
-      "Well, that's awkward...",
-      `Gathr needs permission ${denyStr} in order to work properly! You will not be able to receive real-time event updates if not granted. Please grant access in Settings.`,
-      [
-        { text: "Open Settings", onPress: () => { Linking.openSettings(); }, style: "default" },
-        { text: "Cancel", style: "cancel" },
-      ],
-    );
+    await new Promise<void>((res) => {
+      Alert.alert(
+        "Well, that's awkward...",
+        `Gathr needs permission ${denyStr} in order to work properly! You will not be able to receive real-time event updates if not granted. Please grant access in Settings.`,
+        [
+          { text: "Open Settings", onPress: () => {
+            Linking.openSettings();
+            res();
+          }, style: "default" },
+          { text: "Cancel", onPress: () => { res(); }, style: "cancel" },
+        ],
+      );
+    });
     return false;
   } else {
     return true;

@@ -1,7 +1,7 @@
 import { View, Text, LayoutAnimation, TouchableOpacity, useWindowDimensions, Pressable } from "react-native";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "@rneui/themed";
-import { useRouter } from "expo-router";
+import { usePathname, useRouter } from "expo-router";
 import { Image, ImageSource } from "expo-image";
 import * as Haptics from "expo-haptics";
 import { Notifier, NotifierComponents } from "react-native-notifier";
@@ -70,6 +70,7 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, pro
   const router = useRouter();
   const isExpired = useRef(new Date().getTime() > gathrPostData.endDate);
   const isFocused = useIsFocused();
+  const pathname = usePathname();
   
   useEffect(() => {
     Promise.all(gathrPostData.imageUrls.map(async (imgUrl) => await Image.loadAsync(imgUrl))).then((imgSources) => { imgSourcesRef.current = imgSources; })
@@ -180,7 +181,7 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, pro
           className="absolute top-0 left-0 flex-row ml-1 mt-1 items-center self-start rounded-full p-1 bg-appBackground2/40"
           onPress={() => {
             router.push({
-              pathname: "home/orgPage",
+              pathname: `/${pathname.split("/")[1]}/orgPage`,
               params: {
                 filterType: "_org",
                 filterKey: gathrPostData.igUserId,
@@ -298,7 +299,7 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, pro
                   className="rounded-full bg-appForeground/70 p-1 m-[2]"
                   onPress={() => {
                     router.push({
-                      pathname: "home/orgPage",
+                      pathname: `/${pathname.split("/")[1]}/orgPage`,
                       params: {
                         filterType: "_interest",
                         filterKey: tags[idx],

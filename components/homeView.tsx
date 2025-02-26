@@ -19,7 +19,7 @@ import { Spinner } from "@/components/progress";
 import { useGlobalContext } from "@/app/_layout";
 import { backgroundToActiveOrUnknown, showTutorialMessage } from "@/utils/helpers";
 import { feedConstants } from "@/utils/constants";
-import { InstagramProfileCache } from "@/utils/cache";
+import { AttendanceCache, InstagramProfileCache } from "@/utils/cache";
 import { joinLeaveOrg } from "@/utils/api/user";
 import { useIsFocused } from "@react-navigation/native";
 import { GlobalData } from "@/utils/globalData";
@@ -148,10 +148,6 @@ const HomeView: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHo
       if (!profile) return;
       setIsJoined(profile.isMember);
     });
-    
-    setTimeout(() => {
-      showTutorialMessage("firstHomeLoad", "You can browse upcoming events on this page. Use the Calendar Button on each event to receive updates about it!", "Welcome to Gathr!");
-    }, 2000);
   }, []);
 
   useEffect(() => { // zoom in image
@@ -194,17 +190,6 @@ const HomeView: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHo
       }),
     ]).start();
   }, [zoomImageData]);
-
-  useEffect(() => { // deep link handling
-    if (backgroundToActiveOrUnknown(appStates)) {
-      if (params.formId) {
-        router.dismissTo("home");
-        WebBrowser.openBrowserAsync(`https://docs.google.com/forms/d/${params.formId}/viewform?entry.0=${user.name}&entry.1=${user.email}`);
-      } else if (params.post) {
-        goToBasePost(params.post as string, user.email);
-      }
-    }
-  }, [appStates]);
 
   useEffect(() => {
     if (!isFocused || postLoader.postPropsList.length === 0) return;

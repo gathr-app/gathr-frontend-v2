@@ -1,10 +1,10 @@
 import React, { useEffect } from "react";
-import { Tabs } from "expo-router";
+import { Tabs, usePathname } from "expo-router";
 import * as Haptics from "expo-haptics";
 
 import { TabIcon } from "@/components/tabs";
 import { useGlobalContext } from "../_layout";
-import { requestAllPermissionsAskRedirectIfDeclined } from "@/utils/helpers";
+import { requestAllPermissionsAskRedirectIfDeclined, showTutorialMessage } from "@/utils/helpers";
 import { IgPostLoader } from "@/utils/api/instagram";
 import { UpcomingEventPostLoader } from "@/utils/api/feed";
 import { JoinedOrgLoader } from "@/utils/api/org";
@@ -25,9 +25,18 @@ const tabs = [
 const TabLayout = () => {
 
   const { isCreateOptionHidden } = useGlobalContext();
+  const pathname = usePathname();
+
+  const pathLoadHelperAlerts = () => {
+    if (pathname.includes("/home")) {
+      showTutorialMessage("firstHomeLoad", "You can browse upcoming events on this page. Use the Calendar Button on each event to receive updates about it!", "Welcome to Gathr!");
+    }
+  };
 
   useEffect(() => {
-    requestAllPermissionsAskRedirectIfDeclined();
+    requestAllPermissionsAskRedirectIfDeclined().then(() => {
+      pathLoadHelperAlerts;
+    });
     return () => {
       IgPostLoader.resetPosts();
       UpcomingEventPostLoader.reset();
@@ -56,7 +65,7 @@ const TabLayout = () => {
         screenListeners={{
           tabPress: () => {
             Haptics.selectionAsync();
-            requestAllPermissionsAskRedirectIfDeclined();
+            pathLoadHelperAlerts();
           }
         }}
       >

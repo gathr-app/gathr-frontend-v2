@@ -18,7 +18,7 @@ import { IgPostLoader, unlinkInstagram } from "@/utils/api/instagram";
 import { Spinner } from "@/components/progress";
 import InstagramPost from "@/components/instagram";
 import { setUserFromAuthUser } from "@/utils/user";
-import { backgroundToActiveOrUnknown, showAlert } from "@/utils/helpers";
+import { backgroundToActiveOrUnknown, showAlert, showTutorialMessage } from "@/utils/helpers";
 import { InstagramMemberListCache, InstagramProfileCache } from "@/utils/cache";
 
 const tailwindConfig = require("@/tailwind.config");
@@ -44,6 +44,7 @@ const Create = () => {
     await IgPostLoader.getPosts();
     setPostData(IgPostLoader.postData);
     alterState && setIsIgFetchLoading(false);
+    showTutorialMessage("firstCreateLoad", "People who join your organization on Gathr will receive notifications whenever you create, update, or cancel an event. Additionally, people who RSVP to an event will receive automatic calendar reminders to attend.", "Create an Event!");
   };
 
   useEffect(() => {
@@ -84,6 +85,9 @@ const Create = () => {
       // }
       // showAlert(message, "success");
       GlobalData.writePostFlag = null;
+      setTimeout(() => {
+        showTutorialMessage("firstPostCreate", "You can click the event again to update, cancel, or view RSVP data.");
+      }, 2000);
     } else if (GlobalData.notifPressCode !== null) { // else if opening from notification create post
       if (user.igUserId === null || user.igToken === null) return;
       setIsIgFetchLoading(true);

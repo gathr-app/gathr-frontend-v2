@@ -108,10 +108,14 @@ const Settings = () => {
 
   const [isIgCreateNotifEnabled, setIsIgCreateNotifEnabled] = useState(true);
   const [isAdditionalReminderDisabled, setIsAdditionalReminderDisabled] = useState(true);
+  const [lightMode, setLightMode] = useState(false);
 
   useEffect(() => {
     AsyncStorage.getItem("pref_additionalReminderDisabled", (_, additionalReminderDisabled) => {
       setIsAdditionalReminderDisabled(additionalReminderDisabled === "true");
+    });
+    AsyncStorage.getItem("pref_lightMode", (_, lightMode_) => {
+      setLightMode(lightMode_ === "true");
     });
     auth().currentUser?.getIdTokenResult().then((res) => {
       // "claims.in" means "instagram post notifications not allowed" (the param is named "in" due to the 1000b firebase claims limit)
@@ -221,6 +225,16 @@ const Settings = () => {
               }}
             />
           }
+          <SettingsToggleItem
+            text="Dark Mode"
+            icon={lightMode ? "light-mode" : "dark-mode"}
+            isSelected={!lightMode}
+            onPress={async () => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Rigid);
+              setLightMode(!lightMode);
+              await AsyncStorage.setItem("pref_lightMode", String(!lightMode));
+            }}
+          />
         </SettingsGroup>
         <SettingsGroup heading="Organization">
           <SettingsToggleItem

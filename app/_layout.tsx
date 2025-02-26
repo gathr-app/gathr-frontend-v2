@@ -22,6 +22,7 @@ import { getFirestore } from "@react-native-firebase/firestore";
 import { deleteEventAsync, getCalendarPermissionsAsync } from "expo-calendar";
 import { AppState, AppStateStatus } from "react-native";
 import "../global.css";
+import { SearchManager } from "@/utils/api/search";
 
 const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
@@ -130,6 +131,7 @@ const RootLayout: React.FC = () => {
       InstagramProfileCache.setEmail(user.email);
       JoinedOrgLoader.setEmail(user.email);
       UpcomingEventPostLoader.setEmail(user.email);
+      SearchManager.setEmail(user.email);
       const uid = auth().currentUser!.uid!;
       getFirestore().collection("users").doc(uid).get().then((doc) => {
         // if user had uninstalled app, we need to check from server whether onboarded
