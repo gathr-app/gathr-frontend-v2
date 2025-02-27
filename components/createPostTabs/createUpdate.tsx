@@ -121,16 +121,6 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean }> = ({ textInput
             />
           </View>
         </View>
-        <View className="flex-row items-center justify-between px-4 mb-4">
-          <Text className="text-appPrimary text-lg mr-3">Location TBD?</Text>
-          <Switch
-            value={location === "TBD"}
-            onChange={() => {
-              setLocation(location === "TBD" ? "" : "TBD");
-            }}
-            trackColor={{true: colors.appForeground, false: colors.appBackground2}}
-          />
-        </View>
         {gathrPostData !== null &&
           <View className="px-4 mb-3">
             <Text className="text-appPrimary text-lg mb-1">Update Message:</Text>
