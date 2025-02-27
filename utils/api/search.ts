@@ -88,11 +88,27 @@ export class SearchManager {
     if (this.email === null) {
       throw new Error("Null email");
     }
+
+    console.log("Email: ", this.email)
+
+    tagFilter = tagFilter.trim().toLowerCase();
+    console.log("Normalized tagFilter:", tagFilter);
+
+    if (!tagFilter) {
+      throw new Error("Tag filter cannot be an empty string.");
+  }
+
     if (!this.resultsByFilter.hasOwnProperty(tagFilter)) {
+      console.log(`Creating new paginator for filter: ${tagFilter}`);
       this.resultsByFilter[tagFilter] = new SearchPaginator(tagFilter, this.email);
+    }else{
+      console.log(`Using existing paginator for filter: ${tagFilter}`);
+
     }
     const paginator = this.resultsByFilter[tagFilter];
     await paginator.fetchOrgs();
+
+    console.log("Search results after fetch:", paginator.searchResults);
     return paginator.searchResults;
   };
 

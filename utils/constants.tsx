@@ -140,21 +140,22 @@ export const tags = [
 
 export const categories = [
   "Culture",
-  "Faith",
+  "Tech",
   "Business",
   "Engineering",
   "Visual Art",
+  "Faith and Spirituality",
   "Music",
   "Medical Science",
   "Literature",
   "Performing Arts",
   "Communications",
-  "Law and Government",
-  "Gaming",
-  "Advertisement",
-  "Academic Development",
+  "Law, Government, and Politics",
+  "Hobbies and Recreation",
+  "Advertising and Communications",
+  "Academic and Professional",
   "Volunteer",
-  "Environment"
+  "Environment and Sustainability"
 ];
 
 export const displayCategories = [
@@ -163,19 +164,19 @@ export const displayCategories = [
   { id: 3, name: "Business", fileName: "business" },
   { id: 4, name: "Engineering", fileName: "engineering" },
   { id: 5, name: "Visual Art", fileName: "visual_arts" },
-  { id: 6, name: "Faith", fileName: "faith" },
+  { id: 6, name: "Faith and\nSpirituality", fileName: "faith" },
   { id: 7, name: "Music", fileName: "music" },
-  { id: 8, name: "Sports", fileName: "sports" },
+  { id: 8, name: "Sports and Fitness", fileName: "sports" },
   { id: 9, name: "Medical Sciences", fileName: "medical" },
   { id: 10, name: "Literature", fileName: "literature" },
   { id: 11, name: "Performing Arts", fileName: "performing_arts" },
   { id: 12, name: "Communications", fileName: "communications" },
-  { id: 13, name: "Law and\nGovernment", fileName: "law_and_government" },
-  { id: 14, name: "Gaming", fileName: "gaming" },
-  { id: 15, name: "Advertisement", fileName: "advertising" },
-  { id: 16, name: "Academic\nDevelopment", fileName: "academic_dev" },
+  { id: 13, name: "Law,\nGovernment, and\nPolitics", fileName: "law_and_government" },
+  { id: 14, name: "Hobbies and\nRecreation", fileName: "gaming" },
+  { id: 15, name: "Advertising and\nCommunications", fileName: "advertising" },
+  { id: 16, name: "Academic and\nProfessional", fileName: "academic_dev" },
   { id: 17, name: "Volunteer", fileName: "volunteer" },
-  { id: 18, name: "Environment", fileName: "environment" }
+  { id: 18, name: "Environment and\nSustainability", fileName: "environment" }
 ];
 
 export const feedConstants = {
