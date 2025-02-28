@@ -1,6 +1,6 @@
-import { FieldPath, FieldValue, FirebaseFirestoreTypes, getFirestore } from "@react-native-firebase/firestore";
-import { AttendanceItem, AttendanceStatus, IgGathrPostData, IgProfileCacheItem, ShowedUpItem } from "./interfaces";
+import { FirebaseFirestoreTypes, getFirestore } from "@react-native-firebase/firestore";
 import { attendanceStatusFromAttendanceItem, handleError } from "./helpers";
+import { AttendanceItem, AttendanceStatus, IgProfileCacheItem } from "./interfaces";
 
 export class InstagramProfileCache {
   static cache: { [key: string]: IgProfileCacheItem } = {}
@@ -138,7 +138,7 @@ export class InstagramMemberListCache {
   static cache: Record<string, string[]> = {};
   static igId: string | null = null;
 
-  static setIgId(igId: string) {
+  static setCredentials(igId: string) {
     this.igId = igId;
   };
 
@@ -161,7 +161,6 @@ export class InstagramMemberListCache {
 export class AttendanceCache {
   private static firestore = getFirestore();
   static attendances: { [key: string]: AttendanceItem } = {};
-  static showedUp: { [key: string]: ShowedUpItem[] } = {};
 
   static fetchAttendanceItem = async (id: string, forceRefresh?: boolean) => {
     if (!forceRefresh && this.attendances.hasOwnProperty(id)) {
@@ -173,7 +172,7 @@ export class AttendanceCache {
     const attendanceItem = data as AttendanceItem;
     this.attendances[id] = attendanceItem;
     return attendanceItem;
-  }
+  };
 
   static getAttendanceStatusForEmail = async (id: string, email: string, forceRefresh?: boolean): Promise<AttendanceStatus | null> => {
     try {
@@ -182,7 +181,7 @@ export class AttendanceCache {
     } catch {
       return null;
     }
-  }
+  };
 
   static setAttendanceCacheForEmail = async (id: string, email: string, newStatus: AttendanceStatus) => {
     const attendanceStatus = await this.getAttendanceStatusForEmail(id, email);
@@ -193,35 +192,5 @@ export class AttendanceCache {
       this.attendances[id][attendanceStatus] = this.attendances[id][attendanceStatus].filter((item) => item !== email);
     }
     this.attendances[id][newStatus].push(email);
-  }
-
-  static getShowedUp = async (formId: string, forceRefresh?: boolean): Promise<ShowedUpItem[] | null> => {
-    try {
-      if (!forceRefresh && this.showedUp.hasOwnProperty(formId)) {
-        return this.showedUp[formId];
-      }
-      const snapshot = await this.firestore
-        .collection("formResponses")
-        .where("formId", "==", formId)
-        .orderBy("createdAt", "desc")
-        .get();
-      const resp: ShowedUpItem[] = snapshot.docs.map((doc) => {
-        const data = doc.data();
-        const formData: ShowedUpItem = {
-          email: data.email,
-          timestamp: data.createdAt,
-          name: data.name,
-        };
-        if (data.additionalData) {
-          formData.additionalData = data.additionalData;
-        }
-        return formData;
-      });
-      this.showedUp[formId] = resp;
-      return resp;
-    } catch (error) {
-      handleError(error);
-      return null;
-    }
-   }
+  };
 };

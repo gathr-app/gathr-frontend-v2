@@ -190,3 +190,13 @@ export interface ShowedUpItem {
   name: string,
   additionalData?: Record<string, string | string[]>
 }
+
+export interface AttendancePerson {
+  attendanceStatus: AttendanceStatus;
+  email: string;
+  name: string;
+  isMember: boolean;
+  showedUp: boolean;
+  showedUpTime: Date | null;
+  additionalData: Record<string, string | string[]>;
+}

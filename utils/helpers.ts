@@ -209,4 +209,53 @@ export const requestAllPermissionsAskRedirectIfDeclined = async () => {
   }
 };
 
+export const getRecentSemesters = (n: number): string[] => {
+  const today = new Date();
+  const semesters: string[] = [];
+  let year = today.getFullYear();
+  let currentSemester: string;
+
+  if (today >= new Date(year, 7, 11)) {
+    currentSemester = `FA ${year % 100}`;
+  } else if (today >= new Date(year, 4, 6)) {
+    currentSemester = `SM ${year % 100}`;
+  } else {
+    currentSemester = `SP ${year % 100}`;
+  }
+
+  for (let i = 0; i < n; i++) {
+    semesters.push(currentSemester);
+
+    if (currentSemester.startsWith("FA")) {
+      currentSemester = `SM ${year % 100}`;
+    } else if (currentSemester.startsWith("SM")) {
+      currentSemester = `SP ${year % 100}`;
+    } else {
+      year--;
+      currentSemester = `FA ${year % 100}`;
+    }
+  }
+  return semesters;
+};
+
+
+export const getSemesterDates = (semester: string): { start: Date; end: Date } => {
+  const [sem, yearStr] = semester.split(" ");
+  const year = 2000 + parseInt(yearStr, 10);
+  let start: Date, end: Date;
+  if (sem === "SP") {
+    start = new Date(year, 0, 1);
+    end = new Date(year, 4, 5);
+  } else if (sem === "SM") {
+    start = new Date(year, 4, 6);
+    end = new Date(year, 7, 10);
+  } else {
+    start = new Date(year, 7, 11);
+    end = new Date(year, 11, 31);
+  }
+  return { start, end };
+};
+
+
+
 
