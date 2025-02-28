@@ -34,7 +34,7 @@ const { colors } = tailwindConfig.theme.extend;
 // "All": All posts (no filter)
 // "_org": Filter for particular org (not available on root home view, but rather pushed onto orgPage.js which routes back here)
 // "_interest": Filter for a particular interest
-const filterOptions: FeedFilterChoice[] = ["Your Interests", "Your Orgs", "All"]; 
+const filterOptions: FeedFilterChoice[] = ["All", "Your Orgs", "Happening Today", "Your Interests"];
 const animationDuration = 300; // animation duration for image zoom
 
 const HomeView: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHomePage = true, ...orgProps }) => {

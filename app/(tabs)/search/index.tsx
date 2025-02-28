@@ -63,14 +63,17 @@ const SearchRoot: React.FC<{ onSearchPress: () => void }> = ({ onSearchPress }) 
                 onPress={() =>
                   router.push({
                     pathname: "search/category",
-                    params: { name: item.name, imageUrl: item.fileName},
+                    params: { name: item.name, imageUrl: item.fileName },
                   })
                 }
               >
-                <Image
-                  source={getCategoryImage(item.fileName)}
-                  className="flex-1 h-28 w-28 rounded-lg"
-                />
+                <View className="relative flex-1 h-28 w-28 rounded-lg overflow-hidden">
+                  <Image
+                    source={getCategoryImage(item.fileName)}
+                    className="h-full w-full"
+                  />
+                  <View className="absolute top-0 left-0 w-full h-full bg-black opacity-40" />
+                </View>
                 <Text className="font-bold text-xl text-left p-2 text-appPrimary absolute bottom-0">
                   {item.name}
                 </Text>
@@ -144,7 +147,7 @@ const SearchFocused: React.FC<{ isFocused: boolean, setIsFocused: React.Dispatch
             placeholderTextColor={colors.appSecondary}
             round
             onFocus={() => setIsFocused(true)}
-            // onBlur={() => setIsFocused(false)}
+          // onBlur={() => setIsFocused(false)}
           />
           <TouchableOpacity
             className="h-10 justify-center"
@@ -161,29 +164,30 @@ const SearchFocused: React.FC<{ isFocused: boolean, setIsFocused: React.Dispatch
               keyExtractor={(item) => item.igId}
               renderItem={({ item }) => {
                 return (
-                <TouchableOpacity
-                  className="flex-row items-center p-3 border-b"
-                  onPress={() => {
-                    router.push({
-                      pathname: "/search/orgPage",
-                      params: {
-                        filterType: "_org",
-                        filterKey: item.igId,
-                        username: item.profileCache.username,
-                        description: item.profileCache.bio,
-                        pfpUrl: item.profileCache.profilePicUrl ? encodeURI(item.profileCache.profilePicUrl) : item.profileCache.profilePicUrl,
-                        memberCount: item.profileCache.memberCount,
-                      }
-                    });
-                  }}
-                >
-                  <Image
-                    source={{uri: item.profileCache.profilePicUrl}}
-                    className="w-10 h-10 rounded-full"
-                  />
-                  <Text className="ml-2 text-lg text-appPrimary">{item.profileCache.username}</Text>
-                </TouchableOpacity>
-              )}}
+                  <TouchableOpacity
+                    className="flex-row items-center p-3 border-b"
+                    onPress={() => {
+                      router.push({
+                        pathname: "/search/orgPage",
+                        params: {
+                          filterType: "_org",
+                          filterKey: item.igId,
+                          username: item.profileCache.username,
+                          description: item.profileCache.bio,
+                          pfpUrl: item.profileCache.profilePicUrl ? encodeURI(item.profileCache.profilePicUrl) : item.profileCache.profilePicUrl,
+                          memberCount: item.profileCache.memberCount,
+                        }
+                      });
+                    }}
+                  >
+                    <Image
+                      source={{ uri: item.profileCache.profilePicUrl }}
+                      className="w-10 h-10 rounded-full"
+                    />
+                    <Text className="ml-2 text-lg text-appPrimary">{item.profileCache.username}</Text>
+                  </TouchableOpacity>
+                )
+              }}
             />
           ) : (
             <EmptySearch text1="No Results Found" text2="Try searching something else" />
