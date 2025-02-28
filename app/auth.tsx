@@ -3,7 +3,6 @@ import React, { useEffect, useRef, useState } from "react";
 import { View, Text, Button, Animated, StyleSheet, Easing, Image, TouchableWithoutFeedback } from "react-native";
 
 import { Dropdown } from "@/components/dropdown";
-import { GlobalData } from "@/utils/globalData";
 import { isReviewMode } from "@/utils/api/metadata";
 
 // show logo and google oauth button

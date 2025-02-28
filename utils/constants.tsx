@@ -138,26 +138,6 @@ export const tags = [
   "Meet People"
 ];
 
-export const categories = [
-  "Culture",
-  "Tech",
-  "Business",
-  "Engineering",
-  "Visual Art",
-  "Faith",
-  "Music",
-  "Medical Science",
-  "Literature",
-  "Performing Arts",
-  "Communications",
-  "Politics & Govt.",
-  "Recreation",
-  "Advertising & Communications",
-  "Academic & Professional",
-  "Volunteer",
-  "Environment & Sustainability"
-];
-
 export const displayCategories = [
   { id: 1, name: "Culture", fileName: "culture" },
   { id: 2, name: "Tech", fileName: "tech" },

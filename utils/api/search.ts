@@ -89,23 +89,28 @@ export class SearchManager {
   };
 
   static fetchOrgsByFilter = async (tagFilter: string): Promise<{ igId: string, profileCache: IgProfileCacheItem }[]> => {
-    if (this.email === null) {
-      throw new Error("Null email");
+    try {
+      if (this.email === null) {
+        throw new Error("Null email");
+      }
+  
+      tagFilter = tagFilter.replaceAll("\n", " "); // some categories have newlines when displayed in search view
+  
+      if (!tagFilter) {
+        throw new Error("Tag filter cannot be an empty string.");
+      }
+
+      if (!this.resultsByFilter.hasOwnProperty(tagFilter)) {
+        this.resultsByFilter[tagFilter] = new SearchPaginator(tagFilter, this.email);
+      }
+      const paginator = this.resultsByFilter[tagFilter];
+      await paginator.fetchOrgs();
+
+      return paginator.searchResults;
+    } catch (error) {
+      handleError(error);
+      return [];
     }
-
-    tagFilter = tagFilter.trim().toLowerCase();
-
-    if (!tagFilter) {
-      throw new Error("Tag filter cannot be an empty string.");
-  }
-
-    if (!this.resultsByFilter.hasOwnProperty(tagFilter)) {
-      this.resultsByFilter[tagFilter] = new SearchPaginator(tagFilter, this.email);
-    }
-    const paginator = this.resultsByFilter[tagFilter];
-    await paginator.fetchOrgs();
-
-    return paginator.searchResults;
   };
 
   static fetchOrgsByQuery = async (search: string): Promise<{ igId: string, profileCache: IgProfileCacheItem }[]> => {

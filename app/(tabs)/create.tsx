@@ -108,7 +108,7 @@ const Create = () => {
               </TouchableOpacity>
             </View>
           </FixedSafeAreaView>{/* Didn't realize FlatList had columns prop lol, so columns implemented manually */}
-          <View className="flex-row relative bg-appBackground2/80">
+          {/* <View className="flex-row relative bg-appBackground2/80">
             <Animated.View
               className="bg-appForeground absolute h-1 bottom-0"
               style={{
@@ -116,7 +116,7 @@ const Create = () => {
                 left: Animated.multiply(slideAnimationOffset, width / 2)
               }}
             />
-            {sliderOptions.map((heading, idx) =>
+            {sliderOptions.map((heading, idx) =>r
               <TouchableOpacity key={idx} onPress={() => {
                 pagerRef.current?.setPage(idx);
               }} className="items-center justify-center h-10 py-1 flex-1">
@@ -134,7 +134,8 @@ const Create = () => {
           >
             <CreateTab postData={postData} setPostData={setPostData} setMemberCount={setMemberCount} isReadyFromIgAuth={isReadyFromIgAuth} />
             <SemesterSummary />
-          </PagerView>
+          </PagerView> */}
+          <CreateTab postData={postData} setPostData={setPostData} setMemberCount={setMemberCount} isReadyFromIgAuth={isReadyFromIgAuth} />
         </>
       }
     </View>

@@ -29,7 +29,7 @@ const TabLayout = () => {
 
   const pathLoadHelperAlerts = () => {
     if (pathname.includes("/home")) {
-      showTutorialMessage("firstHomeLoadddddff", "You can browse upcoming events on this page. Use the Calendar Button on each event to receive updates about it!", "Welcome to Gathr!");
+      showTutorialMessage("firstHomeLoad", "You can browse upcoming events on this page. Use the Calendar Button on each event to receive updates about it!", "Welcome to Gathr!");
     }
   };
 
