@@ -23,7 +23,7 @@ export class SearchPaginator {
     this.lastItem = null;
     this.noMoreLeft = false;
     this.firestore = getFirestore();
-    this.batchSize = 5;
+    this.batchSize = 12;
     this.searchResults = [];
   };
 
@@ -45,9 +45,13 @@ export class SearchPaginator {
     const cacheItems = await InstagramProfileCache.getProfilesBySnapshot(snapshot);
     if (cacheItems === null) return;
     const newResults = snapshot.docs.map((doc, idx) => ({
-      igId: doc.data().igId as string,
+      igId: doc.id as string,
       profileCache: cacheItems[idx]
     }));
+    this.lastItem = {
+      memberCount: newResults[newResults.length - 1].profileCache.memberCount,
+      username: newResults[newResults.length - 1].profileCache.username,
+    }
     this.searchResults = [...this.searchResults, ...newResults];
   }
 }
@@ -89,26 +93,18 @@ export class SearchManager {
       throw new Error("Null email");
     }
 
-    console.log("Email: ", this.email)
-
     tagFilter = tagFilter.trim().toLowerCase();
-    console.log("Normalized tagFilter:", tagFilter);
 
     if (!tagFilter) {
       throw new Error("Tag filter cannot be an empty string.");
   }
 
     if (!this.resultsByFilter.hasOwnProperty(tagFilter)) {
-      console.log(`Creating new paginator for filter: ${tagFilter}`);
       this.resultsByFilter[tagFilter] = new SearchPaginator(tagFilter, this.email);
-    }else{
-      console.log(`Using existing paginator for filter: ${tagFilter}`);
-
     }
     const paginator = this.resultsByFilter[tagFilter];
     await paginator.fetchOrgs();
 
-    console.log("Search results after fetch:", paginator.searchResults);
     return paginator.searchResults;
   };
 

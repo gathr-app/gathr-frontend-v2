@@ -49,7 +49,7 @@ export const goToBasePost = (docId: string, email: string, baseRoute: string = "
 };
 
 export class GathrPostLoader {
-  lastDate: FirebaseFirestoreTypes.Timestamp | null;
+  lastDate: FirebaseFirestoreTypes.Timestamp | number | null;
   noMoreLeft: boolean;
   batchSize: number;
   postPropsList: BasePostExternalProps[];
@@ -109,7 +109,7 @@ export class GathrPostLoader {
       if (this.feedFilterType === "Your Orgs") {
         const snapshotPromises: Promise<FirebaseFirestoreTypes.QuerySnapshot<FirebaseFirestoreTypes.DocumentData>>[] = [];
         for (let i = 0; i < this.orgs.length; i += 30) {
-          let query = collection.where("igUserId", "in", this.orgs.slice(i, i + 30)).orderBy("createdAt", "desc")
+          let query = collection.where("igUserId", "in", this.orgs.slice(i, i + 30)).orderBy("createdAt", "desc");
           if (this.lastDate) {
             query = query.startAfter(this.lastDate);
           }
@@ -128,12 +128,22 @@ export class GathrPostLoader {
           query = collection.where("igUserId", "==", this.feedFilterKey);
         } else if (this.feedFilterType === "Your Interests") {
           query = collection.where("tags", "array-contains-any", this.tags);
+        } else if (this.feedFilterType === "Happening Today") {
+          const now = new Date();
+          const dayEnd = new Date();
+          dayEnd.setHours(23, 59, 59, 999);
+          query = collection.where("startDate", ">=", now.getTime()).where("endDate", "<=", dayEnd.getTime());
         } else {
           query = collection;
         }
-        query = query.where("universityDomain", "==", this.universityDomain).orderBy("createdAt", "desc");
-        if (this.lastDate) {
-          query = query.startAfter(this.lastDate);
+        query = query.where("universityDomain", "==", this.universityDomain);
+        if (this.feedFilterType !== "Happening Today") {
+          query = query.orderBy("createdAt", "desc");
+          if (this.lastDate) {
+            query = query.startAfter(this.lastDate);
+          }
+        } else {
+          this.noMoreLeft = true;
         }
         const snapshot = await query.limit(this.batchSize).get();
         docs = snapshot.docs;

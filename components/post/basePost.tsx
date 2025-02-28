@@ -39,9 +39,9 @@ export const attendanceStatusText: Record<AttendanceStatus, [string, string, str
     "today"
   ],
   notResponded: [
-    "Response Required",
+    "RSVP",
     colors.appPrimary,
-    "error"
+    "calendar-month"
   ],
   notInvited: [
     "Add Event",

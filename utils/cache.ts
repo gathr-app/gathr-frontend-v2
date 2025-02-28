@@ -99,14 +99,14 @@ export class InstagramProfileCache {
       if (this.userEmail === null) throw new Error("Email not initialized");
       const joinedIds = new Set<string>();
       const igProfilePartialMappings: { [key: string]: Partial<IgProfileCacheItem> } = {};
-      const nonCachedData = snapshot.docs.map((doc) => doc.data()).filter((data) => !this.cache.hasOwnProperty(data.igId));
-      const nonCachedIds = nonCachedData.map((data) => data.igId as string)
+      const nonCachedData = snapshot.docs.filter((doc) => !this.cache.hasOwnProperty(doc.data().igId));
+      const nonCachedIds = snapshot.docs.map((doc) => doc.id).filter((id) => !this.cache.hasOwnProperty(id));
       const firestore = getFirestore();
       if (nonCachedData.length > 0) {
         const memberSnapshot = await firestore.collection("memberMappings")
           .where("by", "==", this.userEmail)
           .where("on", "in", nonCachedIds)
-          .get()
+          .get();
         if (memberSnapshot.docs.length > nonCachedIds.length) throw new Error(`Inconsistent member mapping length ${memberSnapshot.docs.length}`);
         memberSnapshot.docs.forEach((doc) => { joinedIds.add(doc.data().on); });
         nonCachedData.forEach((doc) => {
@@ -114,7 +114,7 @@ export class InstagramProfileCache {
         });
       }
       return snapshot.docs.map((doc) => {
-        const igId = doc.data().igId;
+        const igId = doc.id;
         if (this.cache.hasOwnProperty(igId)) {
           return this.cache[igId];
         } else {

@@ -29,13 +29,13 @@ const TabLayout = () => {
 
   const pathLoadHelperAlerts = () => {
     if (pathname.includes("/home")) {
-      showTutorialMessage("firstHomeLoad", "You can browse upcoming events on this page. Use the Calendar Button on each event to receive updates about it!", "Welcome to Gathr!");
+      showTutorialMessage("firstHomeLoadddddff", "You can browse upcoming events on this page. Use the Calendar Button on each event to receive updates about it!", "Welcome to Gathr!");
     }
   };
 
   useEffect(() => {
     requestAllPermissionsAskRedirectIfDeclined().then(() => {
-      pathLoadHelperAlerts;
+      pathLoadHelperAlerts();
     });
     return () => {
       IgPostLoader.resetPosts();

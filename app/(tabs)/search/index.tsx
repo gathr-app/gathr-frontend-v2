@@ -72,7 +72,7 @@ const SearchRoot: React.FC<{ onSearchPress: () => void }> = ({ onSearchPress }) 
                     source={getCategoryImage(item.fileName)}
                     className="h-full w-full"
                   />
-                  <View className="absolute top-0 left-0 w-full h-full bg-black opacity-50" />
+                  <View className="absolute top-0 left-0 w-full h-full bg-black opacity-40" />
                 </View>
                 <Text className="font-bold text-xl text-left p-2 text-appPrimary absolute bottom-0">
                   {item.name}
