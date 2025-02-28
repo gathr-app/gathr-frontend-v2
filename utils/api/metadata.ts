@@ -1,7 +1,8 @@
 import { getFirestore } from "@react-native-firebase/firestore";
 import * as Application from "expo-application"
 
-export const isReviewMode = async (): Promise<boolean> => (await MetadataHandler.getMetadataItem("reviewVersion")) === Application.nativeApplicationVersion;
+// export const isReviewMode = async (): Promise<boolean> => (await MetadataHandler.getMetadataItem("reviewVersion")) === Application.nativeApplicationVersion;
+export const isReviewMode = async (): Promise<boolean> => (await MetadataHandler.getMetadataItem("reviewVersion")) !== "none";
 
 export class MetadataHandler {
   private static firestore = getFirestore();

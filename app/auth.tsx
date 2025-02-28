@@ -84,7 +84,7 @@ const Auth: React.FC = () => {
           <View className="w-4/5 mb-3">
             <Dropdown
               defaultText="Select Your University"
-              options={["University of Florida", "Test University"]}
+              options={["University of Florida", "None"]}
               selectedIdx={selectedIdx}
               setSelectedIdx={setSelectedIdx}
             />
