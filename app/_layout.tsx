@@ -114,7 +114,7 @@ const RootLayout: React.FC = () => {
   // transition from the index.js screen to the auth.js screen if firebase auth not present)
   const [navigationAnimation, setNavigationAnimation] = useState<StackAnimationTypes>("none");
   const [navigationDismissDisabled, setNavigationDismissDisabled] = useState(false); // during loading screens, we sometimes need to stop the user from breaking loading flow by dismiss gestures
-  const [isCreateOptionHidden, setIsCreateOptionHidden] = useState(false); // used to differentiate between user and creator mod by not providing create button
+  const [isCreateOptionHidden, setIsCreateOptionHidden] = useState(true); // used to differentiate between user and creator mod by not providing create button
   const [appStates, setAppStates] = useState<{ current: AppStateStatus; last: AppStateStatus }>({
     current: "unknown",
     last: "unknown",
@@ -139,21 +139,21 @@ const RootLayout: React.FC = () => {
         const isOnboarded = doc.exists && !doc.data()!.isInit;
         if (!isOnboarded) {
           router.dismissTo("userOnboarding");
-          return;
-        }
-      });
-      messaging().getInitialNotification().then((initMessage) => {
-        if (initMessage === null) { // the app wasn't opened from a push notif so go to app as usual
-          AsyncStorage.getItem("pref_isCreateOptionHidden", (_, isCreateOptionHidden_) => {
-            setIsCreateOptionHidden(isCreateOptionHidden_ === "true");
-            if (globalSearchParams.destination) { // deep link handling
-              router.dismissTo(decodeURIComponent(globalSearchParams.destination as string));
-            } else {
-              router.dismissTo(isCreateOptionHidden_ === "true" ? "home" : "create");
+        } else {
+          messaging().getInitialNotification().then((initMessage) => {
+            if (initMessage === null) { // the app wasn't opened from a push notif so go to app as usual
+              AsyncStorage.getItem("pref_isCreateOptionHidden", (_, isCreateOptionHidden_) => {
+                setIsCreateOptionHidden(isCreateOptionHidden_ === "true");
+                if (globalSearchParams.destination) { // deep link handling
+                  router.dismissTo(decodeURIComponent(globalSearchParams.destination as string));
+                } else {
+                  router.dismissTo(isCreateOptionHidden_ === "true" ? "home" : "create");
+                }
+              });
+            } else { // the app was opened from a push notif so go to the relevent view now that we are authenticated
+              handlePushNotif(initMessage, isLoggedIn);
             }
           });
-        } else { // the app was opened from a push notif so go to the relevent view now that we are authenticated
-          handlePushNotif(initMessage, isLoggedIn);
         }
       });
     } else {

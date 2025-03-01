@@ -21,10 +21,13 @@
       },
       "infoPlist": {
         "UIBackgroundModes": [
+          "remote-notification",
           "remote-notification"
-        ]
+        ],
+        "ITSAppUsesNonExemptEncryption": false
       },
       "associatedDomains": [
+        "applinks:getgathr.app",
         "applinks:getgathr.app"
       ],
       "appleTeamId": "KHCGUU36H6"

@@ -7,6 +7,7 @@ import { handleError } from "@/utils/helpers";
 import { IsLoggedIn, UserProps } from "@/utils/interfaces";
 import { setUserFromAuthUser } from "@/utils/user";
 import PossiblyDisabledButton from "./PossiblyDisabledButton";
+import { createUser } from "@/utils/api/user";
 
 const buttonTexts = [
   "Continue",
@@ -48,6 +49,7 @@ const GoogleSignIn: React.FC<{ textIdx: number | null }> = ({ textIdx }) => {
       if (currentUser === null) {
         throw new Error("Failed to retrieve user details");
       }
+      await createUser();
       await setUserFromAuthUser(currentUser, setUser);
       await new Promise((res) => setTimeout(res, 3000)); // persist the spinner a bit longer to prevent bug by click spam
     } catch (error) {
