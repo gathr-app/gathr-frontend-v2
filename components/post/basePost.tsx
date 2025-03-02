@@ -187,15 +187,13 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, pro
                 filterKey: gathrPostData.igUserId,
                 username: profileCache.username,
                 description: profileCache.bio,
-                pfpUrl: profileCache.profilePicUrl ? encodeURI(profileCache.profilePicUrl) : profileCache.profilePicUrl,
+                pfpUrl: encodeURI(profileCache.profilePicUrl),
                 memberCount: profileCache.memberCount,
               }
             });
           }}
         >
-          {profileCache.profilePicUrl !== null &&
-            <Image className="rounded-full" style={{ width: 30, height: 30 }} source={{ uri: profileCache.profilePicUrl }} />
-          }
+          <Image className="rounded-full" style={{ width: 30, height: 30 }} source={{ uri: profileCache.profilePicUrl }} />
           {/* <Text className="text-appPrimary font-bold mx-1">{profileCache.username}</Text> */}
         </TouchableOpacity>
         <View className="absolute bottom-0 flex-row items-baseline justify-between w-full">
@@ -305,7 +303,7 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, pro
                         filterKey: tags[idx],
                         username: profileCache.username,
                         description: profileCache.bio,
-                        pfpUrl: profileCache.profilePicUrl ? encodeURI(profileCache.profilePicUrl) : profileCache.profilePicUrl,
+                        pfpUrl: encodeURI(profileCache.profilePicUrl),
                       }
                     });
                   }}

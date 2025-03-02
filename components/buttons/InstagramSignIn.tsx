@@ -7,11 +7,16 @@ import { useGlobalContext } from "@/app/_layout";
 import { retrieveInstagramProfile } from "@/utils/api/instagram";
 import { Spinner } from "../progress";
 import { Icon } from "@rneui/themed";
+import { IgGathrPostData } from "@/utils/interfaces";
 
 const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
 
-const InstagramSignIn: React.FC<{ isLoading: boolean, setIsLoading: React.Dispatch<React.SetStateAction<boolean>>, onBeforeSetUserState: () => void  }> = ({ isLoading, setIsLoading, onBeforeSetUserState }) => {
+const InstagramSignIn: React.FC<{
+  isLoading: boolean,
+  setIsLoading: React.Dispatch<React.SetStateAction<boolean>>,
+  setPostData: React.Dispatch<React.SetStateAction<IgGathrPostData[]>>,
+}> = ({ isLoading, setIsLoading, setPostData }) => {
 
   const { setUser } = useGlobalContext();
 
@@ -26,7 +31,7 @@ const InstagramSignIn: React.FC<{ isLoading: boolean, setIsLoading: React.Dispat
             if (igOauthResponse === null) { return; }
             const igProfileDetails = await retrieveInstagramProfile(igOauthResponse.access_token);
             if (igProfileDetails === null) { return; }
-            onBeforeSetUserState(); // prepare to load fresh posts
+            setPostData([]);
             setUser((current) => ({
               ...current,
               igUserId: igProfileDetails.userId,

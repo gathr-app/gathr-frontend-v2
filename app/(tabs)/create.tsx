@@ -23,17 +23,12 @@ const { colors } = tailwindConfig.theme.extend;
 const Create = () => {
 
   const router = useRouter();
-  const pagerRef = useRef<PagerView | null>(null);
   const { setIsCreateOptionHidden, user, setUser } = useGlobalContext();
-  const slideAnimationOffset = useRef(new Animated.Value(0)).current;
-  const sliderOptions = useRef(["Create", "Stats"]).current;
-  const { width } = useWindowDimensions();
 
   const [postData, setPostData] = useState<IgGathrPostData[]>([]);
   const [igLogoutLoading, setIgLogoutLoading] = useState(false); // show spinner on logout
   const [isIgLoginLoading, setIsIgLoginLoading] = useState(false); // on IG auth, spinner on button
   const [memberCount, setMemberCount] = useState<number | null>(null);
-  const [isReadyFromIgAuth, setIsReadyFromIgAuth] = useState(false);
 
   return (
     <View className="bg-appBackground flex-1">
@@ -45,10 +40,7 @@ const Create = () => {
         <>
           <BasicHeader headerName="Create Post" />
           <View className="my-auto" />
-          <InstagramSignIn isLoading={isIgLoginLoading} setIsLoading={setIsIgLoginLoading} onBeforeSetUserState={() => {
-            setPostData([]);
-            setIsReadyFromIgAuth(true);
-          }} />
+          <InstagramSignIn isLoading={isIgLoginLoading} setIsLoading={setIsIgLoginLoading} setPostData={setPostData} />
           <View className="w-screen mt-4">
             <Text className="text-xs italic w-4/5 mx-auto text-appSecondary">
               Only student organizations with Instagram Business or Creator accounts can post to Gathr.
@@ -135,7 +127,7 @@ const Create = () => {
             <CreateTab postData={postData} setPostData={setPostData} setMemberCount={setMemberCount} isReadyFromIgAuth={isReadyFromIgAuth} />
             <SemesterSummary />
           </PagerView> */}
-          <CreateTab postData={postData} setPostData={setPostData} setMemberCount={setMemberCount} isReadyFromIgAuth={isReadyFromIgAuth} />
+          <CreateTab postData={postData} setPostData={setPostData} setMemberCount={setMemberCount} />
         </>
       }
     </View>

@@ -40,7 +40,7 @@ export const goToBasePost = (docId: string, email: string, baseRoute: string = "
         filterKey: injectedPost.gathrPostData.igUserId,
         username: injectedPost.profileCache.username,
         description: injectedPost.profileCache.bio,
-        pfpUrl: injectedPost.profileCache.profilePicUrl ? encodeURI(injectedPost.profileCache.profilePicUrl) : injectedPost.profileCache.profilePicUrl,
+        pfpUrl: encodeURI(injectedPost.profileCache.profilePicUrl),
         memberCount: injectedPost.profileCache.memberCount,
         injectedPost: encodeURIComponent(JSON.stringify(injectedPost))
       }
@@ -128,7 +128,7 @@ export class GathrPostLoader {
           query = collection.where("igUserId", "==", this.feedFilterKey);
         } else if (this.feedFilterType === "Your Interests") {
           query = collection.where("tags", "array-contains-any", this.tags);
-        } else if (this.feedFilterType === "Happening Today") {
+        } else if (this.feedFilterType === "Events Today") {
           const now = new Date();
           const dayEnd = new Date();
           dayEnd.setHours(23, 59, 59, 999);
@@ -137,7 +137,7 @@ export class GathrPostLoader {
           query = collection;
         }
         query = query.where("universityDomain", "==", this.universityDomain);
-        if (this.feedFilterType !== "Happening Today") {
+        if (this.feedFilterType !== "Events Today") {
           query = query.orderBy("createdAt", "desc");
           if (this.lastDate) {
             query = query.startAfter(this.lastDate);
@@ -230,7 +230,7 @@ class UpcomingPostPaginator {
 }
 
 export class UpcomingEventPostLoader {
-  static batchSize = 5;
+  static batchSize = 6;
   static postPropsList: (string | BasePostExternalProps)[] = [];
   static isLoading = false;
   static noMoreLeft = false;

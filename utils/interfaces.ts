@@ -5,7 +5,7 @@ import { AppStateStatus, TouchableOpacityProps, ViewProps } from "react-native";
 import { StackAnimationTypes } from "react-native-screens";
 
 export type IsLoggedIn = "yes" | "no" | "unknown";
-export type FeedFilterChoice = "Your Interests" | "Your Orgs" | "Happening Today" | "All" | "_org" | "_interest";
+export type FeedFilterChoice = "Your Interests" | "Your Orgs" | "Events Today" | "All" | "_org" | "_interest";
 export type ExtendedPermissionStatus = "granted" | "denied" | "undetermined" | "full";
 export type AttendanceStatus = "accepted" | "declined" | "tentative" | "notResponded" | "notInvited";
 
@@ -138,7 +138,7 @@ export interface IgProfileCacheItem {
   username: string;
   bio: string | null;
   name: string | null;
-  profilePicUrl: string | null;
+  profilePicUrl: string;
   memberCount: number;
   tags: string[],
   majors: string[];

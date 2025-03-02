@@ -45,12 +45,6 @@ const Calendar = () => {
   const [postProps, setPostProps] = useState<(string | BasePostExternalProps)[] | null>(null);
   const [isRefreshing, setIsRefreshing] = useState(false);
 
-  const loadMoreIfLastItemInView = useCallback(({ viewableItems }: { viewableItems: ViewToken<(string | BasePostExternalProps)>[] }) => {
-    // same concept as feed loader, load more events when last one visible on REMOTE calendar items
-    if (viewableItems.length === 0 || UpcomingEventPostLoader.postPropsList.length === 0) return;
-    if (viewableItems[viewableItems.length - 1].index === UpcomingEventPostLoader.postPropsList.length - 1) loadMorePosts();
-  }, []);
-
   const loadMorePosts = async () => {
     await UpcomingEventPostLoader.getPosts();
     setPostProps(UpcomingEventPostLoader.postPropsList);
@@ -76,10 +70,8 @@ const Calendar = () => {
   // on open app from background state, re-check permissions in case changed
   // also, re-check permissions on focus from another tab
   useEffect(() => {
-    if (isFocused && backgroundToActiveOrUnknown(appStates)) {
-      loadMorePosts();
-    }
-  }, [isFocused, appStates]);
+    loadMorePosts();
+  }, []);
 
   useEffect(() => {
     // if the user changes rsvp in home tab it needs to be reflected here
@@ -136,7 +128,7 @@ const Calendar = () => {
                         filterKey: item.gathrPostData.igUserId,
                         username: item.profileCache.username,
                         description: item.profileCache.bio,
-                        pfpUrl: item.profileCache.profilePicUrl ? encodeURI(item.profileCache.profilePicUrl) : item.profileCache.profilePicUrl,
+                        pfpUrl: encodeURI(item.profileCache.profilePicUrl),
                         memberCount: item.profileCache.memberCount,
                         injectedPost: encodeURIComponent(JSON.stringify(item)),
                       }
@@ -199,7 +191,12 @@ const Calendar = () => {
               </View> :
               undefined
         }
-        onViewableItemsChanged={loadMoreIfLastItemInView}
+        onEndReached={() => {
+          if (postProps !== null) {
+            loadMorePosts();
+          }
+        }}
+        onEndReachedThreshold={0.5}
       />
     </View>
   )

@@ -34,7 +34,7 @@ const { colors } = tailwindConfig.theme.extend;
 // "All": All posts (no filter)
 // "_org": Filter for particular org (not available on root home view, but rather pushed onto orgPage.js which routes back here)
 // "_interest": Filter for a particular interest
-const filterOptions: FeedFilterChoice[] = ["All", "Your Orgs", "Happening Today", "Your Interests"];
+const filterOptions: FeedFilterChoice[] = ["All", "Your Orgs", "Your Interests"];
 const animationDuration = 300; // animation duration for image zoom
 
 const HomeView: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHomePage = true, ...orgProps }) => {
@@ -134,12 +134,6 @@ const HomeView: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHo
       setZoomImageData(null); // on animation complete, reset zoom image data
     });
   };
-
-  const loadPostsIfLastPostInView = useCallback(({ viewableItems }: { viewableItems: ViewToken<BasePostExternalProps>[] }) => {
-    if (viewableItems.length === 0 || postLoader.postPropsList.length === 0) return;
-    // if last post is visible in the flatlist, then call the post loader
-    if (viewableItems[viewableItems.length - 1].index === postLoader.postPropsList.length - 1) loadPosts();
-  }, []);
 
   useEffect(() => {
     loadPosts(); // initial post load on mount
@@ -259,7 +253,7 @@ const HomeView: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHo
                 <Text className={`${isJoined ? "text-appForeground" : "text-appPrimary"} font-medium text-lg ml-1`}>{isJoined ? "Joined" : "Join"}</Text>
               </TouchableOpacity>
             </View>
-            {/* INTEREST FILTER NOT ON ROOT HOME VIEW (Currently unused since interest filters are directly accessed on root home view)*/}
+            {/* INTEREST FILTER NOT ON ROOT HOME VIEW */}
           </View> : filterTypeState === "_interest" && !isHomePage ?
             <View className="flex-row items-center justify-center h-10 w-screen">
               <TouchableOpacity
@@ -278,9 +272,8 @@ const HomeView: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHo
             </View> :
             <View className="flex-row items-center justify-center px-4 h-12 w-screen">
               {/* MAIN HOME HEADER */}
-              <Text className="text-appPrimary font-MABlackItalic text-3xl mr-auto">Gathr</Text>
-              {/* Options for dropdown */}
               <ContextMenu
+                className="mr-auto flex-row items-center"
                 dropdownMenuMode
                 disabled={zoomImageData !== null}
                 actions={filterOptions.map((option) => ({
@@ -316,15 +309,25 @@ const HomeView: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHo
                 })}
                 onCancel={() => { setShowScreenBlock(false); }} // hide screen block so we can interact again
               >
-                <Pressable onPress={() => { setShowScreenBlock(true); }} className="h-full flex-row items-center justify-center">
-                  <Text className="text-appSecondary text-sm mr-2">{filterTypeState === "_interest" ? filterKeyState : filterTypeState}</Text>
-                  <Icon
-                    color={colors.appSecondary}
-                    name="caret-down" size={25}
-                    type="font-awesome"
-                  />
-                </Pressable>
+                {(filterTypeState === "All" || filterTypeState === "Events Today") ?
+                  <Text className="text-appPrimary font-MABlackItalic text-3xl mr-2">Gathr</Text> : filterTypeState === "_interest" ?
+                  <Text className="text-appPrimary text-xl font-extrabold mr-2">{filterKeyState}</Text> :
+                  <Text className="text-appPrimary text-xl font-extrabold mr-2">{filterTypeState}</Text>
+                }
+                <Icon
+                  color={colors.appPrimary}
+                  name="caret-down" size={25}
+                  type="font-awesome"
+                />
               </ContextMenu>
+              <TouchableOpacity className={`border border-appPrimary rounded-lg px-2 py-1 ${filterTypeState === "Events Today" ? "bg-appPrimary" : ""}`} onPress={() => {
+                const newFilter = filterTypeState === "Events Today" ? "All" : "Events Today"
+                setFilterTypeState(newFilter);
+                postLoader.reset({ filterType: newFilter as FeedFilterChoice, filterKey: "" });
+                loadPosts();
+              }}>
+                <Text className={`${filterTypeState === "Events Today" ? "text-appBackground2" : "text-appPrimary"} text-xs`}>Events Today</Text>
+              </TouchableOpacity>
             </View>
         }
       </FixedSafeAreaView>
@@ -346,11 +349,13 @@ const HomeView: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHo
             />
           )}
           ListEmptyComponent={ // shows a spinner on the first load
-            isPostsLoading && !isPullRefreshing ? (
+            isPullRefreshing ? null : isPostsLoading ? (
               <View className="mt-6">
                 <Spinner />
               </View>
-            ) : null
+            ) : (
+              <Text className="text-appPrimary italic text-sm m-auto">There's nothing here :(</Text>
+            )
           }
           refreshControl={
             <RefreshControl
@@ -360,7 +365,8 @@ const HomeView: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHo
               progressViewOffset={orgDescriptionHeight}
             />
           }
-          onViewableItemsChanged={loadPostsIfLastPostInView}
+          onEndReached={loadPosts}
+          onEndReachedThreshold={0.5}
           onScroll={(e) => {
             // hide organization description if scrolled down
             if (!orgDescriptionHeight || filterTypeState !== "_org") return;

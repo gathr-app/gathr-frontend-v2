@@ -94,12 +94,11 @@ export class InstagramProfileCache {
 
   static async getProfilesBySnapshot(snapshot: FirebaseFirestoreTypes.QuerySnapshot): Promise<IgProfileCacheItem[] | null> {
     try {
-
       if (snapshot.empty) return [];
       if (this.userEmail === null) throw new Error("Email not initialized");
       const joinedIds = new Set<string>();
       const igProfilePartialMappings: { [key: string]: Partial<IgProfileCacheItem> } = {};
-      const nonCachedData = snapshot.docs.filter((doc) => !this.cache.hasOwnProperty(doc.data().igId));
+      const nonCachedData = snapshot.docs.filter((doc) => !this.cache.hasOwnProperty(doc.id));
       const nonCachedIds = snapshot.docs.map((doc) => doc.id).filter((id) => !this.cache.hasOwnProperty(id));
       const firestore = getFirestore();
       if (nonCachedData.length > 0) {

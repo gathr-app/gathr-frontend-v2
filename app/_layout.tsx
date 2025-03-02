@@ -23,6 +23,7 @@ import { deleteEventAsync, getCalendarPermissionsAsync } from "expo-calendar";
 import { AppState, AppStateStatus } from "react-native";
 import "../global.css";
 import { SearchManager } from "@/utils/api/search";
+import { isReviewMode } from "@/utils/api/metadata";
 
 const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
@@ -138,6 +139,7 @@ const RootLayout: React.FC = () => {
         // we know the user has onboarded if their doc exist and does not contain the "isInit" flag that is set by the onCreate server trigger
         const isOnboarded = doc.exists && !doc.data()!.isInit;
         if (!isOnboarded) {
+          setNavigationAnimation("default");
           router.dismissTo("userOnboarding");
         } else {
           messaging().getInitialNotification().then((initMessage) => {
@@ -159,9 +161,6 @@ const RootLayout: React.FC = () => {
     } else {
       router.dismissTo("auth"); // need to authenticate firebase
     }
-    setTimeout(() => {
-      setNavigationAnimation("default");
-    }, 200); // after fade into home, reset animation
     // handle notification press when app opened from background state, updating isLoggedIn arg as needed
     const unsub1 = messaging().onNotificationOpenedApp((message) => { handlePushNotif(message, isLoggedIn); });
     const unsub2 = messaging().onMessage((message) => {
@@ -201,15 +200,19 @@ const RootLayout: React.FC = () => {
       const user = auth().currentUser; // is firebase user available (is logged in?)
       if (user !== null && user.email !== null) {
         await setUserFromAuthUser(user, setUser); // always use this function to set user details (3rd argument is optional)
-        setNavigationAnimation("fade");
         return "yes";
       } else {
         return null; // don't return "no" as the "no" state will be set by the auth listener below
       };
     }
     const onAppStart = async () => {
-      const isLoggedIn = await prepareAuth();
+      const [isLoggedIn, isReview] = await Promise.all([
+        prepareAuth(),
+        isReviewMode()
+      ]);
+      GlobalData.isReview = isReview;
       if (isLoggedIn !== null) {
+        setNavigationAnimation("fade");
         setIsLoggedIn(isLoggedIn);
       }
       removeAuthListener = auth().onAuthStateChanged((user_) => {

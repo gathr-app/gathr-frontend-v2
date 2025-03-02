@@ -18,8 +18,10 @@ const Home = () => {
       router.dismissTo("home");
       WebBrowser.openBrowserAsync(`https://docs.google.com/forms/d/${params.formId}/viewform?entry.0=${user.name}&entry.1=${user.email}`);
     } else if (params.post) {
+      router.dismissTo("home");
       goToBasePost(params.post as string, user.email);
     } else if (params.userId) {
+      router.dismissTo("home");
       InstagramProfileCache.getProfileById(params.userId as string).then((cacheItem) => {
         if (cacheItem === null) return;
         router.push({
@@ -29,7 +31,7 @@ const Home = () => {
             filterKey: params.userId,
             username: cacheItem.username,
             description: cacheItem.bio,
-            pfpUrl: cacheItem.profilePicUrl ? encodeURI(cacheItem.profilePicUrl) : cacheItem.profilePicUrl,
+            pfpUrl: encodeURI(cacheItem.profilePicUrl),
             memberCount: cacheItem.memberCount,
           }
         });

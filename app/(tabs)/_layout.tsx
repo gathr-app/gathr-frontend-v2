@@ -24,7 +24,7 @@ const tabs = [
 
 const TabLayout = () => {
 
-  const { isCreateOptionHidden } = useGlobalContext();
+  const { isCreateOptionHidden, setNavigationAnimation } = useGlobalContext();
   const pathname = usePathname();
 
   const pathLoadHelperAlerts = () => {
@@ -34,6 +34,9 @@ const TabLayout = () => {
   };
 
   useEffect(() => {
+    setTimeout(() => {
+      setNavigationAnimation("default");
+    }, 300); // need small delay before resetting fade transition
     requestAllPermissionsAskRedirectIfDeclined().then(() => {
       pathLoadHelperAlerts();
     });

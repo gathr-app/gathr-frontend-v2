@@ -62,7 +62,7 @@ export const sendAnalyticsMail = async (title: string, email: string, csvContent
 export class JoinedOrgLoader {
   static orgs: IgProfileCacheItem[] = [];
   static orgIds: string[] = [];
-  static batchSize = 5;
+  static batchSize = 12;
   static noMoreLeft = false;
   static isLoading = false;
   static lastDate: FirebaseFirestoreTypes.Timestamp | null = null;
