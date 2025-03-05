@@ -149,10 +149,8 @@ const Settings = () => {
       [
         { text: "Cancel", style: "cancel" },
         { text: "Delete", style: "destructive", onPress: () => {
-          deleteUser().then((isSuccess) => {
-            if (isSuccess) {
-              auth().signOut();
-            }
+          deleteUser().then(() => {
+            auth().signOut();
           });
         } },
       ],

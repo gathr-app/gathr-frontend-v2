@@ -172,7 +172,7 @@ export const createEventFromGathrPostData = async (gathrPostData: Partial<GathrP
   }
   const alarm2Pref = await AsyncStorage.getItem("pref_additionalReminderDisabled");
   if (alarm2Pref !== "true" && Platform.OS === "ios") {
-    const localDate = new Date();
+    const localDate = new Date(gathrPostData.startDate!);
     localDate.setHours(9, 0, 0, 0);
     alarms.push({ absoluteDate: localDate.toISOString() });
   }
