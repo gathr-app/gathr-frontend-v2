@@ -1,5 +1,5 @@
 import React, { useEffect } from "react";
-import { Tabs, usePathname } from "expo-router";
+import { Tabs, useFocusEffect, usePathname } from "expo-router";
 import * as Haptics from "expo-haptics";
 
 import { TabIcon } from "@/components/tabs";
@@ -27,19 +27,10 @@ const TabLayout = () => {
   const { isCreateOptionHidden, setNavigationAnimation } = useGlobalContext();
   const pathname = usePathname();
 
-  const pathLoadHelperAlerts = () => {
-    if (pathname.includes("/home")) {
-      showTutorialMessage("firstHomeLoad", "You can browse upcoming events on this page. Use the Calendar Button on each event to receive updates about it!", "Welcome to Gathr!");
-    }
-  };
-
   useEffect(() => {
     setTimeout(() => {
       setNavigationAnimation("default");
     }, 300); // need small delay before resetting fade transition
-    requestAllPermissionsAskRedirectIfDeclined().then(() => {
-      pathLoadHelperAlerts();
-    });
     return () => {
       IgPostLoader.resetPosts();
       UpcomingEventPostLoader.reset();
@@ -47,6 +38,14 @@ const TabLayout = () => {
       InstagramProfileCache.clear(); // need to reset this as it contains properties of whether member or not
     };
   }, []);
+
+  useEffect(() => {
+    requestAllPermissionsAskRedirectIfDeclined().then(() => {
+      if (pathname.includes("/home")) {
+        showTutorialMessage("firstHomeLoad", "You can browse upcoming events on this page. Use the Calendar Button on each event to receive updates about it!", "Welcome to Gathr!");
+      }
+    });
+  }, [pathname]);
 
   return (
     <>
@@ -66,10 +65,7 @@ const TabLayout = () => {
           },
         }}
         screenListeners={{
-          tabPress: () => {
-            Haptics.selectionAsync();
-            pathLoadHelperAlerts();
-          }
+          tabPress: () => { Haptics.selectionAsync(); }
         }}
       >
         {tabs.map(([tab, iconName, tabName], idx) => {

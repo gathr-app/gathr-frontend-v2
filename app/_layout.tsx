@@ -296,6 +296,7 @@ const RootLayout: React.FC = () => {
               gestureEnabled: false
             }} />{/* Orgs onboard screen */}
             <Stack.Screen name="(modals)/viewMemberList" options={{ presentation: "modal" }} />
+            <Stack.Screen name="(modals)/summaryIndividual" options={{ presentation: "modal" }} />
           </Stack>
         </GlobalContext.Provider>
       </NotifierWrapper>

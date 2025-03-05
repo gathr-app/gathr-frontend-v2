@@ -76,13 +76,8 @@ const CreateTab: React.FC<{
         showTutorialMessage("firstPostCreate", "You can click the event again to update, cancel, or view RSVP data.");
       }, 2000);
     } else if (GlobalData.notifPressCode !== null) { // else if opening from notification create post
-      setIsIgFetchLoading(true);
-      Promise.all([
-        IgPostLoader.getOnePost(GlobalData.notifPressCode),
-        loadIgPosts(false), // we don't want to set loading state here as it is being set above and below
-      ]).then(([postItem, _]) => {
+      IgPostLoader.getOnePost(GlobalData.notifPressCode).then((postItem) => {
         GlobalData.notifPressCode = null;
-        setIsIgFetchLoading(false);
         if (postItem === null) return; // the post was already posted before clicking the notification
         GlobalData.postData = postItem;
         router.push("createPostFromIg");
@@ -94,20 +89,24 @@ const CreateTab: React.FC<{
   }, [isFocused, appStates, GlobalData.notifPressCode]);
 
   return (
-    <ScrollView showsVerticalScrollIndicator={false} refreshControl={
-      <RefreshControl
-        refreshing={isPullRefreshing}
-        onRefresh={() => {
-          setIsPullRefreshing(true);
-          setPostData([]);
-          IgPostLoader.resetPosts();
-          loadIgPosts().then(() => {
-            setIsPullRefreshing(false);
-            setPostData(IgPostLoader.postData);
-          });
-        }} 
-      />
-    }>
+    <ScrollView
+      contentContainerStyle={{paddingBottom: 160}} // quirk with pager view
+      showsVerticalScrollIndicator={false}
+      refreshControl={
+        <RefreshControl
+          refreshing={isPullRefreshing}
+          onRefresh={() => {
+            setIsPullRefreshing(true);
+            setPostData([]);
+            IgPostLoader.resetPosts();
+            loadIgPosts().then(() => {
+              setIsPullRefreshing(false);
+              setPostData(IgPostLoader.postData);
+            });
+          }} 
+        />
+      }
+    >
       <View className="flex-row flex-wrap py-1 px-2 justify-between">
         {
           postData.map((post, idx) => <InstagramPost key={idx} post={post} imgSize={imgSize} isDisabled={isIgFetchLoading} />)

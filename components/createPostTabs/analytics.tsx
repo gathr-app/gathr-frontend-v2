@@ -4,10 +4,9 @@ import React, { useEffect, useState } from "react";
 import { Alert, Linking, RefreshControl, ScrollView, Text, TouchableOpacity, View } from "react-native";
 import ContextMenu from "react-native-context-menu-view";
 
-import { useGlobalContext } from "@/app/_layout";
 import { FormResponseHandler, sendAnalyticsMail } from "@/utils/api/org";
 import { formatTimeLocal, showAlert } from "@/utils/helpers";
-import { AttendancePerson, IgGathrPostData } from "@/utils/interfaces";
+import { AttendanceItem, AttendancePerson, GathrPostData } from "@/utils/interfaces";
 import { Spinner } from "../progress";
 
 const attendanceTextMappings = {
@@ -18,7 +17,7 @@ const attendanceTextMappings = {
   notInvited: ["No RSVP", "text-appSecondary"],
 };
 
-const Analytics: React.FC<{ postData: IgGathrPostData }> = ({ postData }) => {
+const Analytics: React.FC<{ gathrPostData: GathrPostData, attendanceItem: AttendanceItem | null }> = ({ gathrPostData, attendanceItem }) => {
 
   const [attendanceList, setAttendanceList] = useState<{
     list: AttendancePerson[];
@@ -33,14 +32,11 @@ const Analytics: React.FC<{ postData: IgGathrPostData }> = ({ postData }) => {
   } | null>(null);
   const [isRefreshing, setIsRefreshing] = useState(false);
 
-  const { user } = useGlobalContext();
-
   const runAttendanceUpdate = async () => {
-    const attendanceItem = postData.attendanceItem;
     if (attendanceItem === null) return;
     const attendanceHandler = FormResponseHandler.getHandler(attendanceItem);
     setAttendanceList(null);
-    await attendanceHandler.refresh()
+    await attendanceHandler.refreshIfNeeded()
     setAttendanceList({
       list: attendanceHandler.attendanceList,
       accepted: attendanceItem.accepted.length,
@@ -58,7 +54,7 @@ const Analytics: React.FC<{ postData: IgGathrPostData }> = ({ postData }) => {
     runAttendanceUpdate();
   }, []);
 
-  if (attendanceList === null || postData.attendanceItem === null) return <Spinner />;
+  if (attendanceList === null || attendanceItem === null) return <Spinner />;
   if (attendanceList.list.length === 0) return (
     <Text className="text-appPrimary mx-auto mt-8 font-light italic">No attendance data</Text>
   );
@@ -68,7 +64,7 @@ const Analytics: React.FC<{ postData: IgGathrPostData }> = ({ postData }) => {
         refreshing={isRefreshing}
         onRefresh={() => {
           setIsRefreshing(true);
-          const handler = FormResponseHandler.getHandler(postData.attendanceItem!);
+          const handler = FormResponseHandler.getHandler(attendanceItem!);
           handler.refresh().then(() => {
             setIsRefreshing(false);
             setAttendanceList((curr) => ({
@@ -91,13 +87,13 @@ const Analytics: React.FC<{ postData: IgGathrPostData }> = ({ postData }) => {
           { title: "Export attendance and RSVP data" },
         ]} onPress={(e) => {
           if (e.nativeEvent.index === 0) {
-            Clipboard.setUrlAsync(`https://getgathr.app/app/home?formId=${postData.attendanceItem!.formId}`);
+            Clipboard.setUrlAsync(`https://getgathr.app/app/home?formId=${attendanceItem.formId}`);
             showAlert("Link copied!");
           } else if (e.nativeEvent.index === 1) {
-            Linking.openURL(`https://docs.google.com/forms/d/${postData.attendanceItem!.formId}/viewform`);
+            Linking.openURL(`https://docs.google.com/forms/d/${attendanceItem.formId}/viewform`);
           } else if (e.nativeEvent.index === 2) {
             Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Rigid);
-            const csv = FormResponseHandler.getHandler(postData.attendanceItem!).constructCsv();
+            const csv = FormResponseHandler.getHandler(attendanceItem!).constructCsv();
             if (csv === "") {
               Alert.alert(
                 "",
@@ -109,7 +105,7 @@ const Analytics: React.FC<{ postData: IgGathrPostData }> = ({ postData }) => {
               );
               return;
             }
-            sendAnalyticsMail(postData.gathrPostData!.title, user.email, csv).then((isSuccess) => {
+            sendAnalyticsMail(gathrPostData.title, csv).then((isSuccess) => {
               isSuccess && showAlert("Data sent to your email");
             });
           }

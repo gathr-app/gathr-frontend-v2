@@ -286,6 +286,7 @@ const HomeView: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHo
                   }))
                 }))}
                 onPress={((e) => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
                   setShowScreenBlock(false); // to allow zoom image to be pressed
                   if (e.nativeEvent.indexPath.length > 1) { // in sub-menu, so "_interest" or "Your Interests"
                     if (e.nativeEvent.name === "All") { // all interests, so "Your Interest" filter
@@ -321,6 +322,7 @@ const HomeView: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHo
                 />
               </ContextMenu>
               <TouchableOpacity className={`border border-appPrimary rounded-lg px-2 py-1 ${filterTypeState === "Events Today" ? "bg-appPrimary" : ""}`} onPress={() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
                 const newFilter = filterTypeState === "Events Today" ? "All" : "Events Today"
                 setFilterTypeState(newFilter);
                 postLoader.reset({ filterType: newFilter as FeedFilterChoice, filterKey: "" });

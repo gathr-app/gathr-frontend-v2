@@ -162,3 +162,5 @@ export const displayCategories = [
 export const feedConstants = {
   IMAGE_MAX_ASPECT_RATIO: 1.5
 };
+
+export const summaryBarColors = ["#B54722", "#0C644F", "#6A4C93"];

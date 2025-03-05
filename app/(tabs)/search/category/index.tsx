@@ -49,10 +49,11 @@ const Category = () => {
         </View>
       </View>
       <FlatList
+        showsVerticalScrollIndicator={false}
         data={instaProfiles}
         keyExtractor={(_, index) => index.toString()}
         renderItem={({ item }) => (
-          <TouchableOpacity className="flex-1 items-center justify-center border p-4 max-w-[33.333333%] mb-auto" onPress={() => {
+          <TouchableOpacity className="flex-1 items-center justify-center border px-4 py-2 max-w-[33.333333%] mb-auto" onPress={() => {
             router.push({
               pathname: "search/orgPage",
               params: {

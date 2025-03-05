@@ -23,7 +23,11 @@ const { colors } = tailwindConfig.theme.extend;
 const Create = () => {
 
   const router = useRouter();
+  const pagerRef = useRef<PagerView | null>(null);
   const { setIsCreateOptionHidden, user, setUser } = useGlobalContext();
+  const slideAnimationOffset = useRef(new Animated.Value(0)).current;
+  const sliderOptions = useRef(["Create", "Stats"]).current;
+  const { width } = useWindowDimensions();
 
   const [postData, setPostData] = useState<IgGathrPostData[]>([]);
   const [igLogoutLoading, setIgLogoutLoading] = useState(false); // show spinner on logout
@@ -100,7 +104,7 @@ const Create = () => {
               </TouchableOpacity>
             </View>
           </FixedSafeAreaView>{/* Didn't realize FlatList had columns prop lol, so columns implemented manually */}
-          {/* <View className="flex-row relative bg-appBackground2/80">
+          <View className="flex-row relative bg-appBackground2/80">
             <Animated.View
               className="bg-appForeground absolute h-1 bottom-0"
               style={{
@@ -108,7 +112,7 @@ const Create = () => {
                 left: Animated.multiply(slideAnimationOffset, width / 2)
               }}
             />
-            {sliderOptions.map((heading, idx) =>r
+            {sliderOptions.map((heading, idx) =>
               <TouchableOpacity key={idx} onPress={() => {
                 pagerRef.current?.setPage(idx);
               }} className="items-center justify-center h-10 py-1 flex-1">
@@ -124,10 +128,9 @@ const Create = () => {
               slideAnimationOffset.setValue(e.nativeEvent.position + e.nativeEvent.offset);
             }}
           >
-            <CreateTab postData={postData} setPostData={setPostData} setMemberCount={setMemberCount} isReadyFromIgAuth={isReadyFromIgAuth} />
+            <CreateTab postData={postData} setPostData={setPostData} setMemberCount={setMemberCount} />
             <SemesterSummary />
-          </PagerView> */}
-          <CreateTab postData={postData} setPostData={setPostData} setMemberCount={setMemberCount} />
+          </PagerView>
         </>
       }
     </View>

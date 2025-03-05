@@ -2,7 +2,6 @@ import { FirebaseFirestoreTypes, getFirestore } from "@react-native-firebase/fir
 import { InstagramProfileCache } from "../cache";
 import { getUniversityDomain, handleError } from "../helpers";
 import { IgProfileCacheItem } from "../interfaces";
-import { distance } from "fastest-levenshtein";
 import { fuzzy } from "fast-fuzzy";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 

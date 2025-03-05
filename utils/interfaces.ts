@@ -181,6 +181,7 @@ export interface AttendanceItem {
   notResponded: string[];
   formId: string;
   startDateWithEntropy: number;
+  points: number;
 }
 
 export interface ShowedUpItem {

@@ -7,7 +7,10 @@
       "android"
     ],
     "slug": "gathr-v2",
-    "scheme": "gathr",
+    "scheme": [
+      "gathr",
+      "venmo2749"
+    ],
     "version": "2.0.0",
     "orientation": "portrait",
     "icon": "./assets/splash.png",

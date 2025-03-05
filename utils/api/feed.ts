@@ -3,7 +3,6 @@ import { AttendanceCache, InstagramProfileCache } from "../cache";
 import { attendanceStatusFromAttendanceItem, formatMonthYearLocal, getUniversityDomain, handleError } from "../helpers";
 import { AttendanceItem, AttendanceStatus, BasePostExternalProps, FeedFilter, FeedFilterChoice, GathrPostData } from "../interfaces";
 import { getFunctions, httpsCallable } from "@react-native-firebase/functions";
-import { GlobalData } from "../globalData";
 import { router } from "expo-router";
 
 export const getOneBasePost = async (docId: string, email: string): Promise<BasePostExternalProps | null> => {

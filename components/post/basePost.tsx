@@ -113,6 +113,15 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, pro
       deletedEvt = await findEventInCalendar(gathrPostData);
       if (deletedEvt === null) return;
       await deleteEventAsync(deletedEvt.id);
+    } else if ((newAttendanceStatus === "accepted" || newAttendanceStatus === "tentative") && (oldAttendanceStatus === "notResponded")) {
+      // This is a fail-safe, as rsvp pending events should already be on the calendar.
+      // But Apple says that background tasks are "not guaranteed to be delivered"
+      // so there is a chance the calendar notif never arrives due to low battery, etc
+      // Ideally, this block is never executed
+      const ideallyFoundEvt = await findEventInCalendar(gathrPostData);
+      if (ideallyFoundEvt === null) {
+        await createEventFromGathrPostData(gathrPostData);
+      }
     }
     const isSuccess = await addEvent(gathrPostData.docId, newAttendanceStatus);
     if (isSuccess) {
