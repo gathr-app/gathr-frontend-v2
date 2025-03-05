@@ -24,7 +24,7 @@ const UserOnboarding = () => {
   const [tagSelectionState, setTagSelectionState] = useState<boolean[]>(Array(tags.length).fill(false));
   const [isLoading, setIsLoading] = useState(false);
 
-  const { user, isCreateOptionHidden, setIsCreateOptionHidden } = useGlobalContext();
+  const { user, setUser, isCreateOptionHidden, setIsCreateOptionHidden } = useGlobalContext();
   const givenName = useMemo(() => user.name.split(",")[1]?.trim() ?? user.name, []);
 
   const router = useRouter();
@@ -77,6 +77,12 @@ const UserOnboarding = () => {
         const selectedTags = tags.filter((_, idx) => tagSelectionState[idx]);
         const isSuccess = await onboardUser(majors[selectedMajorIdx], years[selectedYearIdx], selectedTags);
         if (!isSuccess) return;
+        setUser((current) => ({
+          ...current,
+          gradYear: years[selectedYearIdx],
+          major: majors[selectedMajorIdx],
+          tags: selectedTags,
+        }));
         router.replace("home");
       }} />
     </FixedSafeAreaView>

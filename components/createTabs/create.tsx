@@ -18,8 +18,7 @@ const CreateTab: React.FC<{
   postData: IgGathrPostData[],
   setPostData: React.Dispatch<React.SetStateAction<IgGathrPostData[]>>,
   setMemberCount: React.Dispatch<React.SetStateAction<number | null>>,
-  isReadyFromIgAuth: boolean,
-}> = ({ postData, setPostData, setMemberCount, isReadyFromIgAuth }) => {
+}> = ({ postData, setPostData, setMemberCount }) => {
 
   const { width } = useWindowDimensions();
   const imgSize = useMemo(() => Math.floor((width - 35) / 3), [width]); // the 3 images' width together plus 35 padding add up to screen width
@@ -46,22 +45,18 @@ const CreateTab: React.FC<{
       InstagramMemberListCache.setCredentials(user.igUserId); // set credentials this class is used later down the navigation stack
       const profile = await InstagramProfileCache.getProfileById(user.igUserId, true);
       setMemberCount(profile?.memberCount ?? null);
-      // if Create view mounts with prior igUserId defined, then the "loadIgPosts" below
-      // as well as the "loadIgPosts" in the useEffect below will be called, causing
-      // an undesirable duplicate call of "loadIgPosts". Below ref prevents that.
-      if (isReadyFromIgAuth) {
-        if (!profile) return;
-        if (profile.tags.length === 0) {
-          router.push("orgOnboarding"); // need to onboard org if profile not set up
-        }
-        IgPostLoader.resetPosts();
-        await loadIgPosts(); // load posts on auth success
+      if (!profile) return;
+      if (profile.tags.length === 0) {
+        router.push("orgOnboarding"); // need to onboard org if profile not set up
       }
+      IgPostLoader.resetPosts();
+      await loadIgPosts(); // load posts on auth success
     };
     runAsync();
   }, [user.igUserId]);
 
   useEffect(() => { // on view focus 1 of 3 things may happen
+    if (user.igUserId === null || user.igToken === null) return;
     if (!isFocused) return;
     if (!backgroundToActiveOrUnknown(appStates)) return; // focus state does not fire when already on this view which breaks push notif flow, so use app state
     if (GlobalData.writePostFlag) { // on create post view dismiss, we need to show an alert
@@ -81,21 +76,12 @@ const CreateTab: React.FC<{
         showTutorialMessage("firstPostCreate", "You can click the event again to update, cancel, or view RSVP data.");
       }, 2000);
     } else if (GlobalData.notifPressCode !== null) { // else if opening from notification create post
-      if (user.igUserId === null || user.igToken === null) return;
-      setIsIgFetchLoading(true);
-      Promise.all([
-        IgPostLoader.getOnePost(GlobalData.notifPressCode),
-        loadIgPosts(false), // we don't want to set loading state here as it is being set above and below
-      ]).then(([postItem, _]) => {
+      IgPostLoader.getOnePost(GlobalData.notifPressCode).then((postItem) => {
         GlobalData.notifPressCode = null;
-        setIsIgFetchLoading(false);
         if (postItem === null) return; // the post was already posted before clicking the notification
         GlobalData.postData = postItem;
         router.push("createPostFromIg");
       });
-    } else if (IgPostLoader.postData.length === 0) { // else if focusing from tab navigation load initial posts
-      if (user.igUserId === null || user.igToken === null) return;
-      loadIgPosts();
     } else { // else reset flags
       GlobalData.writePostFlag = null;
       GlobalData.notifPressCode = null;
@@ -103,20 +89,24 @@ const CreateTab: React.FC<{
   }, [isFocused, appStates, GlobalData.notifPressCode]);
 
   return (
-    <ScrollView showsVerticalScrollIndicator={false} refreshControl={
-      <RefreshControl
-        refreshing={isPullRefreshing}
-        onRefresh={() => {
-          setIsPullRefreshing(true);
-          setPostData([]);
-          IgPostLoader.resetPosts();
-          loadIgPosts().then(() => {
-            setIsPullRefreshing(false);
-            setPostData(IgPostLoader.postData);
-          });
-        }} 
-      />
-    }>
+    <ScrollView
+      contentContainerStyle={{paddingBottom: 160}} // quirk with pager view
+      showsVerticalScrollIndicator={false}
+      refreshControl={
+        <RefreshControl
+          refreshing={isPullRefreshing}
+          onRefresh={() => {
+            setIsPullRefreshing(true);
+            setPostData([]);
+            IgPostLoader.resetPosts();
+            loadIgPosts().then(() => {
+              setIsPullRefreshing(false);
+              setPostData(IgPostLoader.postData);
+            });
+          }} 
+        />
+      }
+    >
       <View className="flex-row flex-wrap py-1 px-2 justify-between">
         {
           postData.map((post, idx) => <InstagramPost key={idx} post={post} imgSize={imgSize} isDisabled={isIgFetchLoading} />)

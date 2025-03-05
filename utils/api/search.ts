@@ -1,9 +1,9 @@
 import { FirebaseFirestoreTypes, getFirestore } from "@react-native-firebase/firestore";
 import { InstagramProfileCache } from "../cache";
 import { getUniversityDomain, handleError } from "../helpers";
-import { BasePostExternalProps, FeedFilter, FeedFilterChoice, GathrPostData, IgProfileCacheItem } from "../interfaces";
-import { getFunctions, httpsCallable } from "@react-native-firebase/functions";
-import { distance } from "fastest-levenshtein";
+import { IgProfileCacheItem } from "../interfaces";
+import { fuzzy } from "fast-fuzzy";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 
 export class SearchPaginator {
   domain: string;
@@ -57,7 +57,11 @@ export class SearchPaginator {
 }
 
 export class SearchManager {
-  static orgNameMappings: { [key: string]: string } = {};
+  static orgMappings: Record<string, {
+    username: string;
+    name: string | null;
+    bio: string | null;
+  }> = {};
   private static isPreloaded = false;
   static firestore = getFirestore();
   static email: string | null = null;
@@ -73,39 +77,69 @@ export class SearchManager {
       throw new Error("Null email");
     }
     const domain = getUniversityDomain(this.email);
-    const doc = await this.firestore.collection(domain).doc("allOrgs").get();
-    this.orgNameMappings = doc.data() ?? {};
+    const lastUpdateTimeStr = await AsyncStorage.getItem("allOrgs_lastUpdateTime");
+    let refreshNeeded = true;
+    if (lastUpdateTimeStr !== null) {
+      const updateDoc = await this.firestore.collection("allOrgsUpdates").doc(domain).get();
+      const update = updateDoc.data()?.update as undefined | number;
+      if (update !== undefined && update < Number(lastUpdateTimeStr)) {
+        refreshNeeded = false;
+      }
+    }
+    if (refreshNeeded) {
+      const doc = await this.firestore.collection("allOrgs").doc(domain).get({ source: "server" });
+      this.orgMappings = doc.data() ?? {};
+      await AsyncStorage.multiSet([
+        ["allOrgs_cached", JSON.stringify(this.orgMappings)],
+        ["allOrgs_lastUpdateTime", new Date().getTime().toString()]
+      ]);
+    } else {
+      const mappings = await AsyncStorage.getItem("allOrgs_cached");
+      if (mappings === null) {
+        this.orgMappings = {};
+      } else {
+        this.orgMappings = JSON.parse(mappings);
+      }
+    }
     this.isPreloaded = true;
   };
 
   private static getIdsWithSimilarityThreshold = (search: string, threshold: number): string[] => {
-    const keysWithDistances = Object.keys(this.orgNameMappings).map((orgName) => ({
-      orgName,
-      dist: distance(search, orgName),
-      isSubstring: orgName.toLowerCase().includes(search.toLowerCase()),
-    })).filter((item) => (item.dist <= threshold) || item.isSubstring);
-    keysWithDistances.sort((a, b) => b.dist - a.dist);
-    return keysWithDistances.map((item) => this.orgNameMappings[item.orgName]).slice(0, 30);
+    const keysWithDistances = Object.entries(this.orgMappings).map(([igId, { username, bio, name }]) => {
+      const nameScore = fuzzy(search, name ?? "");
+      const bioScore = fuzzy(search, bio ?? "");
+      const usernameScore = fuzzy(search, username);
+      return {
+        igId,
+        score: 0.4 * nameScore + 0.3 * usernameScore + 0.3 * bioScore,
+      }
+    });
+    keysWithDistances.sort((a, b) => b.score - a.score);
+    // firestore restriction of 30 for "in" query
+    return keysWithDistances.slice(0, 30).map((item) => item.igId);
   };
 
   static fetchOrgsByFilter = async (tagFilter: string): Promise<{ igId: string, profileCache: IgProfileCacheItem }[]> => {
-    if (this.email === null) {
-      throw new Error("Null email");
+    try {
+      if (this.email === null) {
+        throw new Error("Null email");
+      }
+      if (!tagFilter) {
+        throw new Error("Tag filter cannot be an empty string.");
+      }
+
+      tagFilter = tagFilter.replaceAll("\n", " "); // some categories have newlines when displayed in search view
+      if (!this.resultsByFilter.hasOwnProperty(tagFilter)) {
+        this.resultsByFilter[tagFilter] = new SearchPaginator(tagFilter, this.email);
+      }
+      const paginator = this.resultsByFilter[tagFilter];
+      await paginator.fetchOrgs();
+
+      return paginator.searchResults;
+    } catch (error) {
+      handleError(error);
+      return [];
     }
-
-    tagFilter = tagFilter.trim().toLowerCase();
-
-    if (!tagFilter) {
-      throw new Error("Tag filter cannot be an empty string.");
-  }
-
-    if (!this.resultsByFilter.hasOwnProperty(tagFilter)) {
-      this.resultsByFilter[tagFilter] = new SearchPaginator(tagFilter, this.email);
-    }
-    const paginator = this.resultsByFilter[tagFilter];
-    await paginator.fetchOrgs();
-
-    return paginator.searchResults;
   };
 
   static fetchOrgsByQuery = async (search: string): Promise<{ igId: string, profileCache: IgProfileCacheItem }[]> => {

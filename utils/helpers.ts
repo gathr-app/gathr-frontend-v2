@@ -3,6 +3,7 @@ import messaging from "@react-native-firebase/messaging";
 import { createEventAsync, EntityTypes, Event, getCalendarsAsync, getDefaultCalendarAsync, getEventsAsync, requestCalendarPermissionsAsync, PermissionStatus, Availability, EventStatus, Alarm } from "expo-calendar";
 import { Alert, AlertButton, AppStateStatus, Linking, Platform } from "react-native";
 import { Notifier, NotifierComponents } from "react-native-notifier";
+import * as Haptics from "expo-haptics";
 
 import { AttendanceItem, AttendanceStatus, GathrPostData } from "./interfaces";
 import { GlobalData } from "@/utils/globalData";
@@ -13,6 +14,7 @@ const { colors } = tailwindConfig.theme.extend;
 export const getCategoryImage = (fileName: string) => `https://firebasestorage.googleapis.com/v0/b/gathr-v2-3afca.appspot.com/o/categories%2F${fileName}.jpg?alt=media`;
 
 export const showAlert = (message: string, color: string = "success") => {
+  Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
   Notifier.showNotification({
     title: message,
     Component: NotifierComponents.Alert,
@@ -256,6 +258,4 @@ export const getSemesterDates = (semester: string): { start: Date; end: Date } =
   return { start, end };
 };
 
-
-
-
+export const formatPercentage = (num: number) => `${isNaN(num) ? 0 : Math.round(num * 100)}%`;

@@ -55,12 +55,6 @@ const ManageOrgs = () => {
     }
   };
 
-  const loadMoreIfLastItemInView = useCallback(({ viewableItems }: { viewableItems: ViewToken<(IgProfileCacheItem)>[] }) => {
-    // same concept as feed loader, load more orgs when last one visible
-    if (viewableItems.length === 0 || JoinedOrgLoader.orgs.length === 0) return;
-    if (viewableItems[viewableItems.length - 1].index === JoinedOrgLoader.orgs.length - 1) loadMoreOrgs();
-  }, []);
-
   const loadMoreOrgs = () => {
     setIsLoading(true);
     JoinedOrgLoader.loadOrgs().then(() => {
@@ -108,7 +102,8 @@ const ManageOrgs = () => {
               <Spinner />
             </View>
         }
-        onViewableItemsChanged={loadMoreIfLastItemInView}
+        onEndReached={loadMoreOrgs}
+        onEndReachedThreshold={0.5}
       />
     </FixedSafeAreaView>
   )

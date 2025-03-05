@@ -2,7 +2,7 @@ import { getFunctions, httpsCallable } from "@react-native-firebase/functions";
 import * as WebBrowser from "expo-web-browser";
 import { instagram } from "@/utils/constants";
 import { handleError } from "@/utils/helpers";
-import { InstagramDetails, InstagramOAuthResponse, UserProps } from "@/utils/interfaces";
+import { InstagramOAuthResponse } from "@/utils/interfaces";
 
 export const handleInstagramOauth: () => Promise<InstagramOAuthResponse | null> = async () => {
   try {

@@ -1,7 +1,7 @@
 import { View, Text, FlatList, TouchableOpacity, ActivityIndicator } from "react-native";
 import React, { useState, useEffect } from "react";
 import { Icon } from "@rneui/themed";
-import { Image, ImageRef } from "expo-image";
+import { Image } from "expo-image";
 import { useRouter, useLocalSearchParams } from "expo-router";
 
 import { getCategoryImage } from "@/utils/helpers";
@@ -18,30 +18,18 @@ const Category = () => {
 
   const [instaProfiles, setInstaProfiles] = useState<{ igId: string; profileCache: IgProfileCacheItem }[]>([]);
   const [loading, setLoading] = useState(false);
-  const [noMoreLeft, setNoMoreLeft] = useState(false);
 
-  const categoryName = Array.isArray(name) ? name[0] : name;
+  const categoryName = name as string;
 
   useEffect(() => {
     fetchData();
   }, [categoryName]);
 
   const fetchData = async () => {
-    if (loading || noMoreLeft) return;
-
+    if (loading) return;
     setLoading(true);
-    try {
-      const data = await SearchManager.fetchOrgsByFilter(categoryName);
-      if (data.length === 0) {
-        setNoMoreLeft(true);
-      } else {
-        setInstaProfiles(data);
-      }
-    } catch (error) {
-      console.error("Error fetching orgs:", error);
-    } finally {
-      setLoading(false);
-    }
+    const data = await SearchManager.fetchOrgsByFilter(categoryName);
+    setInstaProfiles(data);
   };
 
   return (
@@ -60,39 +48,37 @@ const Category = () => {
           <Text className="font-bold text-4xl ml-2 text-appPrimary">{name}</Text>
         </View>
       </View>
-
-      <View className="flex-1 mt-8">
-        <FlatList
-          data={instaProfiles}
-          keyExtractor={(_, index) => index.toString()}
-          renderItem={({ item }) => (
-            <TouchableOpacity className="flex-1 items-start justify-center p-4" onPress={() => {
-              router.push({
-                pathname: "search/orgPage",
-                params: {
-                  filterType: "_org",
-                  filterKey: item.igId,
-                  username: item.profileCache.username,
-                  description: item.profileCache.bio,
-                  pfpUrl: item.profileCache.profilePicUrl ? encodeURI(item.profileCache.profilePicUrl) : item.profileCache.profilePicUrl,
-                  memberCount: item.profileCache.memberCount,
-                }
-              });
-            }}>
-              <Image
-                source={{ uri: item.profileCache.profilePicUrl }}
-                className="w-24 h-24 rounded-xl"
-              />
-              <Text className="text-center text-xs mt-2 font-semibold text-appPrimary">{item.profileCache.username}</Text>
-            </TouchableOpacity>
-          )}
-          numColumns={3}
-          contentContainerStyle={{ paddingBottom: 16 }}
-          onEndReached={fetchData}
-          onEndReachedThreshold={0.5}
-          ListFooterComponent={loading ? <ActivityIndicator size="large" color={colors.appPrimary} /> : null}
-        />
-      </View>
+      <FlatList
+        showsVerticalScrollIndicator={false}
+        data={instaProfiles}
+        keyExtractor={(_, index) => index.toString()}
+        renderItem={({ item }) => (
+          <TouchableOpacity className="flex-1 items-center justify-center border px-4 py-2 max-w-[33.333333%] mb-auto" onPress={() => {
+            router.push({
+              pathname: "search/orgPage",
+              params: {
+                filterType: "_org",
+                filterKey: item.igId,
+                username: item.profileCache.username,
+                description: item.profileCache.bio,
+                pfpUrl: encodeURI(item.profileCache.profilePicUrl),
+                memberCount: item.profileCache.memberCount,
+              }
+            });
+          }}>
+            <Image
+              source={{ uri: item.profileCache.profilePicUrl }}
+              className="w-24 h-24 rounded-xl border border-appBackground2"
+            />
+            <Text className="text-center text-xs mt-2 font-semibold text-appPrimary">{item.profileCache.name}</Text>
+          </TouchableOpacity>
+        )}
+        numColumns={3}
+        contentContainerStyle={{ paddingBottom: 16, paddingTop: 12 }}
+        onEndReached={fetchData}
+        onEndReachedThreshold={0.5}
+        //ListFooterComponent={loading ? <ActivityIndicator size="large" color={colors.appPrimary} /> : null}
+      />
     </View>
   )
 }

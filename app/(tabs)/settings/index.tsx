@@ -225,7 +225,7 @@ const Settings = () => {
               }}
             />
           }
-          <SettingsToggleItem
+          {/* <SettingsToggleItem
             text="Dark Mode"
             icon={lightMode ? "light-mode" : "dark-mode"}
             isSelected={!lightMode}
@@ -234,7 +234,7 @@ const Settings = () => {
               setLightMode(!lightMode);
               await AsyncStorage.setItem("pref_lightMode", String(!lightMode));
             }}
-          />
+          /> */}
         </SettingsGroup>
         <SettingsGroup heading="Organization">
           <SettingsToggleItem
@@ -302,7 +302,6 @@ const Settings = () => {
               Linking.openURL(reportBug);
             });
           }} isNotNavigator />
-          <SettingsItem text="RSVP Help" icon="info" onPress={() => { router.push("rsvpHelp"); }} isNotNavigator />
         </SettingsGroup>
         <SettingsGroup heading="Exit">
           <SettingsItem text="Log Out" icon="logout" onPress={handleLogout} isNotNavigator />

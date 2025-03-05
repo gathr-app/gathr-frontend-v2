@@ -113,6 +113,15 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, pro
       deletedEvt = await findEventInCalendar(gathrPostData);
       if (deletedEvt === null) return;
       await deleteEventAsync(deletedEvt.id);
+    } else if ((newAttendanceStatus === "accepted" || newAttendanceStatus === "tentative") && (oldAttendanceStatus === "notResponded")) {
+      // This is a fail-safe, as rsvp pending events should already be on the calendar.
+      // But Apple says that background tasks are "not guaranteed to be delivered"
+      // so there is a chance the calendar notif never arrives due to low battery, etc
+      // Ideally, this block is never executed
+      const ideallyFoundEvt = await findEventInCalendar(gathrPostData);
+      if (ideallyFoundEvt === null) {
+        await createEventFromGathrPostData(gathrPostData);
+      }
     }
     const isSuccess = await addEvent(gathrPostData.docId, newAttendanceStatus);
     if (isSuccess) {
@@ -187,15 +196,13 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, pro
                 filterKey: gathrPostData.igUserId,
                 username: profileCache.username,
                 description: profileCache.bio,
-                pfpUrl: profileCache.profilePicUrl ? encodeURI(profileCache.profilePicUrl) : profileCache.profilePicUrl,
+                pfpUrl: encodeURI(profileCache.profilePicUrl),
                 memberCount: profileCache.memberCount,
               }
             });
           }}
         >
-          {profileCache.profilePicUrl !== null &&
-            <Image className="rounded-full" style={{ width: 30, height: 30 }} source={{ uri: profileCache.profilePicUrl }} />
-          }
+          <Image className="rounded-full" style={{ width: 30, height: 30 }} source={{ uri: profileCache.profilePicUrl }} />
           {/* <Text className="text-appPrimary font-bold mx-1">{profileCache.username}</Text> */}
         </TouchableOpacity>
         <View className="absolute bottom-0 flex-row items-baseline justify-between w-full">
@@ -305,7 +312,7 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, pro
                         filterKey: tags[idx],
                         username: profileCache.username,
                         description: profileCache.bio,
-                        pfpUrl: profileCache.profilePicUrl ? encodeURI(profileCache.profilePicUrl) : profileCache.profilePicUrl,
+                        pfpUrl: encodeURI(profileCache.profilePicUrl),
                       }
                     });
                   }}

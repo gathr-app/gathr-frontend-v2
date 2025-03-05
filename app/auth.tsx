@@ -1,10 +1,9 @@
 import GoogleSignIn from "@/components/buttons/GoogleSignIn";
 import React, { useEffect, useRef, useState } from "react";
-import { View, Text, Button, Animated, StyleSheet, Easing, Image, TouchableWithoutFeedback } from "react-native";
+import { View, Text, Animated, Easing } from "react-native";
 
 import { Dropdown } from "@/components/dropdown";
 import { GlobalData } from "@/utils/globalData";
-import { isReviewMode } from "@/utils/api/metadata";
 
 // show logo and google oauth button
 
@@ -15,18 +14,9 @@ const Auth: React.FC = () => {
   const horizontalRightMovement = useRef(new Animated.Value(-145)).current;
   const horizontalLeftMovement = useRef(new Animated.Value(0)).current;
 
-  const [isReview, setIsReview] = useState(false);
   const [selectedIdx, setSelectedIdx] = useState<number | null>(0);
 
   useEffect(() => {
-
-    // lazily fetch review mode and set if found
-    isReviewMode().then((isReview_) => {
-      if (isReview_) {
-        setIsReview(true);
-        setSelectedIdx(null); // 0 refers to UF so set to null to deselect the dropdown
-      }
-    });
 
     Animated.parallel([
       Animated.timing(buttonPosition, {
@@ -81,11 +71,11 @@ const Auth: React.FC = () => {
         transform: [{ translateY: buttonPosition }],
         opacity: opacityVal,
       }]}>
-        {isReview &&
+        {GlobalData.isReview &&
           <View className="w-4/5 mb-3">
             <Dropdown
               defaultText="Select Your University"
-              options={["University of Florida", "Test University"]}
+              options={["University of Florida", "No University"]}
               selectedIdx={selectedIdx}
               setSelectedIdx={setSelectedIdx}
             />

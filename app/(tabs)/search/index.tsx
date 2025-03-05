@@ -1,4 +1,4 @@
-import { View, Text, FlatList, TouchableOpacity, BackHandler, TextInput } from "react-native";
+import { View, Text, FlatList, TouchableOpacity, BackHandler, TextInput, Keyboard } from "react-native";
 import React, { useState, useRef, useEffect, useMemo } from "react";
 import { Icon, SearchBar } from "@rneui/themed";
 import { Image } from "expo-image";
@@ -10,7 +10,6 @@ import { FixedSafeAreaView } from "@/components/fixedSafeAreaView";
 import { getCategoryImage } from "@/utils/helpers";
 import { SearchManager } from "@/utils/api/search";
 import { IgProfileCacheItem } from "@/utils/interfaces";
-import { useGlobalContext } from "@/app/_layout";
 
 const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
@@ -123,7 +122,7 @@ const SearchFocused: React.FC<{ isFocused: boolean, setIsFocused: React.Dispatch
       exiting={FadeOut.duration(200)}
     >
       <FixedSafeAreaView disableBottomSafeArea className="flex-1">
-        <View className="flex-row items-center mt-2 px-3 gap-2">
+        <View className="flex-row items-center mt-2 px-3 mb-2 gap-2">
           <SearchBar
             ref={searchBarRef}
             autoCapitalize="none"
@@ -159,14 +158,16 @@ const SearchFocused: React.FC<{ isFocused: boolean, setIsFocused: React.Dispatch
         {searchQuery ? (
           searchResults && searchResults.length > 0 ? (
             <FlatList
+              keyboardShouldPersistTaps="handled"
               showsVerticalScrollIndicator={false}
               data={searchResults}
               keyExtractor={(item) => item.igId}
               renderItem={({ item }) => {
                 return (
                   <TouchableOpacity
-                    className="flex-row items-center p-3 border-b"
+                    className="mx-2"
                     onPress={() => {
+                      Keyboard.dismiss();
                       router.push({
                         pathname: "/search/orgPage",
                         params: {
@@ -174,17 +175,20 @@ const SearchFocused: React.FC<{ isFocused: boolean, setIsFocused: React.Dispatch
                           filterKey: item.igId,
                           username: item.profileCache.username,
                           description: item.profileCache.bio,
-                          pfpUrl: item.profileCache.profilePicUrl ? encodeURI(item.profileCache.profilePicUrl) : item.profileCache.profilePicUrl,
+                          pfpUrl: encodeURI(item.profileCache.profilePicUrl),
                           memberCount: item.profileCache.memberCount,
                         }
                       });
                     }}
                   >
-                    <Image
-                      source={{ uri: item.profileCache.profilePicUrl }}
-                      className="w-10 h-10 rounded-full"
-                    />
-                    <Text className="ml-2 text-lg text-appPrimary">{item.profileCache.username}</Text>
+                    <View className="flex-row items-center my-3 mx-2">
+                      <Image
+                        source={{ uri: item.profileCache.profilePicUrl }}
+                        className="w-10 h-10 rounded-full"
+                      />
+                      <Text className="ml-2 text-appPrimary">{item.profileCache.name}</Text>
+                    </View>
+                    <View className="h-[1] bg-appBackground2" />
                   </TouchableOpacity>
                 )
               }}
