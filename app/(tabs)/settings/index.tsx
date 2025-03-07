@@ -24,7 +24,7 @@ const SettingsItem: React.FC<{ text: string; icon: string, onPress: () => void, 
   <View>
     <TouchableOpacity onPress={onPress}>
       <View className="flex-row items-center px-5 py-4">
-        <Icon className="mr-2" size={20} name={icon} color={isDanger ? colors.appDanger : colors.appPrimary} type="material" />
+        <Icon className="mr-2" size={20} name={icon} color={isDanger ? colors.appDanger : colors.appPrimary} type={icon === "instagram" ? "feather" : "material"} />
         <Text className={`font-semibold mr-auto ${isDanger ? "text-appDanger" : "text-appPrimary"}`}>{text}</Text>
         {!isNotNavigator &&
           <Icon size={20} name="arrow-forward-ios" color={isDanger ? colors.appDanger : colors.appBackground2} type="material" />
@@ -181,16 +181,6 @@ const Settings = () => {
         </SettingsGroup>
         <SettingsGroup heading="Preferences">
           <SettingsDropDownItem
-            prefKey="pref_calendarAddAskEveryTime"
-            options={[
-              ["Always \"Going\"", "false"],
-              ["Ask Every Time", "true"],
-            ]}
-            title={`Individual Calendar\nAdditions`}
-            icon="edit-calendar"
-            description={`Set behavior when adding individual events via your feed. You can either have the choice to tell the organizer you are "Going" or "Maybe Going" each time, or simply indicate you're "Going" by default.`}
-          />
-          <SettingsDropDownItem
             prefKey="pref_relativeAlarm"
             options={[
               ["None", "none"],
@@ -272,6 +262,7 @@ const Settings = () => {
         </SettingsGroup>
         <SettingsGroup heading="Let's Talk">
           <SettingsItem text="Leave a Review" icon="star" onPress={() => { Linking.openURL("https://apps.apple.com/app/id6569248386?action=write-review"); }} isNotNavigator />
+          <SettingsItem text="Follow Us on Instagram" icon="instagram" onPress={() => { Linking.openURL("https://instagram.com/theofficialgathr"); }} isNotNavigator />
           <ContextMenu
             dropdownMenuMode
             actions={[

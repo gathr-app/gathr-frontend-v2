@@ -145,11 +145,12 @@ const RootLayout: React.FC = () => {
           messaging().getInitialNotification().then((initMessage) => {
             if (initMessage === null) { // the app wasn't opened from a push notif so go to app as usual
               AsyncStorage.getItem("pref_isCreateOptionHidden", (_, isCreateOptionHidden_) => {
-                setIsCreateOptionHidden(isCreateOptionHidden_ === "true");
+                const isCreateOptionHiddenBool = isCreateOptionHidden_ === "true" || !isCreateOptionHidden_; // true if not defined
+                setIsCreateOptionHidden(isCreateOptionHiddenBool);
                 if (globalSearchParams.destination) { // deep link handling
                   router.dismissTo(decodeURIComponent(globalSearchParams.destination as string));
                 } else {
-                  router.dismissTo(isCreateOptionHidden_ === "true" ? "home" : "create");
+                  router.dismissTo(isCreateOptionHiddenBool ? "home" : "create");
                 }
               });
             } else { // the app was opened from a push notif so go to the relevent view now that we are authenticated
@@ -269,7 +270,7 @@ const RootLayout: React.FC = () => {
 
   return (
     <GestureHandlerRootView>{/* React Native Gesture Handler */}
-      <NotifierWrapper useRNScreensOverlay>{/* React Native Notifier (for banner notifications like create post success or errors)*/}
+      
         <GlobalContext.Provider
           value={{
             isLoggedIn,
@@ -299,7 +300,6 @@ const RootLayout: React.FC = () => {
             <Stack.Screen name="(modals)/summaryIndividual" options={{ presentation: "modal" }} />
           </Stack>
         </GlobalContext.Provider>
-      </NotifierWrapper>
     </GestureHandlerRootView>
   );
 }

@@ -63,7 +63,7 @@ const UserOnboarding = () => {
           size={20}
           type="material"
         />
-        <Text className={isCreateOptionHidden ? "text-appSecondary" : "text-appForeground"}>I Represent an Organization</Text>
+        <Text className={isCreateOptionHidden ? "text-appSecondary" : "text-appForeground"}>I Am Joining as an Organization</Text>
       </TouchableOpacity>
       <Text className="mt-4 mb-2 ml-2 text-lg text-center text-appPrimary">What are your interests?</Text>
       <ScrollView>

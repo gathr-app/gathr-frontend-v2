@@ -9,6 +9,7 @@ import { IgPostLoader } from "@/utils/api/instagram";
 import { UpcomingEventPostLoader } from "@/utils/api/feed";
 import { JoinedOrgLoader } from "@/utils/api/org";
 import { InstagramProfileCache } from "@/utils/cache";
+import { NotifierWrapper } from "react-native-notifier";
 
 const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
@@ -48,7 +49,7 @@ const TabLayout = () => {
   }, [pathname]);
 
   return (
-    <>
+    <NotifierWrapper useRNScreensOverlay>{/* React Native Notifier (for banner notifications like create post success or errors)*/}
       <Tabs
         screenOptions={{
           tabBarActiveTintColor: colors.appPrimary,
@@ -89,7 +90,7 @@ const TabLayout = () => {
           )
         })}
       </Tabs>
-    </>
+    </NotifierWrapper>
   );
 };
 

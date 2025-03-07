@@ -57,7 +57,6 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, pro
   const [isDescriptionShown, setIsDescriptionShown] = useState(false);
   const [carouselIdx, setCarouselIdx] = useState(0);
   const [attendanceStatusState, setAttendanceStatusState] = useState<AttendanceStatus>(attendanceStatus);
-  const [calendarAddAskEveryTime, setCalendarAddAskEveryTime] = useState(false);
 
   const carouselSelectionIndication = useMemo(() => {
     const selection = Array(gathrPostData.imageUrls.length).fill(false) as boolean[];
@@ -75,12 +74,6 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, pro
   useEffect(() => {
     Promise.all(gathrPostData.imageUrls.map(async (imgUrl) => await Image.loadAsync(imgUrl))).then((imgSources) => { imgSourcesRef.current = imgSources; })
   }, []);
-
-  useEffect(() => {
-    AsyncStorage.getItem("pref_calendarAddAskEveryTime", (_, calendarAddAskEveryTime_) => {
-      setCalendarAddAskEveryTime(calendarAddAskEveryTime_ === "true");
-    });
-  }, [isFocused]);
 
   const configureAnimation = useMemo(() => {
     return () => {
@@ -150,7 +143,7 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, pro
         },
         duration: 7000
       });
-      showTutorialMessage("firstCalendarAdd", "You can change your RSVP status to let the organizer know your intent on attending. Use the Calendar Tab to manage your events.");
+      //showTutorialMessage("firstCalendarAdd", "You can change your RSVP status to let the organizer know your intent on attending. Use the Calendar Tab to manage your events.");
     } else { // fallback if failed
       AttendanceCache.setAttendanceCacheForEmail(gathrPostData.docId, user.email, oldAttendanceStatus);
       setAttendanceStatusState(oldAttendanceStatus);
@@ -207,7 +200,7 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, pro
         </TouchableOpacity>
         <View className="absolute bottom-0 flex-row items-baseline justify-between w-full">
           <ContextMenu
-            disabled={!calendarAddAskEveryTime && attendanceStatusState === "notInvited" || isExpired.current}
+            disabled={attendanceStatusState === "notInvited" || isExpired.current}
             dropdownMenuMode
             className=""
             actions={attendanceStatusState === "notInvited" ? [
@@ -224,10 +217,10 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, pro
           >
             <TouchableOpacity
               className="p-2"
-              disabled={calendarAddAskEveryTime || attendanceStatusState !== "notInvited" || isExpired.current} // negation of context menu disable
+              disabled={attendanceStatusState !== "notInvited" || isExpired.current}
               onPress={() => { eventAddHelper("accepted"); }}
             >
-              <View className="rounded-full p-2 mr-3 mt-3 flex-row items-center bg-appBackground2/40">
+              <View className="rounded-full p-1 mr-3 mt-3 flex-row items-center bg-appBackground2/40">
                 <Icon
                   color={isExpired.current ? colors.appSecondary : attendanceStatusText[attendanceStatusState][1]}
                   name={isExpired.current ? "event-busy" : attendanceStatusText[attendanceStatusState][2]}
@@ -261,10 +254,10 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, pro
                 configureAnimation();
                 setIsDescriptionShown(!isDescriptionShown);
               }}>
-              <View className="p-2 ml-3 mt-3 rounded-full bg-appBackground2/40">
+              <View className="p-1 ml-3 mt-3 rounded-full bg-appBackground2/40">
                 <Icon
                   color={colors.appPrimary}
-                  name={isDescriptionShown ? "close" : "more-horiz"}
+                  name={isDescriptionShown ? "close" : "keyboard-arrow-down"}
                   size={25}
                   type="material"
                 />

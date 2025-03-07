@@ -186,7 +186,7 @@ const HomeView: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHo
   }, [zoomImageData]);
 
   useEffect(() => {
-    if (!isFocused || postLoader.postPropsList.length === 0) return;
+    if (postLoader.postPropsList.length === 0) return;
     postLoader.propagateAttendanceCache().then(() => {
       setPostPropsList(postLoader.postPropsList);
     });

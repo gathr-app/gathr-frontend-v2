@@ -1,6 +1,6 @@
 import { useIsFocused } from "@react-navigation/native";
 import { Icon } from "@rneui/themed";
-import { openEventInCalendarAsync } from "expo-calendar";
+import { deleteEventAsync, openEventInCalendarAsync } from "expo-calendar";
 import * as Haptics from "expo-haptics";
 import { Image } from "expo-image";
 import { useRouter } from "expo-router";
@@ -16,7 +16,7 @@ import { Spinner } from "@/components/progress";
 import { UpcomingEventPostLoader } from "@/utils/api/feed";
 import { addEvent } from "@/utils/api/user";
 import { AttendanceCache } from "@/utils/cache";
-import { backgroundToActiveOrUnknown, findEventInCalendar, formatDateRangeLocal } from "@/utils/helpers";
+import { backgroundToActiveOrUnknown, createEventFromGathrPostData, findEventInCalendar, formatDateRangeLocal } from "@/utils/helpers";
 import { AttendanceStatus, BasePostExternalProps } from "@/utils/interfaces";
 import { GlobalData } from "@/utils/globalData";
 
@@ -50,7 +50,7 @@ const Calendar = () => {
     setPostProps(UpcomingEventPostLoader.postPropsList);
   };
 
-  const acceptOrTentativeEvent = async (index: number, attendanceStatus: AttendanceStatus) => {
+  const acceptOrTentativeOrDeclineEvent = async (index: number, attendanceStatus: AttendanceStatus) => {
     const oldPostProps = UpcomingEventPostLoader.postPropsList;
     const docId = (oldPostProps[index] as BasePostExternalProps).gathrPostData.docId;
     const oldAttendanceStatus = (oldPostProps[index] as BasePostExternalProps).attendanceStatus;
@@ -64,6 +64,18 @@ const Calendar = () => {
       UpcomingEventPostLoader.postPropsList = oldPostProps; // reassign data in the loader
       AttendanceCache.setAttendanceCacheForEmail(docId, user.email, oldAttendanceStatus); // need to update cached attendance state
       setPostProps(oldPostProps); // and then set it to the state
+    } else { // after api call success safely add/delete event if needed (for deletion, this is necessary, but for other 2 cases this is a fail-safe)
+      const gathrPostData = (oldPostProps[index] as BasePostExternalProps).gathrPostData;
+      const evt = await findEventInCalendar(gathrPostData);
+      if (evt !== null) {
+        if (attendanceStatus === "declined") {
+          await deleteEventAsync(evt.id);
+        }
+      } else {
+        if (attendanceStatus === "accepted" || attendanceStatus === "tentative") {
+          await createEventFromGathrPostData(gathrPostData);
+        }
+      }
     }
   };
 
@@ -75,7 +87,7 @@ const Calendar = () => {
 
   useEffect(() => {
     // if the user changes rsvp in home tab it needs to be reflected here
-    if (!isFocused || UpcomingEventPostLoader.postPropsList.length === 0) return;
+    if (UpcomingEventPostLoader.postPropsList.length === 0) return;
     UpcomingEventPostLoader.propagateAttendanceCache().then(() => {
       setPostProps(UpcomingEventPostLoader.postPropsList);
     });
@@ -150,7 +162,10 @@ const Calendar = () => {
                         }
                         const evt = await findEventInCalendar(item.gathrPostData);
                         if (evt === null) return;
-                        await openEventInCalendarAsync({ id: evt.id });
+                        const { action } = await openEventInCalendarAsync({ id: evt.id });
+                        if (action === "deleted") {
+                          acceptOrTentativeOrDeclineEvent(index, "declined");
+                        }
                       }}>
                         <Icon
                           color={colors.appPrimary}
@@ -167,11 +182,7 @@ const Calendar = () => {
                     {attendanceStatuses.map(([attendanceStatus, attendanceButtonText], idx) =>
                       <TouchableOpacity disabled={now.current.getTime() > item.gathrPostData.startDate} key={idx} className={`my-auto ${attendanceStatus === item.attendanceStatus ? "bg-appForeground" : ""} border-appForeground rounded-md px-2 py-1 border ${now.current.getTime() > item.gathrPostData.startDate ? "opacity-50" : ""}`} onPress={() => {
                         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
-                        if (attendanceStatus === "declined") {
-                          acceptOrTentativeEvent(index, attendanceStatus);
-                        } else {
-                          acceptOrTentativeEvent(index, attendanceStatus);
-                        }
+                        acceptOrTentativeOrDeclineEvent(index, attendanceStatus);
                       }}>
                         <Text className={attendanceStatus === item.attendanceStatus ? "text-appPrimary" : "text-appForeground"}>{attendanceButtonText}</Text>
                       </TouchableOpacity>
