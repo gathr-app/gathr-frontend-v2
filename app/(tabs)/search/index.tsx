@@ -1,6 +1,6 @@
 import { View, Text, FlatList, TouchableOpacity, BackHandler, TextInput, Keyboard } from "react-native";
-import React, { useState, useRef, useEffect, useMemo } from "react";
-import { Icon, SearchBar } from "@rneui/themed";
+import React, { useState, useRef, useEffect } from "react";
+import { Icon } from "@rneui/themed";
 import { Image } from "expo-image";
 import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
 import { displayCategories } from "@/utils/constants";
@@ -123,30 +123,16 @@ const SearchFocused: React.FC<{ isFocused: boolean, setIsFocused: React.Dispatch
     >
       <FixedSafeAreaView disableBottomSafeArea className="flex-1">
         <View className="flex-row items-center mt-2 px-3 mb-2 gap-2">
-          <SearchBar
+          <TextInput
+            className="flex-1 bg-appBackground2 h-10 text-appPrimary px-3 rounded-2xl"
             ref={searchBarRef}
             autoCapitalize="none"
             autoCorrect={false}
             value={searchQuery}
             onChangeText={setSearchQuery}
             placeholder="Find your community"
-            containerStyle={{
-              flex: 1,
-              backgroundColor: colors.appBackground,
-              padding: 0
-            }}
-            inputContainerStyle={{
-              backgroundColor: colors.appBackground2,
-              height: 40,
-              top: 0,
-            }}
-            searchIcon={{ color: colors.appSecondary }}
-            clearIcon={{ color: colors.appSecondary }}
-            style={{ color: colors.appPrimary }}
             placeholderTextColor={colors.appSecondary}
-            round
             onFocus={() => setIsFocused(true)}
-          // onBlur={() => setIsFocused(false)}
           />
           <TouchableOpacity
             className="h-10 justify-center"
