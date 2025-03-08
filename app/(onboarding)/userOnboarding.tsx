@@ -77,7 +77,17 @@ const UserOnboarding = () => {
         const selectedTags = tags.filter((_, idx) => tagSelectionState[idx]);
         const isSuccess = await onboardUser(majors[selectedMajorIdx], years[selectedYearIdx], selectedTags);
         if (!isSuccess) return;
+<<<<<<< Updated upstream
         router.replace("home");
+=======
+        setUser((current) => ({
+          ...current,
+          gradYear: years[selectedYearIdx],
+          major: majors[selectedMajorIdx],
+          tags: selectedTags,
+        }));
+        router.replace("(onboarding)/userOnboarding1");
+>>>>>>> Stashed changes
       }} />
     </FixedSafeAreaView>
   )
