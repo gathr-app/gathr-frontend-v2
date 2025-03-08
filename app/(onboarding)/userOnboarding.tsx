@@ -24,7 +24,7 @@ const UserOnboarding = () => {
   const [tagSelectionState, setTagSelectionState] = useState<boolean[]>(Array(tags.length).fill(false));
   const [isLoading, setIsLoading] = useState(false);
 
-  const { user, isCreateOptionHidden, setIsCreateOptionHidden } = useGlobalContext();
+  const { user, setUser, isCreateOptionHidden, setIsCreateOptionHidden } = useGlobalContext();
   const givenName = useMemo(() => user.name.split(",")[1]?.trim() ?? user.name, []);
 
   const router = useRouter();
@@ -77,9 +77,6 @@ const UserOnboarding = () => {
         const selectedTags = tags.filter((_, idx) => tagSelectionState[idx]);
         const isSuccess = await onboardUser(majors[selectedMajorIdx], years[selectedYearIdx], selectedTags);
         if (!isSuccess) return;
-<<<<<<< Updated upstream
-        router.replace("home");
-=======
         setUser((current) => ({
           ...current,
           gradYear: years[selectedYearIdx],
@@ -87,7 +84,6 @@ const UserOnboarding = () => {
           tags: selectedTags,
         }));
         router.replace("(onboarding)/userOnboarding1");
->>>>>>> Stashed changes
       }} />
     </FixedSafeAreaView>
   )
