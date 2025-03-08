@@ -83,7 +83,7 @@ const UserOnboarding = () => {
           major: majors[selectedMajorIdx],
           tags: selectedTags,
         }));
-        router.replace("home");
+        router.replace("(onboarding)/userOnboarding1");
       }} />
     </FixedSafeAreaView>
   )

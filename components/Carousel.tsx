@@ -1,9 +1,23 @@
-import React from "react";
+import React, { useRef, useImperativeHandle } from "react";
 import { useWindowDimensions } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, { useSharedValue, useAnimatedStyle, withTiming, Easing, runOnJS } from "react-native-reanimated";
 
-const Carousel: React.FC<{ children: React.ReactNode, carouselIdx: number, setCarouselIdx: React.Dispatch<React.SetStateAction<number>>, autoGap?: boolean }> = ({ children, carouselIdx, setCarouselIdx, autoGap=true }) => {
+interface CarouselProps {
+  children: React.ReactNode;
+  carouselIdx: number;
+  setCarouselIdx: React.Dispatch<React.SetStateAction<number>>;
+  autoGap?: boolean;
+}
+
+export interface CarouselRef {
+  snapTo: (index: number) => void;
+}
+
+const Carousel: React.ForwardRefRenderFunction<CarouselRef, CarouselProps> = (
+  { children, carouselIdx, setCarouselIdx, autoGap = true },
+  ref
+) => {
   const translateX = useSharedValue(0);
   const totalSlides = React.Children.count(children);
   const { width } = useWindowDimensions();
@@ -14,13 +28,28 @@ const Carousel: React.FC<{ children: React.ReactNode, carouselIdx: number, setCa
     setCarouselIdx(newIndex);
   };
 
+  const snapTo = (index: number) => {
+    if (index >= 0 && index < totalSlides) {
+      console.log("setting index to", index);
+      runOnJS(updateCurrentIndex)(index);
+      translateX.value = withTiming(-index * width, {
+        duration: 250,
+        easing: Easing.out(Easing.quad),
+      });
+    }
+  };
+
+  useImperativeHandle(ref, () => ({
+    snapTo,
+  }));
+
   const gesture = Gesture.Pan()
     .onBegin((evt) => {
       isInitiallyHorizontal.value = "unknown";
       initialTouchLocation.value = { x: evt.x, y: evt.y };
     })
     .onTouchesMove((evt, state) => {
-      if (!initialTouchLocation.value || !evt.changedTouches.length || initialTouchLocation.value.x < 10) { // sanity check and don't block navigation swipe dismiss
+      if (!initialTouchLocation.value || !evt.changedTouches.length || initialTouchLocation.value.x < 10) {
         state.fail();
         return;
       }
@@ -44,24 +73,22 @@ const Carousel: React.FC<{ children: React.ReactNode, carouselIdx: number, setCa
     })
     .onEnd((event) => {
       const offset = event.translationX;
-      let threshold = width / 2; // Minimum swipe distance to change slides
+      let threshold = width / 2;
       if (Math.abs(event.velocityX) > 500) {
         threshold /= 8;
       }
       let newIndex = carouselIdx;
 
-      
       if (offset < -threshold && carouselIdx < totalSlides - 1) {
-        newIndex = carouselIdx + 1; // Swipe left to next slide
+        newIndex = carouselIdx + 1;
       } else if (offset > threshold && carouselIdx > 0) {
-        newIndex = carouselIdx - 1; // Swipe right to previous slide
+        newIndex = carouselIdx - 1;
       }
 
       if (newIndex !== carouselIdx) {
         runOnJS(updateCurrentIndex)(newIndex);
       }
 
-      // Snap to the new position
       translateX.value = withTiming(-newIndex * width, {
         duration: 250,
         easing: Easing.out(Easing.quad),
@@ -87,4 +114,4 @@ const Carousel: React.FC<{ children: React.ReactNode, carouselIdx: number, setCa
   );
 };
 
-export default Carousel;
+export default React.forwardRef(Carousel);
