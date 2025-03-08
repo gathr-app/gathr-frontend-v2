@@ -1,6 +1,6 @@
-import { View, Text, FlatList, TouchableOpacity, BackHandler, TextInput } from "react-native";
-import React, { useState, useRef, useEffect, useMemo } from "react";
-import { Icon, SearchBar } from "@rneui/themed";
+import { View, Text, FlatList, TouchableOpacity, BackHandler, TextInput, Keyboard } from "react-native";
+import React, { useState, useRef, useEffect } from "react";
+import { Icon } from "@rneui/themed";
 import { Image } from "expo-image";
 import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
 import { displayCategories } from "@/utils/constants";
@@ -10,7 +10,6 @@ import { FixedSafeAreaView } from "@/components/fixedSafeAreaView";
 import { getCategoryImage } from "@/utils/helpers";
 import { SearchManager } from "@/utils/api/search";
 import { IgProfileCacheItem } from "@/utils/interfaces";
-import { useGlobalContext } from "@/app/_layout";
 
 const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
@@ -72,7 +71,7 @@ const SearchRoot: React.FC<{ onSearchPress: () => void }> = ({ onSearchPress }) 
                     source={getCategoryImage(item.fileName)}
                     className="h-full w-full"
                   />
-                  <View className="absolute top-0 left-0 w-full h-full bg-black opacity-50" />
+                  <View className="absolute top-0 left-0 w-full h-full bg-black opacity-40" />
                 </View>
                 <Text className="font-bold text-xl text-left p-2 text-appPrimary absolute bottom-0">
                   {item.name}
@@ -123,31 +122,17 @@ const SearchFocused: React.FC<{ isFocused: boolean, setIsFocused: React.Dispatch
       exiting={FadeOut.duration(200)}
     >
       <FixedSafeAreaView disableBottomSafeArea className="flex-1">
-        <View className="flex-row items-center mt-2 px-3 gap-2">
-          <SearchBar
+        <View className="flex-row items-center mt-2 px-3 mb-2 gap-2">
+          <TextInput
+            className="flex-1 bg-appBackground2 h-10 text-appPrimary px-3 rounded-2xl"
             ref={searchBarRef}
             autoCapitalize="none"
             autoCorrect={false}
             value={searchQuery}
             onChangeText={setSearchQuery}
             placeholder="Find your community"
-            containerStyle={{
-              flex: 1,
-              backgroundColor: colors.appBackground,
-              padding: 0
-            }}
-            inputContainerStyle={{
-              backgroundColor: colors.appBackground2,
-              height: 40,
-              top: 0,
-            }}
-            searchIcon={{ color: colors.appSecondary }}
-            clearIcon={{ color: colors.appSecondary }}
-            style={{ color: colors.appPrimary }}
             placeholderTextColor={colors.appSecondary}
-            round
             onFocus={() => setIsFocused(true)}
-          // onBlur={() => setIsFocused(false)}
           />
           <TouchableOpacity
             className="h-10 justify-center"
@@ -159,14 +144,16 @@ const SearchFocused: React.FC<{ isFocused: boolean, setIsFocused: React.Dispatch
         {searchQuery ? (
           searchResults && searchResults.length > 0 ? (
             <FlatList
+              keyboardShouldPersistTaps="handled"
               showsVerticalScrollIndicator={false}
               data={searchResults}
               keyExtractor={(item) => item.igId}
               renderItem={({ item }) => {
                 return (
                   <TouchableOpacity
-                    className="flex-row items-center p-3 border-b"
+                    className="mx-2"
                     onPress={() => {
+                      Keyboard.dismiss();
                       router.push({
                         pathname: "/search/orgPage",
                         params: {
@@ -174,17 +161,20 @@ const SearchFocused: React.FC<{ isFocused: boolean, setIsFocused: React.Dispatch
                           filterKey: item.igId,
                           username: item.profileCache.username,
                           description: item.profileCache.bio,
-                          pfpUrl: item.profileCache.profilePicUrl ? encodeURI(item.profileCache.profilePicUrl) : item.profileCache.profilePicUrl,
+                          pfpUrl: encodeURI(item.profileCache.profilePicUrl),
                           memberCount: item.profileCache.memberCount,
                         }
                       });
                     }}
                   >
-                    <Image
-                      source={{ uri: item.profileCache.profilePicUrl }}
-                      className="w-10 h-10 rounded-full"
-                    />
-                    <Text className="ml-2 text-lg text-appPrimary">{item.profileCache.username}</Text>
+                    <View className="flex-row items-center my-3 mx-2">
+                      <Image
+                        source={{ uri: item.profileCache.profilePicUrl }}
+                        className="w-10 h-10 rounded-full"
+                      />
+                      <Text className="ml-2 text-appPrimary">{item.profileCache.name}</Text>
+                    </View>
+                    <View className="h-[1] bg-appBackground2" />
                   </TouchableOpacity>
                 )
               }}

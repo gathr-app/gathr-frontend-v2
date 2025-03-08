@@ -1,25 +1,13 @@
-import { View, Text, TouchableOpacity, ScrollView, Linking } from "react-native";
-import React, { useEffect, useRef, useState } from "react";
-import * as Haptics from "expo-haptics";
-import ContextMenu from "react-native-context-menu-view";
 import * as Clipboard from "expo-clipboard";
+import * as Haptics from "expo-haptics";
+import React, { useEffect, useState } from "react";
+import { Alert, Linking, RefreshControl, ScrollView, Text, TouchableOpacity, View } from "react-native";
+import ContextMenu from "react-native-context-menu-view";
 
-import { AttendanceItem, AttendanceStatus } from "@/utils/interfaces";
+import { FormResponseHandler, sendAnalyticsMail } from "@/utils/api/org";
+import { formatTimeLocal, showAlert } from "@/utils/helpers";
+import { AttendanceItem, AttendancePerson, GathrPostData } from "@/utils/interfaces";
 import { Spinner } from "../progress";
-import { AttendanceCache, InstagramMemberListCache } from "@/utils/cache";
-import { useGlobalContext } from "@/app/_layout";
-import { sendAnalyticsMail } from "@/utils/api/org";
-import { formatDateLocal, formatTimeLocal, showAlert } from "@/utils/helpers";
-import { getNamesForEmails, saveFormResponsesManual } from "@/utils/api/org";
-
-interface AttendancePerson {
-  attendanceStatus: AttendanceStatus;
-  email: string;
-  name: string;
-  isMember: boolean;
-  showedUp: boolean;
-  showedUpTime: Date | null;
-}
 
 const attendanceTextMappings = {
   accepted: ["Accepted", "text-appSuccess"],
@@ -29,7 +17,7 @@ const attendanceTextMappings = {
   notInvited: ["No RSVP", "text-appSecondary"],
 };
 
-const Analytics: React.FC<{ attendanceItem: AttendanceItem, title: string }> = ({ attendanceItem, title }) => {
+const Analytics: React.FC<{ gathrPostData: GathrPostData, attendanceItem: AttendanceItem | null }> = ({ gathrPostData, attendanceItem }) => {
 
   const [attendanceList, setAttendanceList] = useState<{
     list: AttendancePerson[];
@@ -42,134 +30,23 @@ const Analytics: React.FC<{ attendanceItem: AttendanceItem, title: string }> = (
     guestPresent: number;
     guestAbsent: number;
   } | null>(null);
-
-  const { user } = useGlobalContext();
-  const csvContent = useRef("");
+  const [isRefreshing, setIsRefreshing] = useState(false);
 
   const runAttendanceUpdate = async () => {
+    if (attendanceItem === null) return;
+    const attendanceHandler = FormResponseHandler.getHandler(attendanceItem);
     setAttendanceList(null);
-    const memberList = await InstagramMemberListCache.getMemberList();
-    const memberSet = new Set(memberList);
-    await saveFormResponsesManual(attendanceItem.formId);
-    const showedUpList = await AttendanceCache.getShowedUp(attendanceItem.formId, true);
-    if (showedUpList === null) return;
-    const allEmails = Array.from(new Set([
-      ...memberList,
-      ...attendanceItem.accepted,
-      ...attendanceItem.declined,
-      ...attendanceItem.tentative,
-      ...attendanceItem.notResponded,
-      ...showedUpList.map((showedUpItem) => showedUpItem.email)
-    ]));
-    const formEmailNameMappings: Record<string, string> = {};
-    const formAdditionalDataMappings: Record<string, Record<string, string | string[]> | null> = {};
-    const additionalDataAllKeysSet = new Set<string>();
-    for (let i = 0; i < showedUpList.length; i++) {
-      formEmailNameMappings[showedUpList[i].email] = showedUpList[i].name;
-      const additionalDataItem = showedUpList[i].additionalData
-      if (additionalDataItem) {
-        formAdditionalDataMappings[showedUpList[i].email] = additionalDataItem;
-        Object.keys(additionalDataItem).forEach((key) => { additionalDataAllKeysSet.add(key); })
-      } else {
-        formAdditionalDataMappings[showedUpList[i].email] = null
-      }
-    }
-    const additionalDataAllKeys = Array.from(additionalDataAllKeysSet);
-    const formatAdditionalDataItem = (item: Record<string, string | string[]> | null): string => {
-      item = item ?? {};
-      return additionalDataAllKeys.map((key) => `"${item[key] ?? "N/A"}"`).join();
-    }
-    const allNames = await getNamesForEmails(allEmails);
-    if (allNames === null) return;
-    const emailNameMapping: Record<string, string> = {};
-    for (let i = 0; i < allNames.length; i++) {
-      const targetName = allNames[i];
-      if (targetName === null) {
-        emailNameMapping[allEmails[i]] = formEmailNameMappings[allEmails[i]];
-      } else {
-        emailNameMapping[allEmails[i]] = targetName;
-      }
-    }
-    csvContent.current = `Email,Name,RSVP,Member Status,Showed Up,Show-Up Time,${additionalDataAllKeys.map((key) => `additional-data-${key}`).join()}\n`;
-    const rsvpMappings: Record<string, AttendanceStatus> = {}
-    const constructRsvpMapping = (arr: string[], attendanceStatus: AttendanceStatus) => {
-      arr.forEach((email) => {
-        rsvpMappings[email] = attendanceStatus;
-      });
-    };
-    constructRsvpMapping(attendanceItem.accepted, "accepted");
-    constructRsvpMapping(attendanceItem.declined, "declined");
-    constructRsvpMapping(attendanceItem.tentative, "tentative");
-    constructRsvpMapping(attendanceItem.notResponded, "notResponded");
-    let memberPresent = 0;
-    let memberAbsent = 0;
-    let guestPresent = 0;
-    let guestAbsent = 0;
-    const analyticsList: AttendancePerson[] = showedUpList.map((showedUpItem) => {
-      const email = showedUpItem.email;
-      const name = emailNameMapping[email];
-      const isMember = memberSet.has(email);
-      const rsvp = rsvpMappings[email] ?? "notInvited";
-      const res = {
-        email: email,
-        name: name,
-        showedUp: true,
-        showedUpTime: showedUpItem.timestamp,
-        attendanceStatus: rsvp,
-        isMember: isMember,
-      };
-      if (isMember) {
-        memberPresent += 1;
-      } else {
-        guestPresent += 1;
-      }
-      csvContent.current += `${email},"${name}",${attendanceTextMappings[rsvp][0]},${isMember ? "Member" : "Guest"},Yes,"${formatDateLocal(showedUpItem.timestamp)}",${formatAdditionalDataItem(formAdditionalDataMappings[email])}\n`;
-      memberSet.delete(email);
-      delete rsvpMappings[email];
-      return res;
-    });
-    analyticsList.push(
-      ...Array.from(memberSet).map((email) => {
-        const rsvp = rsvpMappings[email] ?? "notInvited";
-        const name = emailNameMapping[email];
-        const res: AttendancePerson = {
-          email: email,
-          name: name,
-          showedUp: false,
-          showedUpTime: null,
-          attendanceStatus: rsvpMappings[email] ?? "notInvited",
-          isMember: true,
-        };
-        memberAbsent += 1;
-        csvContent.current += `${email},"${name}",${attendanceTextMappings[rsvp][0]},Member,No,N/A,${formatAdditionalDataItem(null)}\n`;
-        delete rsvpMappings[email];
-        return res;
-      })
-    );
-    analyticsList.push(
-      ...Object.entries(rsvpMappings).map(([key, val]) => {
-        guestAbsent += 1;
-        const name = emailNameMapping[key];
-        csvContent.current += `${key},"${name}",${attendanceTextMappings[val][0]},Guest,No,N/A,${formatAdditionalDataItem(null)}\n`;
-        return {
-          email: key,
-          showedUp: false,
-          showedUpTime: null,
-          attendanceStatus: val,
-          isMember: false,
-        } as AttendancePerson;
-      })
-    );
+    await attendanceHandler.refreshIfNeeded()
     setAttendanceList({
-      list: analyticsList,
+      list: attendanceHandler.attendanceList,
       accepted: attendanceItem.accepted.length,
       declined: attendanceItem.declined.length,
       tentative: attendanceItem.tentative.length,
       notResponded: attendanceItem.notResponded.length,
-      memberPresent: memberPresent,
-      memberAbsent: memberAbsent,
-      guestPresent: guestPresent,
-      guestAbsent: guestAbsent,
+      memberPresent: attendanceHandler.memberPresent,
+      memberAbsent: attendanceHandler.memberAbsent,
+      guestPresent: attendanceHandler.guestPresent,
+      guestAbsent: attendanceHandler.guestAbsent,
     });
   };
 
@@ -177,12 +54,31 @@ const Analytics: React.FC<{ attendanceItem: AttendanceItem, title: string }> = (
     runAttendanceUpdate();
   }, []);
 
-  if (attendanceList === null) return <Spinner />;
+  if (attendanceList === null || attendanceItem === null) return <Spinner />;
   if (attendanceList.list.length === 0) return (
     <Text className="text-appPrimary mx-auto mt-8 font-light italic">No attendance data</Text>
   );
   return (
-    <ScrollView>
+    <ScrollView refreshControl={
+      <RefreshControl
+        refreshing={isRefreshing}
+        onRefresh={() => {
+          setIsRefreshing(true);
+          const handler = FormResponseHandler.getHandler(attendanceItem!);
+          handler.refresh().then(() => {
+            setIsRefreshing(false);
+            setAttendanceList((curr) => ({
+              ...curr!,
+              list: handler.attendanceList,
+              memberPresent: handler.memberPresent,
+              memberAbsent: handler.memberAbsent,
+              guestPresent: handler.guestPresent,
+              guestAbsent: handler.guestAbsent,
+            }));
+          })
+        }}
+      />
+    }>
       <View className="flex-row mt-2 mb-4 mx-2 justify-between items-center">
         <Text className="font-bold text-appPrimary text-lg">RSVP and Attendance Data</Text>
         <ContextMenu dropdownMenuMode actions={[
@@ -197,7 +93,19 @@ const Analytics: React.FC<{ attendanceItem: AttendanceItem, title: string }> = (
             Linking.openURL(`https://docs.google.com/forms/d/${attendanceItem.formId}/viewform`);
           } else if (e.nativeEvent.index === 2) {
             Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Rigid);
-            sendAnalyticsMail(title, user.email, csvContent.current).then((isSuccess) => {
+            const csv = FormResponseHandler.getHandler(attendanceItem!).constructCsv();
+            if (csv === "") {
+              Alert.alert(
+                "",
+                "There is no data to export.",
+                [
+                  { text: "Got It", style: "cancel" },
+                ],
+                { cancelable: true }
+              );
+              return;
+            }
+            sendAnalyticsMail(gathrPostData.title, csv).then((isSuccess) => {
               isSuccess && showAlert("Data sent to your email");
             });
           }

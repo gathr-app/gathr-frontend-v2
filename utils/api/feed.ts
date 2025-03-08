@@ -3,7 +3,6 @@ import { AttendanceCache, InstagramProfileCache } from "../cache";
 import { attendanceStatusFromAttendanceItem, formatMonthYearLocal, getUniversityDomain, handleError } from "../helpers";
 import { AttendanceItem, AttendanceStatus, BasePostExternalProps, FeedFilter, FeedFilterChoice, GathrPostData } from "../interfaces";
 import { getFunctions, httpsCallable } from "@react-native-firebase/functions";
-import { GlobalData } from "../globalData";
 import { router } from "expo-router";
 
 export const getOneBasePost = async (docId: string, email: string): Promise<BasePostExternalProps | null> => {
@@ -40,7 +39,7 @@ export const goToBasePost = (docId: string, email: string, baseRoute: string = "
         filterKey: injectedPost.gathrPostData.igUserId,
         username: injectedPost.profileCache.username,
         description: injectedPost.profileCache.bio,
-        pfpUrl: injectedPost.profileCache.profilePicUrl ? encodeURI(injectedPost.profileCache.profilePicUrl) : injectedPost.profileCache.profilePicUrl,
+        pfpUrl: encodeURI(injectedPost.profileCache.profilePicUrl),
         memberCount: injectedPost.profileCache.memberCount,
         injectedPost: encodeURIComponent(JSON.stringify(injectedPost))
       }
@@ -49,7 +48,7 @@ export const goToBasePost = (docId: string, email: string, baseRoute: string = "
 };
 
 export class GathrPostLoader {
-  lastDate: FirebaseFirestoreTypes.Timestamp | null;
+  lastDate: FirebaseFirestoreTypes.Timestamp | number | null;
   noMoreLeft: boolean;
   batchSize: number;
   postPropsList: BasePostExternalProps[];
@@ -109,7 +108,7 @@ export class GathrPostLoader {
       if (this.feedFilterType === "Your Orgs") {
         const snapshotPromises: Promise<FirebaseFirestoreTypes.QuerySnapshot<FirebaseFirestoreTypes.DocumentData>>[] = [];
         for (let i = 0; i < this.orgs.length; i += 30) {
-          let query = collection.where("igUserId", "in", this.orgs.slice(i, i + 30)).orderBy("createdAt", "desc")
+          let query = collection.where("igUserId", "in", this.orgs.slice(i, i + 30)).orderBy("createdAt", "desc");
           if (this.lastDate) {
             query = query.startAfter(this.lastDate);
           }
@@ -128,12 +127,22 @@ export class GathrPostLoader {
           query = collection.where("igUserId", "==", this.feedFilterKey);
         } else if (this.feedFilterType === "Your Interests") {
           query = collection.where("tags", "array-contains-any", this.tags);
+        } else if (this.feedFilterType === "Events Today") {
+          const now = new Date();
+          const dayEnd = new Date();
+          dayEnd.setHours(23, 59, 59, 999);
+          query = collection.where("startDate", ">=", now.getTime()).where("endDate", "<=", dayEnd.getTime());
         } else {
           query = collection;
         }
-        query = query.where("universityDomain", "==", this.universityDomain).orderBy("createdAt", "desc");
-        if (this.lastDate) {
-          query = query.startAfter(this.lastDate);
+        query = query.where("universityDomain", "==", this.universityDomain);
+        if (this.feedFilterType !== "Events Today") {
+          query = query.orderBy("createdAt", "desc");
+          if (this.lastDate) {
+            query = query.startAfter(this.lastDate);
+          }
+        } else {
+          this.noMoreLeft = true;
         }
         const snapshot = await query.limit(this.batchSize).get();
         docs = snapshot.docs;
@@ -220,7 +229,7 @@ class UpcomingPostPaginator {
 }
 
 export class UpcomingEventPostLoader {
-  static batchSize = 5;
+  static batchSize = 6;
   static postPropsList: (string | BasePostExternalProps)[] = [];
   static isLoading = false;
   static noMoreLeft = false;

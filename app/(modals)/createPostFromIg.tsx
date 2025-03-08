@@ -1,7 +1,7 @@
 import { Icon } from "@rneui/themed";
 import { useRouter } from "expo-router";
 import React, { useEffect, useRef, useState } from "react";
-import { Animated, Keyboard, LayoutAnimation, Text, TouchableOpacity, useWindowDimensions, View } from "react-native";
+import { Animated, Keyboard, Text, TouchableOpacity, useWindowDimensions, View } from "react-native";
 import PagerView from 'react-native-pager-view';
 
 import { useGlobalContext } from "@/app/_layout";
@@ -22,7 +22,7 @@ const CreatePostFromIg = () => {
 
   const { navigationDismissDisabled } = useGlobalContext();
   const postData = GlobalData.postData!;
-  const { gathrPostData, attendanceItem } = postData;
+  const { gathrPostData } = postData;
 
   const headings: string[] = gathrPostData === null ? ["Create", "Stats", "Cancel"] : ["Update", "Stats", "Cancel"];
 
@@ -33,7 +33,6 @@ const CreatePostFromIg = () => {
   const boxWidth = (width - backButtonWidth) / headings.length;
 
   const [isScrolling, setIsScrolling] = useState(false);
-  const [currentPage, setCurrentPage] = useState(0);
 
   useEffect(() => () => {
     GlobalData.postData = null;
@@ -77,7 +76,7 @@ const CreatePostFromIg = () => {
               {headings.map((heading, idx) =>
                 <TouchableOpacity disabled={navigationDismissDisabled || gathrPostData === null} key={idx} onPress={() => {
                   pagerRef.current?.setPage(idx);
-                }} className="items-center justify-center h-10 py-1 flex-grow">
+                }} className="items-center justify-center h-10 py-1 flex-1">
                   <Text className="text-appPrimary">{heading}</Text>
                 </TouchableOpacity>
               )}
@@ -93,15 +92,12 @@ const CreatePostFromIg = () => {
           overdrag
           onPageScrollStateChanged={(e) => {
             setIsScrolling(e.nativeEvent.pageScrollState === "dragging");
-          }} onPageSelected={(e) => {
-            LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-            setCurrentPage(e.nativeEvent.position);
           }} onPageScroll={(e) => {
             slideAnimationOffset.setValue(e.nativeEvent.position + e.nativeEvent.offset);
           }}
         >
           <CreateUpdatePost textInputsDisabled={isScrolling} />
-          <Analytics attendanceItem={attendanceItem!} title={gathrPostData?.title ?? ""} />
+          <Analytics gathrPostData={postData.gathrPostData!} attendanceItem={postData.attendanceItem} />
           <DeletePost textInputsDisabled={isScrolling} />
         </PagerView>
       </View>

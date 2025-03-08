@@ -1,14 +1,17 @@
 {
   "expo": {
     "owner": "gathr-v2",
-    "name": "gathr-v2",
+    "name": "Gathr",
     "platforms": [
       "ios",
       "android"
     ],
     "slug": "gathr-v2",
-    "scheme": "gathr",
-    "version": "1.0.0",
+    "scheme": [
+      "gathr",
+      "venmo2749"
+    ],
+    "version": "2.0.1",
     "orientation": "portrait",
     "icon": "./assets/splash.png",
     "userInterfaceStyle": "dark",
@@ -21,10 +24,13 @@
       },
       "infoPlist": {
         "UIBackgroundModes": [
+          "remote-notification",
           "remote-notification"
-        ]
+        ],
+        "ITSAppUsesNonExemptEncryption": false
       },
       "associatedDomains": [
+        "applinks:getgathr.app",
         "applinks:getgathr.app"
       ],
       "appleTeamId": "KHCGUU36H6"

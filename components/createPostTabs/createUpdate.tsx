@@ -83,7 +83,7 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean }> = ({ textInput
           </View>
         </View>
         <View className="flex-row items-center justify-between px-4 mb-2">
-          <Text className="text-appPrimary text-lg">Start Date:</Text>
+          <Text className="text-appPrimary font-semibold text-lg">Start Date:</Text>
           <DateTimePicker
             value={startDate}
             onChange={(event, date) => { setDate(setStartDate, event, date); }}
@@ -95,7 +95,7 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean }> = ({ textInput
           />
         </View>
         <View className="flex-row items-center justify-between px-4 mb-4">
-          <Text className="text-appPrimary text-lg">End Date:</Text>
+          <Text className="text-appPrimary font-semibold text-lg">End Date:</Text>
           <DateTimePicker
             value={endDate}
             onChange={(event, date) => { setDate(setEndDate, event, date); }}
@@ -107,8 +107,8 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean }> = ({ textInput
             onTouchEnd={() => { Keyboard.dismiss(); }}
           />
         </View>
-        <View className="flex-row items-center justify-between px-4 mb-2">
-          <Text className="text-appPrimary text-lg mr-3">Location:</Text>
+        <View className="flex-row items-center justify-between px-4 mb-3">
+          <Text className="text-appPrimary font-semibold text-lg mr-3">Location:</Text>
           <View className="flex-1">
             <TextInput
               className="bg-appBackground2 rounded text-appPrimary justify-center p-2"
@@ -121,19 +121,9 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean }> = ({ textInput
             />
           </View>
         </View>
-        <View className="flex-row items-center justify-between px-4 mb-4">
-          <Text className="text-appPrimary text-lg mr-3">Location TBD?</Text>
-          <Switch
-            value={location === "TBD"}
-            onChange={() => {
-              setLocation(location === "TBD" ? "" : "TBD");
-            }}
-            trackColor={{true: colors.appForeground, false: colors.appBackground2}}
-          />
-        </View>
         {gathrPostData !== null &&
           <View className="px-4 mb-3">
-            <Text className="text-appPrimary text-lg mb-1">Update Message:</Text>
+            <Text className="text-appPrimary font-semibold text-lg mb-1">Update Message:</Text>
             <TextInput
               multiline
               className="bg-appBackground2 rounded text-appPrimary justify-center p-2 h-24"
@@ -147,7 +137,7 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean }> = ({ textInput
           </View>
         }
         <View className="px-4 flex-1 mb-2">
-          <Text className="text-appPrimary text-lg">Interests:</Text>
+          <Text className="text-appPrimary font-semibold text-lg mb-1">Interests:</Text>
           <View className="flex-row flex-wrap">
             {tags.map((tag, idx) => <TagsPill key={idx} idx={idx} isSelected={tagSelectionState[idx]} text={tag} setSelection={setTagSelectionState} />)}
           </View>

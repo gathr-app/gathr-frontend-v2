@@ -1,17 +1,27 @@
 import { FirebaseFirestoreTypes, getFirestore } from "@react-native-firebase/firestore";
 import { FirebaseStorageTypes, getStorage } from "@react-native-firebase/storage";
-import { InstagramProfileCache } from "../cache";
-import { handleError } from "../helpers";
-import { BasePostExternalProps, GathrPostData, IgProfileCacheItem } from "../interfaces";
+import { AttendanceCache, InstagramMemberListCache, InstagramProfileCache } from "../cache";
+import { formatDateLocal, getSemesterDates, handleError } from "../helpers";
+import { AttendanceItem, AttendancePerson, AttendanceStatus, BasePostExternalProps, GathrPostData, IgGathrPostData, IgProfileCacheItem, ShowedUpItem } from "../interfaces";
 import { getFunctions, httpsCallable } from "@react-native-firebase/functions";
-
-const qrcode = require("qrcode-generator");
 
 export const updateOrg = async (obj: {[key: string]: any }): Promise<boolean> => {
   const functions = getFunctions();
   const updateOrgFunc = httpsCallable(functions, "updateOrg");
   try {
     await updateOrgFunc(obj);
+    return true;
+  } catch (error) {
+    handleError(error);
+    return false;
+  }
+};
+
+export const updatePoints = async (docId: string, points: number): Promise<boolean> => {
+  const functions = getFunctions();
+  const updatePointsFunc = httpsCallable(functions, "updatePoints");
+  try {
+    await updatePointsFunc({ docId, points });
     return true;
   } catch (error) {
     handleError(error);
@@ -43,7 +53,7 @@ export const getNamesForEmails = async (emails: string[]): Promise<(string | nul
   }
 };
 
-export const sendAnalyticsMail = async (title: string, email: string, csvContent: string): Promise<boolean> => {
+export const sendAnalyticsMail = async (title: string, csvContent: string): Promise<boolean> => {
   try {
     const functions = getFunctions();
     const sendMail = httpsCallable(functions, "sendMail");
@@ -62,7 +72,7 @@ export const sendAnalyticsMail = async (title: string, email: string, csvContent
 export class JoinedOrgLoader {
   static orgs: IgProfileCacheItem[] = [];
   static orgIds: string[] = [];
-  static batchSize = 5;
+  static batchSize = 12;
   static noMoreLeft = false;
   static isLoading = false;
   static lastDate: FirebaseFirestoreTypes.Timestamp | null = null;
@@ -112,5 +122,309 @@ export class JoinedOrgLoader {
     } finally {
       this.isLoading = false;
     }
+  };
+};
+
+class FormResponseIndividualHandler {
+
+  firestore: FirebaseFirestoreTypes.Module;
+  attendanceItem: AttendanceItem;
+  additionalDataAllKeysSet: Set<string>;
+  memberPresent: number;
+  memberAbsent: number;
+  guestPresent: number;
+  guestAbsent: number;
+  attendanceList: AttendancePerson[];
+  isLoaded: boolean;
+
+  constructor(attendanceItem: AttendanceItem) {
+    this.firestore = getFirestore();
+    this.attendanceItem = attendanceItem;
+    this.additionalDataAllKeysSet = new Set();
+    this.memberPresent = 0;
+    this.memberAbsent = 0;
+    this.guestPresent = 0;
+    this.guestAbsent = 0;
+    this.attendanceList = [];
+    this.isLoaded = false;
+  };
+
+  private getShowedUp = async () => {
+    try {
+      const snapshot = await this.firestore
+        .collection("formResponses")
+        .where("formId", "==", this.attendanceItem.formId)
+        .orderBy("createdAt", "desc")
+        .get();
+      const resp: ShowedUpItem[] = snapshot.docs.map((doc) => {
+        const data = doc.data();
+        const formData: ShowedUpItem = {
+          email: data.email,
+          timestamp: data.createdAt,
+          name: data.name,
+        };
+        if (data.additionalData) {
+          formData.additionalData = data.additionalData;
+        }
+        return formData;
+      });
+      return resp;
+    } catch (error) {
+      handleError(error);
+      return null;
+    }
+  };
+
+  updatePoints = (points: number) => {
+    this.attendanceItem.points = points;
+  };
+
+  refreshIfNeeded = async () => {
+    if (this.isLoaded) return;
+    await this.refresh();
+  };
+
+  refresh = async () => {
+    const memberList = await InstagramMemberListCache.getMemberList();
+    const memberSet = new Set(memberList);
+    await saveFormResponsesManual(this.attendanceItem.formId);
+    const showedUpList = await this.getShowedUp();
+    if (showedUpList === null) return;
+    const allEmails = Array.from(new Set([
+      ...memberList,
+      ...this.attendanceItem.accepted,
+      ...this.attendanceItem.declined,
+      ...this.attendanceItem.tentative,
+      ...this.attendanceItem.notResponded,
+      ...showedUpList.map((showedUpItem) => showedUpItem.email)
+    ]));
+    const formEmailNameMappings: Record<string, string> = {};
+    const formAdditionalDataMappings: Record<string, Record<string, string | string[]> | null> = {};
+    this.additionalDataAllKeysSet = new Set<string>();
+    for (let i = 0; i < showedUpList.length; i++) {
+      formEmailNameMappings[showedUpList[i].email] = showedUpList[i].name;
+      const additionalDataItem = showedUpList[i].additionalData;
+      if (additionalDataItem) {
+        formAdditionalDataMappings[showedUpList[i].email] = additionalDataItem;
+        Object.keys(additionalDataItem).forEach((item) => {
+          this.additionalDataAllKeysSet.add(item);
+        });
+      } else {
+        formAdditionalDataMappings[showedUpList[i].email] = null
+      }
+    }
+    const allNames = await getNamesForEmails(allEmails);
+    if (allNames === null) return;
+    const emailNameMapping: Record<string, string> = {};
+    for (let i = 0; i < allNames.length; i++) {
+      const targetName = allNames[i];
+      if (targetName === null) {
+        emailNameMapping[allEmails[i]] = formEmailNameMappings[allEmails[i]];
+      } else {
+        emailNameMapping[allEmails[i]] = targetName;
+      }
+    }
+    const rsvpMappings: Record<string, AttendanceStatus> = {}
+    const constructRsvpMapping = (arr: string[], attendanceStatus: AttendanceStatus) => {
+      arr.forEach((email) => {
+        rsvpMappings[email] = attendanceStatus;
+      });
+    };
+    constructRsvpMapping(this.attendanceItem.accepted, "accepted");
+    constructRsvpMapping(this.attendanceItem.declined, "declined");
+    constructRsvpMapping(this.attendanceItem.tentative, "tentative");
+    constructRsvpMapping(this.attendanceItem.notResponded, "notResponded");
+    let memberPresent = 0;
+    let memberAbsent = 0;
+    let guestPresent = 0;
+    let guestAbsent = 0;
+    const analyticsList: AttendancePerson[] = showedUpList.map((showedUpItem) => {
+      const email = showedUpItem.email;
+      const name = emailNameMapping[email];
+      const isMember = memberSet.has(email);
+      const rsvp = rsvpMappings[email] ?? "notInvited";
+      const res = {
+        email: email,
+        name: name,
+        showedUp: true,
+        showedUpTime: showedUpItem.timestamp,
+        attendanceStatus: rsvp,
+        isMember: isMember,
+        additionalData: formAdditionalDataMappings[email],
+      } as AttendancePerson;
+      if (isMember) {
+        memberPresent += 1;
+      } else {
+        guestPresent += 1;
+      }
+      memberSet.delete(email);
+      delete rsvpMappings[email];
+      return res;
+    });
+    analyticsList.push(
+      ...Array.from(memberSet).map((email) => {
+        const rsvp = rsvpMappings[email] ?? "notInvited";
+        const name = emailNameMapping[email];
+        const res: AttendancePerson = {
+          email: email,
+          name: name,
+          showedUp: false,
+          showedUpTime: null,
+          attendanceStatus: rsvpMappings[email] ?? "notInvited",
+          isMember: true,
+          additionalData: {},
+        };
+        memberAbsent += 1;
+        delete rsvpMappings[email];
+        return res;
+      })
+    );
+    analyticsList.push(
+      ...Object.entries(rsvpMappings).map(([key, val]) => {
+        guestAbsent += 1;
+        const name = emailNameMapping[key];
+        return {
+          email: key,
+          name: name,
+          showedUp: false,
+          showedUpTime: null,
+          attendanceStatus: val,
+          isMember: false,
+          additionalData: {},
+        } as AttendancePerson;
+      })
+    );
+    this.attendanceList = analyticsList;
+    this.memberPresent = memberPresent;
+    this.memberAbsent = memberAbsent;
+    this.guestPresent = guestPresent;
+    this.guestAbsent = guestAbsent;
+    this.isLoaded = true;
+  };
+
+  constructCsv = (overrideData?: {
+    additionalDataAllKeysFullList: string[];
+    title: string;
+    header: boolean;
+  }): string => {
+    const escapeCsvValue = (value: unknown) => `"${String(value).replace(/"/g, '""')}"`;
+    const attendanceTextMappings = {
+      accepted: "Accepted",
+      declined: "Declined",
+      tentative: "Tentative",
+      notResponded: "Not Responded",
+      notInvited: "No RSVP",
+    };
+    const additionalDataAllKeysList = overrideData ? overrideData.additionalDataAllKeysFullList : Array.from(this.additionalDataAllKeysSet);
+    const formatAdditionalDataItem = (item: Record<string, string | string[]>): string => {
+      if (!additionalDataAllKeysList) return "";
+      return "," + additionalDataAllKeysList.map((key) => escapeCsvValue(item[key] ?? "N/A")).join();
+    };
+    let csvContent = overrideData?.header === false ? "" : `${overrideData ? "Event," : ""}Email,Name,RSVP,Member Status,Showed Up,Show-Up Time${additionalDataAllKeysList ? "," + additionalDataAllKeysList.map((key) => `additional-data-${key}`).join() : ""}\n`;
+    this.attendanceList.forEach((attendancePerson) => {
+      csvContent += `${overrideData ? `${escapeCsvValue(overrideData.title)},` : ""}${attendancePerson.email},${escapeCsvValue(attendancePerson.name)},${attendanceTextMappings[attendancePerson.attendanceStatus]},${attendancePerson.isMember ? "Member" : "Guest"},Yes,"${attendancePerson.showedUpTime ? formatDateLocal(attendancePerson.showedUpTime) : "N/A"}"${formatAdditionalDataItem(attendancePerson.additionalData)}\n`;
+    });
+    return csvContent;
+  };
+}
+
+export class FormResponseHandler {
+  private static handlers: Record<string, FormResponseIndividualHandler> = {};
+  private static firestore = getFirestore();
+  private static igUserId: string;
+  static semesterMappings: Record<string, { gathrPostData: GathrPostData, attendanceItem: AttendanceItem }[]> = {};
+  static stats: Record<string, {
+    eventCount: number;
+    accepted: number;
+    declined: number;
+    tentative: number;
+    notResponded: number;
+    memberPresent: number;
+    memberAbsent: number;
+    guestPresent: number;
+    guestAbsent: number;
+  }> = {};
+
+  static setCredentials = (igUserId: string) => {
+    this.igUserId = igUserId;
+  };
+
+  static getHandler = (attendanceItem: AttendanceItem) => {
+    if (this.handlers.hasOwnProperty(attendanceItem.formId)) {
+      return this.handlers[attendanceItem.formId];
+    } else {
+      const handler = new FormResponseIndividualHandler(attendanceItem);
+      this.handlers[attendanceItem.formId] = handler;
+      return handler;
+    }
+  };
+
+  static refreshAll = async (semester: string, force: boolean = false) => {
+    const { start, end } = getSemesterDates(semester);
+    const snapshot = await this.firestore.collection("posts")
+      .where("igUserId", "==", this.igUserId)
+      .where("startDate", ">=", start.getTime())
+      .where("startDate", "<=", end.getTime())
+      .get();
+    const gathrPosts = snapshot.docs.map((doc) => ({
+      ...doc.data(),
+      docId: doc.id,
+    } as GathrPostData));
+    gathrPosts.sort((a, b) => b.startDate - a.startDate);
+    const attendancePromises = gathrPosts.map((post) => AttendanceCache.fetchAttendanceItem(post.docId));
+    const attendanceItems = await Promise.all(attendancePromises);
+    this.semesterMappings[semester] = gathrPosts.map((gathrPostData, idx) => ({
+      gathrPostData: gathrPostData,
+      attendanceItem: attendanceItems[idx],
+    }));
+    this.stats[semester] = {
+      eventCount: 0,
+      accepted: 0,
+      declined: 0,
+      tentative: 0,
+      notResponded: 0,
+      memberPresent: 0,
+      memberAbsent: 0,
+      guestPresent: 0,
+      guestAbsent: 0,
+    };
+    const promises = attendanceItems.map(async (attendanceItem) => {
+      const handler = this.getHandler(attendanceItem);
+      if (force) {
+        await handler.refresh();
+      } else {
+        await handler.refreshIfNeeded();
+      }
+      this.stats[semester].accepted += handler.attendanceItem.accepted.length;
+      this.stats[semester].declined += handler.attendanceItem.declined.length;
+      this.stats[semester].tentative += handler.attendanceItem.tentative.length;
+      this.stats[semester].notResponded += handler.attendanceItem.notResponded.length;
+      this.stats[semester].memberPresent += handler.memberPresent;
+      this.stats[semester].memberAbsent += handler.memberAbsent;
+      this.stats[semester].guestPresent += handler.guestPresent;
+      this.stats[semester].guestAbsent += handler.guestAbsent;
+    });
+    await Promise.all(promises);
+  };
+
+  static constructFullCsv = (semester: string): string => {
+    const titlesAndHandlers = this.semesterMappings[semester].map((postData) => ({
+      title: postData.gathrPostData.title,
+      handler: this.getHandler(postData.attendanceItem),
+    }));
+    let additionalDataAllKeysFullSet = new Set<string>();
+    titlesAndHandlers.forEach(({ handler }) => {
+      Array.from(handler.additionalDataAllKeysSet).forEach((val) => {
+        additionalDataAllKeysFullSet.add(val);
+      });
+    });
+    const additionalDataAllKeysFullList = Array.from(additionalDataAllKeysFullSet);
+    let csvContent = "";
+    let header = true;
+    titlesAndHandlers.forEach(({ title, handler }) => {
+      csvContent += handler.constructCsv({ additionalDataAllKeysFullList, title, header });
+      header = false;
+    });
+    return csvContent;
   };
 };

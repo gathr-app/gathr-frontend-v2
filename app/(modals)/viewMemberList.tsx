@@ -8,6 +8,7 @@ import ContextMenu from "react-native-context-menu-view";
 import { FixedSafeAreaView } from "@/components/fixedSafeAreaView";
 import { Spinner } from "@/components/progress";
 import { InstagramMemberListCache } from "@/utils/cache";
+import { showAlert } from "@/utils/helpers";
 
 const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
@@ -44,6 +45,7 @@ const ViewMemberList = () => {
           const stringMembers = memberList.join();
           if (e.nativeEvent.index === 0) {
             Clipboard.setStringAsync(stringMembers);
+            showAlert("Data copied!");
           } else if (e.nativeEvent.index === 1) {
             Linking.openURL(`mailto:${stringMembers}`);
           }

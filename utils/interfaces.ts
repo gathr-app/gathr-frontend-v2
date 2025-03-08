@@ -2,11 +2,10 @@ import { FirebaseFirestoreTypes } from "@react-native-firebase/firestore";
 import { ImageSource } from "expo-image";
 import { ReactNode } from "react";
 import { AppStateStatus, TouchableOpacityProps, ViewProps } from "react-native";
-import { PanGesture } from "react-native-gesture-handler";
 import { StackAnimationTypes } from "react-native-screens";
 
 export type IsLoggedIn = "yes" | "no" | "unknown";
-export type FeedFilterChoice = "Your Interests" | "Your Orgs" | "All" | "_org" | "_interest";
+export type FeedFilterChoice = "Your Interests" | "Your Orgs" | "Events Today" | "All" | "_org" | "_interest";
 export type ExtendedPermissionStatus = "granted" | "denied" | "undetermined" | "full";
 export type AttendanceStatus = "accepted" | "declined" | "tentative" | "notResponded" | "notInvited";
 
@@ -139,7 +138,7 @@ export interface IgProfileCacheItem {
   username: string;
   bio: string | null;
   name: string | null;
-  profilePicUrl: string | null;
+  profilePicUrl: string;
   memberCount: number;
   tags: string[],
   majors: string[];
@@ -182,6 +181,7 @@ export interface AttendanceItem {
   notResponded: string[];
   formId: string;
   startDateWithEntropy: number;
+  points: number;
 }
 
 export interface ShowedUpItem {
@@ -189,4 +189,14 @@ export interface ShowedUpItem {
   timestamp: Date;
   name: string,
   additionalData?: Record<string, string | string[]>
+}
+
+export interface AttendancePerson {
+  attendanceStatus: AttendanceStatus;
+  email: string;
+  name: string;
+  isMember: boolean;
+  showedUp: boolean;
+  showedUpTime: Date | null;
+  additionalData: Record<string, string | string[]>;
 }

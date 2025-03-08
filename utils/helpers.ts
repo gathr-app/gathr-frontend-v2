@@ -3,6 +3,7 @@ import messaging from "@react-native-firebase/messaging";
 import { createEventAsync, EntityTypes, Event, getCalendarsAsync, getDefaultCalendarAsync, getEventsAsync, requestCalendarPermissionsAsync, PermissionStatus, Availability, EventStatus, Alarm } from "expo-calendar";
 import { Alert, AlertButton, AppStateStatus, Linking, Platform } from "react-native";
 import { Notifier, NotifierComponents } from "react-native-notifier";
+import * as Haptics from "expo-haptics";
 
 import { AttendanceItem, AttendanceStatus, GathrPostData } from "./interfaces";
 import { GlobalData } from "@/utils/globalData";
@@ -13,6 +14,7 @@ const { colors } = tailwindConfig.theme.extend;
 export const getCategoryImage = (fileName: string) => `https://firebasestorage.googleapis.com/v0/b/gathr-v2-3afca.appspot.com/o/categories%2F${fileName}.jpg?alt=media`;
 
 export const showAlert = (message: string, color: string = "success") => {
+  Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
   Notifier.showNotification({
     title: message,
     Component: NotifierComponents.Alert,
@@ -170,7 +172,7 @@ export const createEventFromGathrPostData = async (gathrPostData: Partial<GathrP
   }
   const alarm2Pref = await AsyncStorage.getItem("pref_additionalReminderDisabled");
   if (alarm2Pref !== "true" && Platform.OS === "ios") {
-    const localDate = new Date();
+    const localDate = new Date(gathrPostData.startDate!);
     localDate.setHours(9, 0, 0, 0);
     alarms.push({ absoluteDate: localDate.toISOString() });
   }
@@ -209,4 +211,51 @@ export const requestAllPermissionsAskRedirectIfDeclined = async () => {
   }
 };
 
+export const getRecentSemesters = (n: number): string[] => {
+  const today = new Date();
+  const semesters: string[] = [];
+  let year = today.getFullYear();
+  let currentSemester: string;
 
+  if (today >= new Date(year, 7, 11)) {
+    currentSemester = `FA ${year % 100}`;
+  } else if (today >= new Date(year, 4, 6)) {
+    currentSemester = `SM ${year % 100}`;
+  } else {
+    currentSemester = `SP ${year % 100}`;
+  }
+
+  for (let i = 0; i < n; i++) {
+    semesters.push(currentSemester);
+
+    if (currentSemester.startsWith("FA")) {
+      currentSemester = `SM ${year % 100}`;
+    } else if (currentSemester.startsWith("SM")) {
+      currentSemester = `SP ${year % 100}`;
+    } else {
+      year--;
+      currentSemester = `FA ${year % 100}`;
+    }
+  }
+  return semesters;
+};
+
+
+export const getSemesterDates = (semester: string): { start: Date; end: Date } => {
+  const [sem, yearStr] = semester.split(" ");
+  const year = 2000 + parseInt(yearStr, 10);
+  let start: Date, end: Date;
+  if (sem === "SP") {
+    start = new Date(year, 0, 1);
+    end = new Date(year, 4, 5);
+  } else if (sem === "SM") {
+    start = new Date(year, 4, 6);
+    end = new Date(year, 7, 10);
+  } else {
+    start = new Date(year, 7, 11);
+    end = new Date(year, 11, 31);
+  }
+  return { start, end };
+};
+
+export const formatPercentage = (num: number) => `${isNaN(num) ? 0 : Math.round(num * 100)}%`;

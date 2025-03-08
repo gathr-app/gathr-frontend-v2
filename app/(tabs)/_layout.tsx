@@ -1,5 +1,5 @@
 import React, { useEffect } from "react";
-import { Tabs, usePathname } from "expo-router";
+import { Tabs, useFocusEffect, usePathname } from "expo-router";
 import * as Haptics from "expo-haptics";
 
 import { TabIcon } from "@/components/tabs";
@@ -9,6 +9,7 @@ import { IgPostLoader } from "@/utils/api/instagram";
 import { UpcomingEventPostLoader } from "@/utils/api/feed";
 import { JoinedOrgLoader } from "@/utils/api/org";
 import { InstagramProfileCache } from "@/utils/cache";
+import { NotifierWrapper } from "react-native-notifier";
 
 const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
@@ -24,19 +25,13 @@ const tabs = [
 
 const TabLayout = () => {
 
-  const { isCreateOptionHidden } = useGlobalContext();
+  const { isCreateOptionHidden, setNavigationAnimation } = useGlobalContext();
   const pathname = usePathname();
 
-  const pathLoadHelperAlerts = () => {
-    if (pathname.includes("/home")) {
-      showTutorialMessage("firstHomeLoad", "You can browse upcoming events on this page. Use the Calendar Button on each event to receive updates about it!", "Welcome to Gathr!");
-    }
-  };
-
   useEffect(() => {
-    requestAllPermissionsAskRedirectIfDeclined().then(() => {
-      pathLoadHelperAlerts;
-    });
+    setTimeout(() => {
+      setNavigationAnimation("default");
+    }, 300); // need small delay before resetting fade transition
     return () => {
       IgPostLoader.resetPosts();
       UpcomingEventPostLoader.reset();
@@ -45,8 +40,16 @@ const TabLayout = () => {
     };
   }, []);
 
+  useEffect(() => {
+    requestAllPermissionsAskRedirectIfDeclined().then(() => {
+      if (pathname.includes("/home")) {
+        showTutorialMessage("firstHomeLoad", "You can browse upcoming events on this page. Use the Calendar Button on each event to receive updates about it!", "Welcome to Gathr!");
+      }
+    });
+  }, [pathname]);
+
   return (
-    <>
+    <NotifierWrapper useRNScreensOverlay>{/* React Native Notifier (for banner notifications like create post success or errors)*/}
       <Tabs
         screenOptions={{
           tabBarActiveTintColor: colors.appPrimary,
@@ -63,10 +66,7 @@ const TabLayout = () => {
           },
         }}
         screenListeners={{
-          tabPress: () => {
-            Haptics.selectionAsync();
-            pathLoadHelperAlerts();
-          }
+          tabPress: () => { Haptics.selectionAsync(); }
         }}
       >
         {tabs.map(([tab, iconName, tabName], idx) => {
@@ -90,7 +90,7 @@ const TabLayout = () => {
           )
         })}
       </Tabs>
-    </>
+    </NotifierWrapper>
   );
 };
 

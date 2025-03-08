@@ -39,9 +39,9 @@ export const attendanceStatusText: Record<AttendanceStatus, [string, string, str
     "today"
   ],
   notResponded: [
-    "Response Required",
+    "RSVP",
     colors.appPrimary,
-    "error"
+    "calendar-month"
   ],
   notInvited: [
     "Add Event",
@@ -57,7 +57,6 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, pro
   const [isDescriptionShown, setIsDescriptionShown] = useState(false);
   const [carouselIdx, setCarouselIdx] = useState(0);
   const [attendanceStatusState, setAttendanceStatusState] = useState<AttendanceStatus>(attendanceStatus);
-  const [calendarAddAskEveryTime, setCalendarAddAskEveryTime] = useState(false);
 
   const carouselSelectionIndication = useMemo(() => {
     const selection = Array(gathrPostData.imageUrls.length).fill(false) as boolean[];
@@ -75,12 +74,6 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, pro
   useEffect(() => {
     Promise.all(gathrPostData.imageUrls.map(async (imgUrl) => await Image.loadAsync(imgUrl))).then((imgSources) => { imgSourcesRef.current = imgSources; })
   }, []);
-
-  useEffect(() => {
-    AsyncStorage.getItem("pref_calendarAddAskEveryTime", (_, calendarAddAskEveryTime_) => {
-      setCalendarAddAskEveryTime(calendarAddAskEveryTime_ === "true");
-    });
-  }, [isFocused]);
 
   const configureAnimation = useMemo(() => {
     return () => {
@@ -113,6 +106,15 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, pro
       deletedEvt = await findEventInCalendar(gathrPostData);
       if (deletedEvt === null) return;
       await deleteEventAsync(deletedEvt.id);
+    } else if ((newAttendanceStatus === "accepted" || newAttendanceStatus === "tentative") && (oldAttendanceStatus === "notResponded")) {
+      // This is a fail-safe, as rsvp pending events should already be on the calendar.
+      // But Apple says that background tasks are "not guaranteed to be delivered"
+      // so there is a chance the calendar notif never arrives due to low battery, etc
+      // Ideally, this block is never executed
+      const ideallyFoundEvt = await findEventInCalendar(gathrPostData);
+      if (ideallyFoundEvt === null) {
+        await createEventFromGathrPostData(gathrPostData);
+      }
     }
     const isSuccess = await addEvent(gathrPostData.docId, newAttendanceStatus);
     if (isSuccess) {
@@ -141,7 +143,7 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, pro
         },
         duration: 7000
       });
-      showTutorialMessage("firstCalendarAdd", "You can change your RSVP status to let the organizer know your intent on attending. Use the Calendar Tab to manage your events.");
+      //showTutorialMessage("firstCalendarAdd", "You can change your RSVP status to let the organizer know your intent on attending. Use the Calendar Tab to manage your events.");
     } else { // fallback if failed
       AttendanceCache.setAttendanceCacheForEmail(gathrPostData.docId, user.email, oldAttendanceStatus);
       setAttendanceStatusState(oldAttendanceStatus);
@@ -187,20 +189,18 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, pro
                 filterKey: gathrPostData.igUserId,
                 username: profileCache.username,
                 description: profileCache.bio,
-                pfpUrl: profileCache.profilePicUrl ? encodeURI(profileCache.profilePicUrl) : profileCache.profilePicUrl,
+                pfpUrl: encodeURI(profileCache.profilePicUrl),
                 memberCount: profileCache.memberCount,
               }
             });
           }}
         >
-          {profileCache.profilePicUrl !== null &&
-            <Image className="rounded-full" style={{ width: 30, height: 30 }} source={{ uri: profileCache.profilePicUrl }} />
-          }
+          <Image className="rounded-full" style={{ width: 30, height: 30 }} source={{ uri: profileCache.profilePicUrl }} />
           {/* <Text className="text-appPrimary font-bold mx-1">{profileCache.username}</Text> */}
         </TouchableOpacity>
         <View className="absolute bottom-0 flex-row items-baseline justify-between w-full">
           <ContextMenu
-            disabled={!calendarAddAskEveryTime && attendanceStatusState === "notInvited" || isExpired.current}
+            disabled={attendanceStatusState === "notInvited" || isExpired.current}
             dropdownMenuMode
             className=""
             actions={attendanceStatusState === "notInvited" ? [
@@ -217,10 +217,10 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, pro
           >
             <TouchableOpacity
               className="p-2"
-              disabled={calendarAddAskEveryTime || attendanceStatusState !== "notInvited" || isExpired.current} // negation of context menu disable
+              disabled={attendanceStatusState !== "notInvited" || isExpired.current}
               onPress={() => { eventAddHelper("accepted"); }}
             >
-              <View className="rounded-full p-2 mr-3 mt-3 flex-row items-center bg-appBackground2/40">
+              <View className="rounded-full p-1 mr-3 mt-3 flex-row items-center bg-appBackground2/40">
                 <Icon
                   color={isExpired.current ? colors.appSecondary : attendanceStatusText[attendanceStatusState][1]}
                   name={isExpired.current ? "event-busy" : attendanceStatusText[attendanceStatusState][2]}
@@ -254,10 +254,10 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, pro
                 configureAnimation();
                 setIsDescriptionShown(!isDescriptionShown);
               }}>
-              <View className="p-2 ml-3 mt-3 rounded-full bg-appBackground2/40">
+              <View className="p-1 ml-3 mt-3 rounded-full bg-appBackground2/40">
                 <Icon
                   color={colors.appPrimary}
-                  name={isDescriptionShown ? "close" : "more-horiz"}
+                  name={isDescriptionShown ? "close" : "keyboard-arrow-down"}
                   size={25}
                   type="material"
                 />
@@ -305,7 +305,7 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, pro
                         filterKey: tags[idx],
                         username: profileCache.username,
                         description: profileCache.bio,
-                        pfpUrl: profileCache.profilePicUrl ? encodeURI(profileCache.profilePicUrl) : profileCache.profilePicUrl,
+                        pfpUrl: encodeURI(profileCache.profilePicUrl),
                       }
                     });
                   }}

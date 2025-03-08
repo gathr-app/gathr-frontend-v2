@@ -122,7 +122,7 @@ export const majors = [
   "Tourism, Hospitality and Event Management",
   "Wildlife Ecology and Conservation",
   "Women's Studies",
-  "Zoology"
+  "Zoology",
 ];
 
 export const tags = [
@@ -138,47 +138,29 @@ export const tags = [
   "Meet People"
 ];
 
-export const categories = [
-  "Culture",
-  "Tech",
-  "Business",
-  "Engineering",
-  "Visual Art",
-  "Faith and Spirituality",
-  "Music",
-  "Medical Science",
-  "Literature",
-  "Performing Arts",
-  "Communications",
-  "Law, Government, and Politics",
-  "Hobbies and Recreation",
-  "Advertising and Communications",
-  "Academic and Professional",
-  "Volunteer",
-  "Environment and Sustainability"
-];
-
 export const displayCategories = [
   { id: 1, name: "Culture", fileName: "culture" },
   { id: 2, name: "Tech", fileName: "tech" },
   { id: 3, name: "Business", fileName: "business" },
   { id: 4, name: "Engineering", fileName: "engineering" },
   { id: 5, name: "Visual Art", fileName: "visual_arts" },
-  { id: 6, name: "Faith and\nSpirituality", fileName: "faith" },
+  { id: 6, name: "Faith", fileName: "faith" },
   { id: 7, name: "Music", fileName: "music" },
-  { id: 8, name: "Sports and Fitness", fileName: "sports" },
-  { id: 9, name: "Medical Sciences", fileName: "medical" },
+  { id: 8, name: "Sports & Fitness", fileName: "sports" },
+  { id: 9, name: "Natural Sciences", fileName: "medical" },
   { id: 10, name: "Literature", fileName: "literature" },
   { id: 11, name: "Performing Arts", fileName: "performing_arts" },
-  { id: 12, name: "Communications", fileName: "communications" },
-  { id: 13, name: "Law,\nGovernment, and\nPolitics", fileName: "law_and_government" },
-  { id: 14, name: "Hobbies and\nRecreation", fileName: "gaming" },
-  { id: 15, name: "Advertising and\nCommunications", fileName: "advertising" },
-  { id: 16, name: "Academic and\nProfessional", fileName: "academic_dev" },
-  { id: 17, name: "Volunteer", fileName: "volunteer" },
-  { id: 18, name: "Environment and\nSustainability", fileName: "environment" }
+  { id: 12, name: "Architecture", fileName: "communications" },
+  { id: 13, name: "Politics & Govt.", fileName: "law_and_government" },
+  { id: 14, name: "Recreation", fileName: "gaming" },
+  { id: 15, name: "Communications", fileName: "advertising" },
+  { id: 16, name: "Volunteer", fileName: "volunteer" },
+  { id: 17, name: "Environment", fileName: "environment" },
+  { id: 18, name: "Academic &\nProfessional", fileName: "academic_dev" },
 ];
 
 export const feedConstants = {
   IMAGE_MAX_ASPECT_RATIO: 1.5
 };
+
+export const summaryBarColors = ["#B54722", "#0C644F", "#6A4C93"];

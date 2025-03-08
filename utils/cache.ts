@@ -1,6 +1,6 @@
-import { FieldPath, FieldValue, FirebaseFirestoreTypes, getFirestore } from "@react-native-firebase/firestore";
-import { AttendanceItem, AttendanceStatus, IgGathrPostData, IgProfileCacheItem, ShowedUpItem } from "./interfaces";
+import { FirebaseFirestoreTypes, getFirestore } from "@react-native-firebase/firestore";
 import { attendanceStatusFromAttendanceItem, handleError } from "./helpers";
+import { AttendanceItem, AttendanceStatus, IgProfileCacheItem } from "./interfaces";
 
 export class InstagramProfileCache {
   static cache: { [key: string]: IgProfileCacheItem } = {}
@@ -94,19 +94,18 @@ export class InstagramProfileCache {
 
   static async getProfilesBySnapshot(snapshot: FirebaseFirestoreTypes.QuerySnapshot): Promise<IgProfileCacheItem[] | null> {
     try {
-
       if (snapshot.empty) return [];
       if (this.userEmail === null) throw new Error("Email not initialized");
       const joinedIds = new Set<string>();
       const igProfilePartialMappings: { [key: string]: Partial<IgProfileCacheItem> } = {};
-      const nonCachedData = snapshot.docs.map((doc) => doc.data()).filter((data) => !this.cache.hasOwnProperty(data.igId));
-      const nonCachedIds = nonCachedData.map((data) => data.igId as string)
+      const nonCachedData = snapshot.docs.filter((doc) => !this.cache.hasOwnProperty(doc.id));
+      const nonCachedIds = snapshot.docs.map((doc) => doc.id).filter((id) => !this.cache.hasOwnProperty(id));
       const firestore = getFirestore();
       if (nonCachedData.length > 0) {
         const memberSnapshot = await firestore.collection("memberMappings")
           .where("by", "==", this.userEmail)
           .where("on", "in", nonCachedIds)
-          .get()
+          .get();
         if (memberSnapshot.docs.length > nonCachedIds.length) throw new Error(`Inconsistent member mapping length ${memberSnapshot.docs.length}`);
         memberSnapshot.docs.forEach((doc) => { joinedIds.add(doc.data().on); });
         nonCachedData.forEach((doc) => {
@@ -114,7 +113,7 @@ export class InstagramProfileCache {
         });
       }
       return snapshot.docs.map((doc) => {
-        const igId = doc.data().igId;
+        const igId = doc.id;
         if (this.cache.hasOwnProperty(igId)) {
           return this.cache[igId];
         } else {
@@ -138,7 +137,7 @@ export class InstagramMemberListCache {
   static cache: Record<string, string[]> = {};
   static igId: string | null = null;
 
-  static setIgId(igId: string) {
+  static setCredentials(igId: string) {
     this.igId = igId;
   };
 
@@ -161,7 +160,6 @@ export class InstagramMemberListCache {
 export class AttendanceCache {
   private static firestore = getFirestore();
   static attendances: { [key: string]: AttendanceItem } = {};
-  static showedUp: { [key: string]: ShowedUpItem[] } = {};
 
   static fetchAttendanceItem = async (id: string, forceRefresh?: boolean) => {
     if (!forceRefresh && this.attendances.hasOwnProperty(id)) {
@@ -173,7 +171,7 @@ export class AttendanceCache {
     const attendanceItem = data as AttendanceItem;
     this.attendances[id] = attendanceItem;
     return attendanceItem;
-  }
+  };
 
   static getAttendanceStatusForEmail = async (id: string, email: string, forceRefresh?: boolean): Promise<AttendanceStatus | null> => {
     try {
@@ -182,7 +180,7 @@ export class AttendanceCache {
     } catch {
       return null;
     }
-  }
+  };
 
   static setAttendanceCacheForEmail = async (id: string, email: string, newStatus: AttendanceStatus) => {
     const attendanceStatus = await this.getAttendanceStatusForEmail(id, email);
@@ -193,35 +191,5 @@ export class AttendanceCache {
       this.attendances[id][attendanceStatus] = this.attendances[id][attendanceStatus].filter((item) => item !== email);
     }
     this.attendances[id][newStatus].push(email);
-  }
-
-  static getShowedUp = async (formId: string, forceRefresh?: boolean): Promise<ShowedUpItem[] | null> => {
-    try {
-      if (!forceRefresh && this.showedUp.hasOwnProperty(formId)) {
-        return this.showedUp[formId];
-      }
-      const snapshot = await this.firestore
-        .collection("formResponses")
-        .where("formId", "==", formId)
-        .orderBy("createdAt", "desc")
-        .get();
-      const resp: ShowedUpItem[] = snapshot.docs.map((doc) => {
-        const data = doc.data();
-        const formData: ShowedUpItem = {
-          email: data.email,
-          timestamp: data.createdAt,
-          name: data.name,
-        };
-        if (data.additionalData) {
-          formData.additionalData = data.additionalData;
-        }
-        return formData;
-      });
-      this.showedUp[formId] = resp;
-      return resp;
-    } catch (error) {
-      handleError(error);
-      return null;
-    }
-   }
+  };
 };

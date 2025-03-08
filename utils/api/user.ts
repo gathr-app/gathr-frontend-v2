@@ -1,9 +1,17 @@
-import { FirebaseFirestoreTypes, getFirestore } from "@react-native-firebase/firestore";
-import { FirebaseStorageTypes, getStorage } from "@react-native-firebase/storage";
-import { InstagramProfileCache } from "../cache";
-import { handleError } from "../helpers";
-import { AttendanceStatus, BasePostExternalProps, GathrPostData } from "../interfaces";
 import { getFunctions, httpsCallable } from "@react-native-firebase/functions";
+import { handleError } from "../helpers";
+import { AttendanceStatus } from "../interfaces";
+
+export const createUser = async (): Promise<boolean> => {
+  const functions = getFunctions();
+  const createUserFunc = httpsCallable(functions, "createUser");
+  try {
+    await createUserFunc();
+    return true;
+  } catch {
+    return false; // fail expected if already exists
+  }
+};
 
 export const uploadFcm = async (tok: string): Promise<boolean> => {
   const functions = getFunctions();
@@ -12,8 +20,7 @@ export const uploadFcm = async (tok: string): Promise<boolean> => {
     await uploadFcmFunc({ tok });
     return true;
   } catch (error) {
-    handleError(error);
-    return false;
+    return false; // first fail expected
   }
 };
 
