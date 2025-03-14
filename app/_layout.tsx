@@ -6,7 +6,7 @@ import * as Haptics from "expo-haptics";
 import { Stack, useGlobalSearchParams, useRouter } from "expo-router";
 import React, { createContext, useContext, useEffect, useRef, useState } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
-import { Notifier, NotifierComponents, NotifierWrapper } from "react-native-notifier";
+import { Notifier, NotifierComponents, NotifierRoot } from "react-native-notifier";
 import { StackAnimationTypes } from "react-native-screens";
 
 import { goToBasePost, UpcomingEventPostLoader } from "@/utils/api/feed";
@@ -270,36 +270,36 @@ const RootLayout: React.FC = () => {
 
   return (
     <GestureHandlerRootView>{/* React Native Gesture Handler */}
-      
-        <GlobalContext.Provider
-          value={{
-            isLoggedIn,
-            setIsLoggedIn,
-            user,
-            setUser,
-            navigationAnimation,
-            setNavigationAnimation,
-            navigationDismissDisabled,
-            setNavigationDismissDisabled,
-            isCreateOptionHidden,
-            setIsCreateOptionHidden,
-            appStates,
-          }}
-        >{/* Global access to important values and state */}
-          <Stack screenOptions={{
-            headerShown: false,
-            animation: navigationAnimation,
-            gestureEnabled: !navigationDismissDisabled,
-          }}>
-            <Stack.Screen name="(modals)/createPostFromIg" options={{ presentation: "modal" }} />{/* Orgs create post */}
-            <Stack.Screen name="(onboarding)/orgOnboarding" options={{
-              presentation: "modal",
-              gestureEnabled: false
-            }} />{/* Orgs onboard screen */}
-            <Stack.Screen name="(modals)/viewMemberList" options={{ presentation: "modal" }} />
-            <Stack.Screen name="(modals)/summaryIndividual" options={{ presentation: "modal" }} />
-          </Stack>
-        </GlobalContext.Provider>
+      <GlobalContext.Provider
+        value={{
+          isLoggedIn,
+          setIsLoggedIn,
+          user,
+          setUser,
+          navigationAnimation,
+          setNavigationAnimation,
+          navigationDismissDisabled,
+          setNavigationDismissDisabled,
+          isCreateOptionHidden,
+          setIsCreateOptionHidden,
+          appStates,
+        }}
+      >{/* Global access to important values and state */}
+        <Stack screenOptions={{
+          headerShown: false,
+          animation: navigationAnimation,
+          gestureEnabled: !navigationDismissDisabled,
+        }}>
+          <Stack.Screen name="(modals)/createPostFromIg" options={{ presentation: "modal" }} />{/* Orgs create post */}
+          <Stack.Screen name="(onboarding)/orgOnboarding" options={{
+            presentation: "modal",
+            gestureEnabled: false
+          }} />{/* Orgs onboard screen */}
+          <Stack.Screen name="(modals)/viewMemberList" options={{ presentation: "modal" }} />
+          <Stack.Screen name="(modals)/summaryIndividual" options={{ presentation: "modal" }} />
+        </Stack>
+        <NotifierRoot useRNScreensOverlay />
+      </GlobalContext.Provider>
     </GestureHandlerRootView>
   );
 }

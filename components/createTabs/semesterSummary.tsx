@@ -9,8 +9,9 @@ import { AttendanceItem, GathrPostData } from "@/utils/interfaces";
 import { Spinner } from "../progress";
 import { summaryBarColors } from "@/utils/constants";
 import { BarChartItem } from "../barChartItem";
-import SegmentedControl from "@react-native-segmented-control/segmented-control";
+// import SegmentedControl from "@react-native-segmented-control/segmented-control";
 import * as Haptics from "expo-haptics";
+import { GlobalData } from "@/utils/globalData";
 
 const semesterOptions = getRecentSemesters(12);
 
@@ -118,6 +119,15 @@ const SemesterSummary = () => {
                 ]}
                 onPress={(e) => {
                   Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Rigid);
+                  if (summaryData.postData.length === 0) {
+                    Alert.alert(
+                      "",
+                      "Please create an event first!",
+                      [{ text: "Got It", style: "cancel" }],
+                      { cancelable: true },
+                    );
+                    return;
+                  }
                   if (e.nativeEvent.index === 0) {
                     const csvData = FormResponseHandler.constructFullCsv(selectedSemester);
                     sendAnalyticsMail(selectedSemester, csvData).then((isSuccess) => {

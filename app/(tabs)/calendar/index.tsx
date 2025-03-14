@@ -148,7 +148,7 @@ const Calendar = () => {
                   }}>
                     <View className="flex-row items-center">
                       <View className="w-5/6">
-                        <Text className="text-appPrimary text-lg font-semibold text-wrap">{`${item.profileCache.name} - ${item.gathrPostData.title}`}</Text>
+                        <Text className="text-appPrimary text-lg font-semibold text-wrap">{item.gathrPostData.title}</Text>
                       </View>
                       <TouchableOpacity className="flex-row pr-2 pl-1 py-1" onPress={async () => {
                         if (now.current.getTime() > item.gathrPostData.startDate) {

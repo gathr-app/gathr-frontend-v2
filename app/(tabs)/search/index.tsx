@@ -58,7 +58,7 @@ const SearchRoot: React.FC<{ onSearchPress: () => void }> = ({ onSearchPress }) 
             keyExtractor={(item) => item.id.toString()}
             renderItem={({ item }) => (
               <TouchableOpacity
-                className="flex-1 m-2 border h-28 flex-row"
+                className="flex-1 m-2 h-28 flex-row"
                 onPress={() =>
                   router.push({
                     pathname: "search/category",
@@ -141,47 +141,43 @@ const SearchFocused: React.FC<{ isFocused: boolean, setIsFocused: React.Dispatch
             <Text className="text-appPrimary text-sm">Cancel</Text>
           </TouchableOpacity>
         </View>
-        {searchQuery ? (
-          searchResults && searchResults.length > 0 ? (
-            <FlatList
-              keyboardShouldPersistTaps="handled"
-              showsVerticalScrollIndicator={false}
-              data={searchResults}
-              keyExtractor={(item) => item.igId}
-              renderItem={({ item }) => {
-                return (
-                  <TouchableOpacity
-                    className="mx-2"
-                    onPress={() => {
-                      Keyboard.dismiss();
-                      router.push({
-                        pathname: "/search/orgPage",
-                        params: {
-                          filterType: "_org",
-                          filterKey: item.igId,
-                          username: item.profileCache.username,
-                          description: item.profileCache.bio,
-                          pfpUrl: encodeURI(item.profileCache.profilePicUrl),
-                          memberCount: item.profileCache.memberCount,
-                        }
-                      });
-                    }}
-                  >
-                    <View className="flex-row items-center my-3 mx-2">
-                      <Image
-                        source={{ uri: item.profileCache.profilePicUrl }}
-                        className="w-10 h-10 rounded-full"
-                      />
-                      <Text className="ml-2 text-appPrimary">{item.profileCache.name}</Text>
-                    </View>
-                    <View className="h-[1] bg-appBackground2" />
-                  </TouchableOpacity>
-                )
-              }}
-            />
-          ) : (
-            <EmptySearch text1="No Results Found" text2="Try searching something else" />
-          )
+        {searchQuery && searchResults && searchResults.length > 0 ? (
+          <FlatList
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
+            data={searchResults}
+            keyExtractor={(item) => item.igId}
+            renderItem={({ item }) => {
+              return (
+                <TouchableOpacity
+                  className="mx-2"
+                  onPress={() => {
+                    Keyboard.dismiss();
+                    router.push({
+                      pathname: "/search/orgPage",
+                      params: {
+                        filterType: "_org",
+                        filterKey: item.igId,
+                        username: item.profileCache.username,
+                        description: item.profileCache.bio,
+                        pfpUrl: encodeURI(item.profileCache.profilePicUrl),
+                        memberCount: item.profileCache.memberCount,
+                      }
+                    });
+                  }}
+                >
+                  <View className="flex-row items-center my-3 mx-2">
+                    <Image
+                      source={{ uri: item.profileCache.profilePicUrl }}
+                      className="w-10 h-10 rounded-full"
+                    />
+                    <Text className="ml-2 text-appPrimary">{item.profileCache.name}</Text>
+                  </View>
+                  <View className="h-[1] bg-appBackground2" />
+                </TouchableOpacity>
+              )
+            }}
+          />
         ) : (
           <EmptySearch text1="Let's Gathr" text2="Search student organizations" />
         )}

@@ -86,7 +86,7 @@ const CreateTab: React.FC<{
       GlobalData.writePostFlag = null;
       GlobalData.notifPressCode = null;
     }
-  }, [isFocused, appStates, GlobalData.notifPressCode]);
+  }, [isFocused, appStates]);
 
   return (
     <ScrollView

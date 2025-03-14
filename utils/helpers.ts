@@ -19,8 +19,8 @@ export const showAlert = (message: string, color: string = "success") => {
     title: message,
     Component: NotifierComponents.Alert,
     componentProps: {
-      alertType: "success",
       backgroundColor: color === "success" ? colors.appSuccess : color === "danger" ? colors.appDanger : color,
+      type: "success"
     },
   });
 };
@@ -100,7 +100,6 @@ export const formatDateLocal = (date: Date | number) => {
     day: "2-digit",
     hour: "2-digit",
     minute: "2-digit",
-    second: "2-digit",
     hour12: true
   }).format(date);
 };

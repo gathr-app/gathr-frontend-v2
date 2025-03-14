@@ -104,7 +104,7 @@ const Create = () => {
               </TouchableOpacity>
             </View>
           </FixedSafeAreaView>{/* Didn't realize FlatList had columns prop lol, so columns implemented manually */}
-          <View className="flex-row relative bg-appBackground2/80">
+          <View className="flex-row relative bg-appBackground2/60">
             <Animated.View
               className="bg-appForeground absolute h-1 bottom-0"
               style={{

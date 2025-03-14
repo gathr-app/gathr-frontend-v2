@@ -52,8 +52,7 @@ const HomeView: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHo
   const [orgDescriptionHeight, setOrgDescriptionHeight] = useState(0); // need to measure the view that contains the org description dynamically, so we know how far to move to hide it
 
   const { height } = useWindowDimensions();
-  const { user, appStates } = useGlobalContext();
-  const params = useLocalSearchParams();
+  const { user } = useGlobalContext();
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const positionAnim = useRef(new Animated.ValueXY({ x: 0, y: 0 })).current;
   const widthAnim = useRef(new Animated.Value(0)).current;
@@ -321,7 +320,7 @@ const HomeView: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHo
                   type="font-awesome"
                 />
               </ContextMenu>
-              <TouchableOpacity className={`border border-appPrimary rounded-lg px-2 py-1 ${filterTypeState === "Events Today" ? "bg-appPrimary" : ""}`} onPress={() => {
+              <TouchableOpacity className={`border border-appPrimary rounded-full px-2 py-1 ${filterTypeState === "Events Today" ? "bg-appPrimary" : ""}`} onPress={() => {
                 Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
                 const newFilter = filterTypeState === "Events Today" ? "All" : "Events Today"
                 setFilterTypeState(newFilter);
