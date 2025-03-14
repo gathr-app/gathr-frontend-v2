@@ -133,7 +133,7 @@ export const DropdownSet: React.FC<{ choices: string[], placeholderPrefix: strin
         </View>
       )}
       <View className="flex-row w-full px-3 mb-4">
-        {selectedIndices.length !== 5 && selectedIndices[selectedIndices.length - 1] !== null &&
+        {selectedIndices.length !== limit && selectedIndices[selectedIndices.length - 1] !== null &&
           <TouchableOpacity className="mr-auto">
             <Text
               className="text-appForeground"

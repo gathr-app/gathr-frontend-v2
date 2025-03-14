@@ -20,7 +20,7 @@ import "@/utils/interopCssHelper";
 import { setUserFromAuthUser } from "@/utils/user";
 import { getFirestore } from "@react-native-firebase/firestore";
 import { deleteEventAsync, getCalendarPermissionsAsync } from "expo-calendar";
-import { AppState, AppStateStatus } from "react-native";
+import { AppState, AppStateStatus, View } from "react-native";
 import "../global.css";
 import { SearchManager } from "@/utils/api/search";
 import { isReviewMode } from "@/utils/api/metadata";
@@ -120,6 +120,7 @@ const RootLayout: React.FC = () => {
     current: "unknown",
     last: "unknown",
   });
+  const [showScreenBlock, setShowScreenBlock] = useState(false); // react native context menu has bug where touchable components still actionable when the menu is visible
 
   const router = useRouter();
 
@@ -283,6 +284,7 @@ const RootLayout: React.FC = () => {
           isCreateOptionHidden,
           setIsCreateOptionHidden,
           appStates,
+          setShowScreenBlock,
         }}
       >{/* Global access to important values and state */}
         <Stack screenOptions={{
@@ -298,6 +300,7 @@ const RootLayout: React.FC = () => {
           <Stack.Screen name="(modals)/viewMemberList" options={{ presentation: "modal" }} />
           <Stack.Screen name="(modals)/summaryIndividual" options={{ presentation: "modal" }} />
         </Stack>
+        {showScreenBlock && <View className="absolute bg-transparent w-screen h-screen" />}
         <NotifierRoot useRNScreensOverlay />
       </GlobalContext.Provider>
     </GestureHandlerRootView>

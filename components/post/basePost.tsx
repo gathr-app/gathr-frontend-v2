@@ -284,30 +284,32 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, pro
               {gathrPostData.description}
             </Text>
           }
-          <View className="flex-row flex-wrap mx-2 mb-4">
-            {
-              gathrPostData.tags.map((tag, idx) =>
-                <TouchableOpacity
-                  key={idx}
-                  className="rounded-full bg-appForeground/70 p-1 m-[2]"
-                  onPress={() => {
-                    router.push({
-                      pathname: `/${pathname.split("/")[1]}/orgPage`,
-                      params: {
-                        filterType: "_interest",
-                        filterKey: tags[idx],
-                        username: profileCache.username,
-                        description: profileCache.bio,
-                        pfpUrl: encodeURI(profileCache.profilePicUrl),
-                      }
-                    });
-                  }}
-                >
-                  <Text className="text-appPrimary font-light text-xs">{tag}</Text>
-                </TouchableOpacity>
-              )
-            }
-          </View>
+          {gathrPostData.tags.length > 0 &&
+            <View className="flex-row flex-wrap mx-2 mb-4">
+              {
+                gathrPostData.tags.map((tag, idx) =>
+                  <TouchableOpacity
+                    key={idx}
+                    className="rounded-full bg-appForeground/70 p-1 m-[2]"
+                    onPress={() => {
+                      router.push({
+                        pathname: `/${pathname.split("/")[1]}/orgPage`,
+                        params: {
+                          filterType: "_interest",
+                          filterKey: gathrPostData.tags[idx],
+                          username: profileCache.username,
+                          description: profileCache.bio,
+                          pfpUrl: encodeURI(profileCache.profilePicUrl),
+                        }
+                      });
+                    }}
+                  >
+                    <Text className="text-appPrimary font-light text-xs">{tag}</Text>
+                  </TouchableOpacity>
+                )
+              }
+            </View>
+          }
         </View>
       }
     </View>

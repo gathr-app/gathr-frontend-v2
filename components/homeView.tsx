@@ -44,7 +44,6 @@ const HomeView: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHo
   const [isJoined, setIsJoined] = useState(InstagramProfileCache.cache.hasOwnProperty(filterKeyState)); // has subscribed to org
   const [isOrgJoinLeaveDisabled, setIsOrgJoinLeaveDisabled] = useState(false); // clicking on join/leave, we need to wait for api call response before we enable button again to prevent race condition (prevent spam button)
   // Context Menu (for feed filter), when tap somewhere else to dismiss, can activate image zoom as well in the same press. Workaround is to block the screen when menu is active, so when clicked out, the screen block goes away and we can zoom the image in the next click
-  const [showScreenBlock, setShowScreenBlock] = useState(false);
   const [isPostsLoading, setIsPostsLoading] = useState(false); // posts paginated by post loader batch size
   const [isPullRefreshing, setIsPullRefreshing] = useState(false); // pull to refresh
   const [postPropsList, setPostPropsList] = useState<BasePostExternalProps[]>([]); // the posts in the post loader need to be assigned a state
@@ -286,7 +285,6 @@ const HomeView: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHo
                 }))}
                 onPress={((e) => {
                   Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-                  setShowScreenBlock(false); // to allow zoom image to be pressed
                   if (e.nativeEvent.indexPath.length > 1) { // in sub-menu, so "_interest" or "Your Interests"
                     if (e.nativeEvent.name === "All") { // all interests, so "Your Interest" filter
                       if (filterTypeState === "Your Interests") return;
@@ -307,7 +305,6 @@ const HomeView: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHo
                     loadPosts();
                   }
                 })}
-                onCancel={() => { setShowScreenBlock(false); }} // hide screen block so we can interact again
               >
                 {(filterTypeState === "All" || filterTypeState === "Events Today") ?
                   <Text className="text-appPrimary font-MABlackItalic text-3xl mr-2">Gathr</Text> : filterTypeState === "_interest" ?
@@ -438,8 +435,6 @@ const HomeView: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHo
           </Pressable>
         </>
       )}
-      {/* Block the screen when context menu active */}
-      {showScreenBlock && <View className="absolute bg-transparent w-screen h-screen" />}
     </>
   );
 };
