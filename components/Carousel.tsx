@@ -30,7 +30,6 @@ const Carousel: React.ForwardRefRenderFunction<CarouselRef, CarouselProps> = (
 
   const snapTo = (index: number) => {
     if (index >= 0 && index < totalSlides) {
-      console.log("setting index to", index);
       runOnJS(updateCurrentIndex)(index);
       translateX.value = withTiming(-index * width, {
         duration: 250,

@@ -21,18 +21,16 @@ const CreatePostFromIg = () => {
   //TODO: test date picker functionality on android
 
   const { navigationDismissDisabled } = useGlobalContext();
-  const postData = GlobalData.postData!;
-  const { gathrPostData } = postData;
-
-  const headings: string[] = gathrPostData === null ? ["Create", "Stats", "Cancel"] : ["Update", "Stats", "Cancel"];
-
   const router = useRouter();
   const pagerRef = useRef<PagerView | null>(null);
   const slideAnimationOffset = useRef(new Animated.Value(0)).current;
   const { width } = useWindowDimensions();
-  const boxWidth = (width - backButtonWidth) / headings.length;
-
   const [isScrolling, setIsScrolling] = useState(false);
+
+  const postData = GlobalData.postData!;
+  const { gathrPostData } = postData;
+  const headings: string[] = gathrPostData === null ? ["Create", "Stats", "Cancel"] : ["Update", "Stats", "Cancel"];
+  const boxWidth = (width - backButtonWidth) / headings.length;
 
   useEffect(() => () => {
     GlobalData.postData = null;

@@ -45,7 +45,6 @@ export interface GlobalContextProps {
     last: AppStateStatus;
     current: AppStateStatus;
   };
-  setShowScreenBlock: React.Dispatch<React.SetStateAction<boolean>>;
 }
 
 export interface InstagramOAuthResponse {

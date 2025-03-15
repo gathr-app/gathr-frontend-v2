@@ -38,7 +38,6 @@ const SemesterSummary = () => {
   const [isPullRefreshing, setIsPullRefreshing] = useState(false);
   const [segmentedSelectedIdx, setSegmentedSelectedIdx] = useState(0);
   const [summaryData, setSummaryData] = useState<{
-    eventCount: number;
     postData: { gathrPostData: GathrPostData, attendanceItem: AttendanceItem }[];
     stats: {
       eventCount: number;
@@ -53,7 +52,6 @@ const SemesterSummary = () => {
     } | null,
     isLoading: boolean;
   }>({
-    eventCount: 0,
     postData: [],
     stats: null,
     isLoading: true,
@@ -81,7 +79,6 @@ const SemesterSummary = () => {
               if (summaryData.isLoading) return;
               setIsPullRefreshing(true);
               setSummaryData({
-                eventCount: 0,
                 postData: [],
                 isLoading: true,
                 stats: null,

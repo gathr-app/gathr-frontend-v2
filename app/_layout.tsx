@@ -3,10 +3,11 @@ import auth from "@react-native-firebase/auth";
 import messaging, { FirebaseMessagingTypes } from "@react-native-firebase/messaging";
 import "expo-dev-client";
 import * as Haptics from "expo-haptics";
-import { Stack, useGlobalSearchParams, useRouter } from "expo-router";
+import * as Linking from "expo-linking";
+import { Redirect, Stack, useGlobalSearchParams, usePathname, useRouter } from "expo-router";
 import React, { createContext, useContext, useEffect, useRef, useState } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
-import { Notifier, NotifierComponents, NotifierRoot } from "react-native-notifier";
+import { Notifier, NotifierComponents, NotifierRoot, shakingConfigs } from "react-native-notifier";
 import { StackAnimationTypes } from "react-native-screens";
 
 import { goToBasePost, UpcomingEventPostLoader } from "@/utils/api/feed";
@@ -36,6 +37,25 @@ export const useGlobalContext: () => GlobalContextProps = () => {
     throw new Error("useGlobalContext must be used within a GlobalContextProvider");
   }
   return context;
+};
+
+const formatDeepLinkIfNeeded = (deepLink: string | null): string | null => {
+  if (deepLink === null) return null;
+  const editedPath = deepLink.replace("https://getgathr.app/", "gathr://"); // handle universal link same as deep link
+  const allowedPaths = [
+    "settings",
+    "home",
+  ];
+  const parsedPath = Linking.parse(editedPath);
+  if (
+    editedPath.slice(0, 12) !== "gathr://app/" ||
+    parsedPath.hostname !== "app" ||
+    parsedPath.path === null ||
+    !allowedPaths.includes(parsedPath.path)
+  ) {
+    return null;
+  }
+  return editedPath.slice(11);
 };
 
 const handlePushBackgroundOperation = async (message: FirebaseMessagingTypes.RemoteMessage) => {
@@ -92,7 +112,34 @@ messaging().setBackgroundMessageHandler(async (message) => {
 
 global.Buffer = require("buffer").Buffer;
 
+const getRedirectIfNeeded = (pathname: string | null): string | null => {
+  if (pathname === null) return null;
+  const allowedPaths = [
+    "/settings",
+    "/home",
+  ];
+  const [basePath, query] = pathname.split("?");
+  if (!allowedPaths.includes(basePath)) {
+    if (basePath === "/app") {
+      const newBasePath = basePath.slice(4);
+      if (!allowedPaths.includes(newBasePath)) {
+        return "/home";
+      } else {
+        return pathname.slice(4);
+      }
+    } else {
+      return "/home";
+    }
+  } else {
+    return null;
+  }
+};
+
 const RootLayout: React.FC = () => {
+
+  const router = useRouter();
+  const globalSearchParams = useGlobalSearchParams();
+
   // can be "unknown", "no", or "yes"
   // "unknown" is set initially
   // "no" means that there is no firebase auth user
@@ -120,9 +167,6 @@ const RootLayout: React.FC = () => {
     current: "unknown",
     last: "unknown",
   });
-  const [showScreenBlock, setShowScreenBlock] = useState(false); // react native context menu has bug where touchable components still actionable when the menu is visible
-
-  const router = useRouter();
 
   const fcmInitUploaded = useRef(false); // the fcm must be uploaded only once per app open
 
@@ -148,10 +192,15 @@ const RootLayout: React.FC = () => {
               AsyncStorage.getItem("pref_isCreateOptionHidden", (_, isCreateOptionHidden_) => {
                 const isCreateOptionHiddenBool = isCreateOptionHidden_ === "true" || !isCreateOptionHidden_; // true if not defined
                 setIsCreateOptionHidden(isCreateOptionHiddenBool);
-                if (globalSearchParams.destination) { // deep link handling
-                  router.dismissTo(decodeURIComponent(globalSearchParams.destination as string));
-                } else {
+                let deepLink: string | null = null;
+                const dest = globalSearchParams.destination;
+                if (typeof dest === "string") {
+                  deepLink = formatDeepLinkIfNeeded(dest);
+                }
+                if (deepLink === null) {
                   router.dismissTo(isCreateOptionHiddenBool ? "home" : "create");
+                } else {
+                  router.dismissTo(deepLink);
                 }
               });
             } else { // the app was opened from a push notif so go to the relevent view now that we are authenticated
@@ -255,8 +304,6 @@ const RootLayout: React.FC = () => {
     return () => { subscription.remove(); };
   }, [appStates]);
 
-  const globalSearchParams = useGlobalSearchParams();
-
   const handlePushNotif = (message: FirebaseMessagingTypes.RemoteMessage, isLoggedIn_: IsLoggedIn) => {
     if (isLoggedIn_ !== "yes") return;
     const data = message.data;
@@ -268,6 +315,19 @@ const RootLayout: React.FC = () => {
       goToBasePost(data.docId as string, user.email);
     }
   };
+
+  useEffect(() => {
+    const sub = Linking.addEventListener("url", ({ url }) => {
+      const handleDeepLinkIfNeededUrl = formatDeepLinkIfNeeded(url);
+      if (handleDeepLinkIfNeededUrl !== null) {
+        if (router.canDismiss()) {
+          router.dismissAll();
+        }
+        router.replace(handleDeepLinkIfNeededUrl);
+      }
+    })
+    return () => { sub.remove(); };
+  }, []);
 
   return (
     <GestureHandlerRootView>{/* React Native Gesture Handler */}
@@ -284,7 +344,6 @@ const RootLayout: React.FC = () => {
           isCreateOptionHidden,
           setIsCreateOptionHidden,
           appStates,
-          setShowScreenBlock,
         }}
       >{/* Global access to important values and state */}
         <Stack screenOptions={{
@@ -292,7 +351,11 @@ const RootLayout: React.FC = () => {
           animation: navigationAnimation,
           gestureEnabled: !navigationDismissDisabled,
         }}>
-          <Stack.Screen name="(modals)/createPostFromIg" options={{ presentation: "modal" }} />{/* Orgs create post */}
+          <Stack.Screen
+            name="(modals)/createPostFromIg"
+            options={{ presentation: "modal" }}
+            listeners={({ navigation }) => ({ blur: () => navigation.goBack() })}
+          />{/* Orgs create post */}
           <Stack.Screen name="(onboarding)/orgOnboarding" options={{
             presentation: "modal",
             gestureEnabled: false
@@ -300,8 +363,7 @@ const RootLayout: React.FC = () => {
           <Stack.Screen name="(modals)/viewMemberList" options={{ presentation: "modal" }} />
           <Stack.Screen name="(modals)/summaryIndividual" options={{ presentation: "modal" }} />
         </Stack>
-        {showScreenBlock && <View className="absolute bg-transparent w-screen h-screen" />}
-        <NotifierRoot useRNScreensOverlay />
+        <NotifierRoot duplicateBehavior="proceed" useRNScreensOverlay />
       </GlobalContext.Provider>
     </GestureHandlerRootView>
   );
