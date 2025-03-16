@@ -31,7 +31,7 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean }> = ({ textInput
 
   const [eventTitle, setEventTitle] = useState(gathrPostData?.title ?? "");
   const [location, setLocation] = useState(gathrPostData?.location ?? "");
-  const [description, setDescription] = useState((gathrPostData?.description ? gathrPostData.description : igCaption) ?? "");
+  //const [description, setDescription] = useState((gathrPostData?.description ? gathrPostData.description : igCaption) ?? "");
   const [updateMessage, setUpdateMessage] = useState("");
   const [startDate, setStartDate] = useState(gathrPostData?.startDate ? new Date(gathrPostData.startDate) : new Date());
   const [endDate, setEndDate] = useState(gathrPostData?.endDate ? new Date(gathrPostData.endDate) : new Date());
@@ -122,7 +122,7 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean }> = ({ textInput
             />
           </View>
         </View>
-        <View className="px-4 mb-3">
+        {/* <View className="px-4 mb-3">
           <Text className="text-appPrimary font-semibold text-lg mb-1">Description:</Text>
           <TextInput
             multiline
@@ -134,7 +134,7 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean }> = ({ textInput
             placeholderTextColor={colors.appSecondary}
             editable={!textInputsDisabled}
           />
-        </View>
+        </View> */}
         {gathrPostData !== null &&
           <View className="px-4 mb-3">
             <Text className="text-appPrimary font-semibold text-lg mb-1">Update Message:</Text>
@@ -204,7 +204,7 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean }> = ({ textInput
               return;
             }
             setNavigationDismissDisabled(true);
-            const docId = await createOrUpdatePost(isCreating ? "create" : "update", igId, eventTitle, description, igMediaUrls, startDate.getTime(), endDate.getTime(), location, selectedTags, igPermalink, updateMessage);
+            const docId = await createOrUpdatePost(isCreating ? "create" : "update", igId, eventTitle, igCaption, igMediaUrls, startDate.getTime(), endDate.getTime(), location, selectedTags, igPermalink, updateMessage);
             if (docId === null) return;
             const newattendanceItem = await AttendanceCache.fetchAttendanceItem(docId, true);
             const newPosts: IgGathrPostData[] = IgPostLoader.postData.map((post) => {
@@ -215,7 +215,7 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean }> = ({ textInput
                     igMediaId: igId,
                     igUserId: igUserId,
                     title: eventTitle,
-                    description: description,
+                    description: igCaption,
                     imageUrls: igMediaUrls,
                     startDate: startDate.getTime(),
                     endDate: endDate.getTime(),

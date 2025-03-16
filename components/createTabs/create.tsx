@@ -34,7 +34,6 @@ const CreateTab: React.FC<{
     await IgPostLoader.getPosts();
     setPostData(IgPostLoader.postData);
     alterState && setIsIgFetchLoading(false);
-    showTutorialMessage("firstCreateLoad", "People who join your organization on Gathr will receive notifications whenever you create, update, or cancel an event. Additionally, people who RSVP to an event will receive automatic calendar reminders to attend.", "Create an Event!");
   };
 
   useEffect(() => {

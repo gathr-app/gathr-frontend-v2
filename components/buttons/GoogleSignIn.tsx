@@ -1,6 +1,7 @@
 import auth from "@react-native-firebase/auth";
 import { GoogleSignin } from '@react-native-google-signin/google-signin';
 import React, { useEffect } from "react";
+import * as Haptics from "expo-haptics";
 
 import { useGlobalContext } from "@/app/_layout";
 import { handleError } from "@/utils/helpers";
@@ -32,6 +33,7 @@ const GoogleSignIn: React.FC<{ textIdx: number | null }> = ({ textIdx }) => {
 
   const onGoogleButtonPress: (setIsLoggedIn: React.Dispatch<React.SetStateAction<IsLoggedIn>>, setUser: React.Dispatch<React.SetStateAction<UserProps>>) => Promise<void> = async (setIsLoggedIn, setUser) => {
     try {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
       GoogleSignin.configure({
         hostedDomain: domains[textIdx!],
         webClientId: "4680074343-bktueod0dij0j520at9k2ho8hkde3q9l.apps.googleusercontent.com"

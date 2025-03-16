@@ -172,46 +172,46 @@ const RootLayout: React.FC = () => {
 
   useEffect(() => {
     if (isLoggedIn === "unknown") { return; } // do not do anything on mount
-    if (isLoggedIn === "yes") { // firebase auth exists
-      // the below to loaders are used across many views and need to be initialzed with email at root level
-      InstagramProfileCache.setEmail(user.email);
-      JoinedOrgLoader.setEmail(user.email);
-      UpcomingEventPostLoader.setEmail(user.email);
-      SearchManager.setEmail(user.email);
-      const uid = auth().currentUser!.uid!;
-      getFirestore().collection("users").doc(uid).get().then((doc) => {
-        // if user had uninstalled app, we need to check from server whether onboarded
-        // we know the user has onboarded if their doc exist and does not contain the "isInit" flag that is set by the onCreate server trigger
-        const isOnboarded = doc.exists && !doc.data()!.isInit;
-        if (!isOnboarded) {
-          setNavigationAnimation("default");
-          router.dismissTo("userOnboarding");
-        } else {
-          messaging().getInitialNotification().then((initMessage) => {
-            if (initMessage === null) { // the app wasn't opened from a push notif so go to app as usual
-              AsyncStorage.getItem("pref_isCreateOptionHidden", (_, isCreateOptionHidden_) => {
-                const isCreateOptionHiddenBool = isCreateOptionHidden_ === "true" || !isCreateOptionHidden_; // true if not defined
-                setIsCreateOptionHidden(isCreateOptionHiddenBool);
-                let deepLink: string | null = null;
-                const dest = globalSearchParams.destination;
-                if (typeof dest === "string") {
-                  deepLink = formatDeepLinkIfNeeded(dest);
-                }
-                if (deepLink === null) {
-                  router.dismissTo(isCreateOptionHiddenBool ? "home" : "create");
-                } else {
-                  router.dismissTo(deepLink);
-                }
-              });
-            } else { // the app was opened from a push notif so go to the relevent view now that we are authenticated
-              handlePushNotif(initMessage, isLoggedIn);
-            }
-          });
-        }
-      });
-    } else {
+    if (isLoggedIn === "no") {
       router.dismissTo("auth"); // need to authenticate firebase
+      return;
     }
+    // the below to loaders are used across many views and need to be initialzed with email at root level
+    InstagramProfileCache.setEmail(user.email);
+    JoinedOrgLoader.setEmail(user.email);
+    UpcomingEventPostLoader.setEmail(user.email);
+    SearchManager.setEmail(user.email);
+    const uid = auth().currentUser!.uid!;
+    getFirestore().collection("users").doc(uid).get().then((doc) => {
+      // if user had uninstalled app, we need to check from server whether onboarded
+      // we know the user has onboarded if their doc exist and does not contain the "isInit" flag that is set by the onCreate server trigger
+      const isOnboarded = doc.exists && !doc.data()!.isInit;
+      if (!isOnboarded) {
+        setNavigationAnimation("default");
+        router.dismissTo("userOnboarding");
+      } else {
+        messaging().getInitialNotification().then((initMessage) => {
+          if (initMessage === null) { // the app wasn't opened from a push notif so go to app as usual
+            AsyncStorage.getItem("pref_isCreateOptionHidden", (_, isCreateOptionHidden_) => {
+              const isCreateOptionHiddenBool = isCreateOptionHidden_ === "true" || !isCreateOptionHidden_; // true if not defined
+              setIsCreateOptionHidden(isCreateOptionHiddenBool);
+              let deepLink: string | null = null;
+              const dest = globalSearchParams.destination;
+              if (typeof dest === "string") {
+                deepLink = formatDeepLinkIfNeeded(dest);
+              }
+              if (deepLink === null) {
+                router.dismissTo(isCreateOptionHiddenBool ? "home" : "create");
+              } else {
+                router.dismissTo(deepLink);
+              }
+            });
+          } else { // the app was opened from a push notif so go to the relevent view now that we are authenticated
+            handlePushNotif(initMessage, isLoggedIn);
+          }
+        });
+      }
+    });
     // handle notification press when app opened from background state, updating isLoggedIn arg as needed
     const unsub1 = messaging().onNotificationOpenedApp((message) => { handlePushNotif(message, isLoggedIn); });
     const unsub2 = messaging().onMessage((message) => {
@@ -269,6 +269,7 @@ const RootLayout: React.FC = () => {
       removeAuthListener = auth().onAuthStateChanged((user_) => {
         if (user_ === null) { // track the sign out of the firebase auth user and go to auth screen
           setIsLoggedIn("no");
+          fcmInitUploaded.current = false;
         } else {
           if (fcmInitUploaded.current) return; // the fcm must be uploaded only once per app open, work around for auth listener sometimes firing more than once
           fcmInitUploaded.current = true;

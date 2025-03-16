@@ -12,6 +12,7 @@ const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
 
 export const getCategoryImage = (fileName: string) => `https://firebasestorage.googleapis.com/v0/b/gathr-v2-3afca.appspot.com/o/categories%2F${fileName}.jpg?alt=media`;
+export const getOnboardingImage = (id: number) => `https://firebasestorage.googleapis.com/v0/b/gathr-v2-3afca.appspot.com/o/onboarding%2F${id}.png?alt=media`;
 
 export const showAlert = (message: string, color: string = "success") => {
   Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);

@@ -108,6 +108,7 @@ const Settings = () => {
 
   const [isIgCreateNotifEnabled, setIsIgCreateNotifEnabled] = useState(true);
   const [isAdditionalReminderDisabled, setIsAdditionalReminderDisabled] = useState(true);
+  const [isDeleteScreenBlockShown, setIsDeleteScreenBlockShown] = useState(false); // block screen to prevent other actions on delete account
   const [lightMode, setLightMode] = useState(false);
 
   useEffect(() => {
@@ -149,7 +150,9 @@ const Settings = () => {
       [
         { text: "Cancel", style: "cancel" },
         { text: "Delete", style: "destructive", onPress: () => {
+          setIsDeleteScreenBlockShown(true);
           deleteUser().then(() => {
+            setIsDeleteScreenBlockShown(false);
             auth().signOut();
           });
         } },
@@ -297,6 +300,7 @@ const Settings = () => {
           <SettingsItem text="Delete Account" icon="delete-forever" onPress={handleDeleteAccount} isDanger isNotNavigator />
         </SettingsGroup>
       </ScrollView>
+      {isDeleteScreenBlockShown && <View className="absolute w-screen h-screen" />}
     </FixedSafeAreaView>
   );
 };
