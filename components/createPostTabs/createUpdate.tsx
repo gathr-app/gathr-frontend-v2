@@ -31,6 +31,7 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean }> = ({ textInput
 
   const [eventTitle, setEventTitle] = useState(gathrPostData?.title ?? "");
   const [location, setLocation] = useState(gathrPostData?.location ?? "");
+  //const [description, setDescription] = useState((gathrPostData?.description ? gathrPostData.description : igCaption) ?? "");
   const [updateMessage, setUpdateMessage] = useState("");
   const [startDate, setStartDate] = useState(gathrPostData?.startDate ? new Date(gathrPostData.startDate) : new Date());
   const [endDate, setEndDate] = useState(gathrPostData?.endDate ? new Date(gathrPostData.endDate) : new Date());
@@ -60,7 +61,7 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean }> = ({ textInput
 
   return (
     <>
-      <ScrollView>
+      <ScrollView showsVerticalScrollIndicator={false}>
         <View className="flex-row items-end p-4">
           <Image
             className="rounded-md mr-4"
@@ -115,12 +116,25 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean }> = ({ textInput
               placeholder="Reitz G123"
               value={location}
               onChangeText={setLocation}
-              maxLength={100}
+              maxLength={200}
               placeholderTextColor={colors.appSecondary}
               editable={!textInputsDisabled}
             />
           </View>
         </View>
+        {/* <View className="px-4 mb-3">
+          <Text className="text-appPrimary font-semibold text-lg mb-1">Description:</Text>
+          <TextInput
+            multiline
+            className="bg-appBackground2 rounded text-appPrimary justify-center p-2 h-24"
+            placeholder="Event postponed to tomorrow..."
+            value={description}
+            onChangeText={setDescription}
+            maxLength={2500}
+            placeholderTextColor={colors.appSecondary}
+            editable={!textInputsDisabled}
+          />
+        </View> */}
         {gathrPostData !== null &&
           <View className="px-4 mb-3">
             <Text className="text-appPrimary font-semibold text-lg mb-1">Update Message:</Text>

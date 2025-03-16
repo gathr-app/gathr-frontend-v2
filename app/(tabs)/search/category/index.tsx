@@ -17,18 +17,14 @@ const Category = () => {
   const { name, imageUrl } = useLocalSearchParams();
 
   const [instaProfiles, setInstaProfiles] = useState<{ igId: string; profileCache: IgProfileCacheItem }[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
 
   const categoryName = name as string;
 
-  useEffect(() => {
-    fetchData();
-  }, [categoryName]);
-
   const fetchData = async () => {
-    if (loading) return;
     setLoading(true);
     const data = await SearchManager.fetchOrgsByFilter(categoryName);
+    setLoading(false);
     setInstaProfiles(data);
   };
 
@@ -77,7 +73,7 @@ const Category = () => {
         contentContainerStyle={{ paddingBottom: 16, paddingTop: 12 }}
         onEndReached={fetchData}
         onEndReachedThreshold={0.5}
-        //ListFooterComponent={loading ? <ActivityIndicator size="large" color={colors.appPrimary} /> : null}
+        ListEmptyComponent={loading ? undefined : <Text className="text-appPrimary italic text-sm m-auto">There's nothing here :(</Text>}
       />
     </View>
   )

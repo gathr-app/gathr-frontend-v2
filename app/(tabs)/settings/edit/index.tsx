@@ -50,7 +50,7 @@ const Edit = () => {
         />
         <Text className="font-bold text-2xl text-center text-appPrimary">Edit Profile</Text>
       </TouchableOpacity>
-      <View className="mb-3 mx-2 flex-row">
+      <View className="mb-3 mx-4 flex-row">
         <Dropdown
           defaultText="What's your major?"
           options={majors}
@@ -58,7 +58,7 @@ const Edit = () => {
           setSelectedIdx={setSelectedMajorIdx}
         />
       </View>
-      <View className="mb-2 mx-2 flex-row">
+      <View className="mb-2 mx-4 flex-row">
         <Dropdown
           defaultText="What's your graduation year?"
           options={years}
@@ -67,9 +67,9 @@ const Edit = () => {
           textPrefix="Class of "
         />
       </View>
-      <Text className="mt-4 mb-2 ml-2 text-lg text-center text-appPrimary">What are your interests?</Text>
+      <Text className="mt-4 mb-2 mx-4 text-lg text-center text-appPrimary">What are your interests?</Text>
       <ScrollView>
-        <View className="flex-row flex-wrap px-2">
+        <View className="flex-row flex-wrap px-4">
           {tags.map((tag, idx) => <TagsPill key={idx} idx={idx} isSelected={tagSelectionState[idx]} text={tag} setSelection={setTagSelectionState} />)}
         </View>
       </ScrollView>

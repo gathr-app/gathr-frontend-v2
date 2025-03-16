@@ -9,7 +9,7 @@
     "slug": "gathr-v2",
     "scheme": [
       "gathr",
-      "venmo2749"
+      "venmo2273"
     ],
     "version": "2.0.1",
     "orientation": "portrait",
@@ -63,7 +63,7 @@
         "expo-splash-screen",
         {
           "image": "./assets/splash.png",
-          "backgroundColor": "#000000",
+          "backgroundColor": "#0D151F",
           "imageWidth": 113
         }
       ],

@@ -1,4 +1,4 @@
-import { View, Text, LayoutAnimation, TouchableOpacity, useWindowDimensions, Pressable } from "react-native";
+import { View, Text, LayoutAnimation, TouchableOpacity, useWindowDimensions, Pressable, Linking } from "react-native";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "@rneui/themed";
 import { usePathname, useRouter } from "expo-router";
@@ -15,8 +15,9 @@ import { AttendanceCache } from "@/utils/cache";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import ContextMenu from "react-native-context-menu-view";
 import { useIsFocused } from "@react-navigation/native";
-import { createEventFromGathrPostData, findEventInCalendar, showTutorialMessage } from "@/utils/helpers";
+import { createEventFromGathrPostData, findEventInCalendar, formatDateLocal, formatDateRangeLocal, showTutorialMessage } from "@/utils/helpers";
 import { deleteEventAsync, Event, openEventInCalendarAsync } from "expo-calendar";
+import { tags } from "@/utils/constants";
 
 const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
@@ -268,16 +269,8 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, pro
       </View>
       {isDescriptionShown &&
         <View className="bg-appBackground2 rounded-md mx-2 relative pt-2 -mt-2 z-[-1]">
-          {/* <View className="flex-row mb-1 mx-2 items-end">
-            <Icon
-              color={colors.appSecondary}
-              name="calendar-today"
-              size={18}
-              type="material"
-            />
-            <Text className="text-appSecondary ml-2">{formatDateRangeLocal(startDate, endDate)}</Text>
-          </View>
-          <View className="flex-row mb-2 mx-2 items-end">
+          <Text className="text-appSecondary mx-2 mt-4">{formatDateLocal(gathrPostData.startDate)}</Text>
+          {/* <View className="flex-row mb-2 mx-2 items-end">
             <Icon
               color={colors.appSecondary}
               name="pin-drop"
@@ -287,34 +280,36 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, pro
             <Text className="text-appSecondary ml-2">{location}</Text>
           </View> */}
           {gathrPostData.description &&
-            <Text className="text-appPrimary mx-2 mb-4 mt-4">
+            <Text className="text-appPrimary mx-2 mb-4 mt-3">
               {gathrPostData.description}
             </Text>
           }
-          {/* <View className="flex-row flex-wrap mx-2 mb-2">
-            {
-              tags.map((tag, idx) =>
-                <TouchableOpacity
-                  key={idx}
-                  className="rounded-full bg-appForeground/70 p-1 m-[2]"
-                  onPress={() => {
-                    router.push({
-                      pathname: `/${pathname.split("/")[1]}/orgPage`,
-                      params: {
-                        filterType: "_interest",
-                        filterKey: tags[idx],
-                        username: profileCache.username,
-                        description: profileCache.bio,
-                        pfpUrl: encodeURI(profileCache.profilePicUrl),
-                      }
-                    });
-                  }}
-                >
-                  <Text className="text-appPrimary font-light">{tag}</Text>
-                </TouchableOpacity>
-              )
-            }
-          </View> */}
+          {gathrPostData.tags.length > 0 &&
+            <View className="flex-row flex-wrap mx-2 mb-4">
+              {
+                gathrPostData.tags.map((tag, idx) =>
+                  <TouchableOpacity
+                    key={idx}
+                    className="rounded-full bg-appForeground/70 p-1 m-[2]"
+                    onPress={() => {
+                      router.push({
+                        pathname: `/${pathname.split("/")[1]}/orgPage`,
+                        params: {
+                          filterType: "_interest",
+                          filterKey: gathrPostData.tags[idx],
+                          username: profileCache.username,
+                          description: profileCache.bio,
+                          pfpUrl: encodeURI(profileCache.profilePicUrl),
+                        }
+                      });
+                    }}
+                  >
+                    <Text className="text-appPrimary font-light text-xs">{tag}</Text>
+                  </TouchableOpacity>
+                )
+              }
+            </View>
+          }
         </View>
       }
     </View>

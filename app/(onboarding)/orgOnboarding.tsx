@@ -10,6 +10,7 @@ import { DropdownSet } from "@/components/dropdown";
 import { useGlobalContext } from "../_layout";
 import PossiblyDisabledButton from "@/components/buttons/PossiblyDisabledButton";
 import { updateOrg } from "@/utils/api/org";
+import { showTutorialMessage } from "@/utils/helpers";
 
 const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
@@ -29,7 +30,7 @@ const OrgOnboarding = () => {
       <Text className="font-bold text-2xl text-appPrimary mt-6 mx-2 mb-1">{`Welcome, ${user.igDisplayName}!`}</Text>
       <Text className="text-appPrimary mb-3 mx-2">We need some basic information to better connect you with students who may be interested in your organization.</Text>
       <View className="h-[1] bg-appSecondary mx-2 mb-4" />
-      <ScrollView className="mb-auto">
+      <ScrollView showsVerticalScrollIndicator={false} className="mb-auto">
         <Text className="mb-3 mx-2 text-appPrimary">Select up to 5 majors that are most relevant to your organization.</Text>
         <TouchableOpacity
           className="flex-row items-center mx-2 gap-2 mb-4 mr-auto"
@@ -75,6 +76,9 @@ const OrgOnboarding = () => {
           });
           if (!isSuccess) return;
           router.dismiss();
+          setTimeout(() => {
+            showTutorialMessage("firstCreateLoadoeafinaoeif", "People who join your organization on Gathr will receive notifications whenever you create, update, or cancel an event. Additionally, people who RSVP to an event will receive automatic calendar reminders to attend.", "Create an Event!");
+          }, 500);
         }}
       />
     </FixedSafeAreaView>

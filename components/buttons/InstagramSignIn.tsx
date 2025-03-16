@@ -1,6 +1,7 @@
-import { View, Text, Pressable, TouchableOpacity } from "react-native"
-import React, { useState } from "react"
+import { View, Text, TouchableOpacity } from "react-native"
+import React from "react"
 import auth from "@react-native-firebase/auth";
+import * as Haptics from "expo-haptics";
 
 import { handleInstagramOauth } from "@/utils/api/oauth";
 import { useGlobalContext } from "@/app/_layout";
@@ -26,6 +27,7 @@ const InstagramSignIn: React.FC<{
         disabled={isLoading}
         onPress={() => {
           const handleAsync = async () => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
             setIsLoading(true);
             const igOauthResponse = await handleInstagramOauth();
             if (igOauthResponse === null) { return; }

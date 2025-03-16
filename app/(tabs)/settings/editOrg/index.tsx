@@ -52,7 +52,7 @@ const EditOrg = () => {
         />
         <Text className="font-bold text-2xl text-center text-appPrimary">Edit Organization</Text>
       </TouchableOpacity>
-      <ScrollView className="mb-auto">
+      <ScrollView showsVerticalScrollIndicator={false} className="mb-auto">
         <Text className="mb-3 mx-2 text-appPrimary">Select up to 5 majors that are most relevant to your organization.</Text>
         <TouchableOpacity
           className="flex-row items-center mx-2 gap-2 mb-4 mr-auto"

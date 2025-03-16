@@ -3,10 +3,11 @@ import auth from "@react-native-firebase/auth";
 import messaging, { FirebaseMessagingTypes } from "@react-native-firebase/messaging";
 import "expo-dev-client";
 import * as Haptics from "expo-haptics";
-import { Stack, useGlobalSearchParams, useRouter } from "expo-router";
+import * as Linking from "expo-linking";
+import { Redirect, Stack, useGlobalSearchParams, usePathname, useRouter } from "expo-router";
 import React, { createContext, useContext, useEffect, useRef, useState } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
-import { Notifier, NotifierComponents, NotifierWrapper } from "react-native-notifier";
+import { Notifier, NotifierComponents, NotifierRoot, shakingConfigs } from "react-native-notifier";
 import { StackAnimationTypes } from "react-native-screens";
 
 import { goToBasePost, UpcomingEventPostLoader } from "@/utils/api/feed";
@@ -20,7 +21,7 @@ import "@/utils/interopCssHelper";
 import { setUserFromAuthUser } from "@/utils/user";
 import { getFirestore } from "@react-native-firebase/firestore";
 import { deleteEventAsync, getCalendarPermissionsAsync } from "expo-calendar";
-import { AppState, AppStateStatus } from "react-native";
+import { AppState, AppStateStatus, View } from "react-native";
 import "../global.css";
 import { SearchManager } from "@/utils/api/search";
 import { isReviewMode } from "@/utils/api/metadata";
@@ -36,6 +37,25 @@ export const useGlobalContext: () => GlobalContextProps = () => {
     throw new Error("useGlobalContext must be used within a GlobalContextProvider");
   }
   return context;
+};
+
+const formatDeepLinkIfNeeded = (deepLink: string | null): string | null => {
+  if (deepLink === null) return null;
+  const editedPath = deepLink.replace("https://getgathr.app/", "gathr://"); // handle universal link same as deep link
+  const allowedPaths = [
+    "settings",
+    "home",
+  ];
+  const parsedPath = Linking.parse(editedPath);
+  if (
+    editedPath.slice(0, 12) !== "gathr://app/" ||
+    parsedPath.hostname !== "app" ||
+    parsedPath.path === null ||
+    !allowedPaths.includes(parsedPath.path)
+  ) {
+    return null;
+  }
+  return editedPath.slice(11);
 };
 
 const handlePushBackgroundOperation = async (message: FirebaseMessagingTypes.RemoteMessage) => {
@@ -92,7 +112,34 @@ messaging().setBackgroundMessageHandler(async (message) => {
 
 global.Buffer = require("buffer").Buffer;
 
+const getRedirectIfNeeded = (pathname: string | null): string | null => {
+  if (pathname === null) return null;
+  const allowedPaths = [
+    "/settings",
+    "/home",
+  ];
+  const [basePath, query] = pathname.split("?");
+  if (!allowedPaths.includes(basePath)) {
+    if (basePath === "/app") {
+      const newBasePath = basePath.slice(4);
+      if (!allowedPaths.includes(newBasePath)) {
+        return "/home";
+      } else {
+        return pathname.slice(4);
+      }
+    } else {
+      return "/home";
+    }
+  } else {
+    return null;
+  }
+};
+
 const RootLayout: React.FC = () => {
+
+  const router = useRouter();
+  const globalSearchParams = useGlobalSearchParams();
+
   // can be "unknown", "no", or "yes"
   // "unknown" is set initially
   // "no" means that there is no firebase auth user
@@ -121,47 +168,50 @@ const RootLayout: React.FC = () => {
     last: "unknown",
   });
 
-  const router = useRouter();
-
   const fcmInitUploaded = useRef(false); // the fcm must be uploaded only once per app open
 
   useEffect(() => {
     if (isLoggedIn === "unknown") { return; } // do not do anything on mount
-    if (isLoggedIn === "yes") { // firebase auth exists
-      // the below to loaders are used across many views and need to be initialzed with email at root level
-      InstagramProfileCache.setEmail(user.email);
-      JoinedOrgLoader.setEmail(user.email);
-      UpcomingEventPostLoader.setEmail(user.email);
-      SearchManager.setEmail(user.email);
-      const uid = auth().currentUser!.uid!;
-      getFirestore().collection("users").doc(uid).get().then((doc) => {
-        // if user had uninstalled app, we need to check from server whether onboarded
-        // we know the user has onboarded if their doc exist and does not contain the "isInit" flag that is set by the onCreate server trigger
-        const isOnboarded = doc.exists && !doc.data()!.isInit;
-        if (!isOnboarded) {
-          setNavigationAnimation("default");
-          router.dismissTo("userOnboarding");
-        } else {
-          messaging().getInitialNotification().then((initMessage) => {
-            if (initMessage === null) { // the app wasn't opened from a push notif so go to app as usual
-              AsyncStorage.getItem("pref_isCreateOptionHidden", (_, isCreateOptionHidden_) => {
-                const isCreateOptionHiddenBool = isCreateOptionHidden_ === "true" || !isCreateOptionHidden_; // true if not defined
-                setIsCreateOptionHidden(isCreateOptionHiddenBool);
-                if (globalSearchParams.destination) { // deep link handling
-                  router.dismissTo(decodeURIComponent(globalSearchParams.destination as string));
-                } else {
-                  router.dismissTo(isCreateOptionHiddenBool ? "home" : "create");
-                }
-              });
-            } else { // the app was opened from a push notif so go to the relevent view now that we are authenticated
-              handlePushNotif(initMessage, isLoggedIn);
-            }
-          });
-        }
-      });
-    } else {
+    if (isLoggedIn === "no") {
       router.dismissTo("auth"); // need to authenticate firebase
+      return;
     }
+    // the below to loaders are used across many views and need to be initialzed with email at root level
+    InstagramProfileCache.setEmail(user.email);
+    JoinedOrgLoader.setEmail(user.email);
+    UpcomingEventPostLoader.setEmail(user.email);
+    SearchManager.setEmail(user.email);
+    const uid = auth().currentUser!.uid!;
+    getFirestore().collection("users").doc(uid).get().then((doc) => {
+      // if user had uninstalled app, we need to check from server whether onboarded
+      // we know the user has onboarded if their doc exist and does not contain the "isInit" flag that is set by the onCreate server trigger
+      const isOnboarded = doc.exists && !doc.data()!.isInit;
+      if (!isOnboarded) {
+        setNavigationAnimation("default");
+        router.dismissTo("userOnboarding");
+      } else {
+        messaging().getInitialNotification().then((initMessage) => {
+          if (initMessage === null) { // the app wasn't opened from a push notif so go to app as usual
+            AsyncStorage.getItem("pref_isCreateOptionHidden", (_, isCreateOptionHidden_) => {
+              const isCreateOptionHiddenBool = isCreateOptionHidden_ === "true" || !isCreateOptionHidden_; // true if not defined
+              setIsCreateOptionHidden(isCreateOptionHiddenBool);
+              let deepLink: string | null = null;
+              const dest = globalSearchParams.destination;
+              if (typeof dest === "string") {
+                deepLink = formatDeepLinkIfNeeded(dest);
+              }
+              if (deepLink === null) {
+                router.dismissTo(isCreateOptionHiddenBool ? "home" : "create");
+              } else {
+                router.dismissTo(deepLink);
+              }
+            });
+          } else { // the app was opened from a push notif so go to the relevent view now that we are authenticated
+            handlePushNotif(initMessage, isLoggedIn);
+          }
+        });
+      }
+    });
     // handle notification press when app opened from background state, updating isLoggedIn arg as needed
     const unsub1 = messaging().onNotificationOpenedApp((message) => { handlePushNotif(message, isLoggedIn); });
     const unsub2 = messaging().onMessage((message) => {
@@ -219,6 +269,7 @@ const RootLayout: React.FC = () => {
       removeAuthListener = auth().onAuthStateChanged((user_) => {
         if (user_ === null) { // track the sign out of the firebase auth user and go to auth screen
           setIsLoggedIn("no");
+          fcmInitUploaded.current = false;
         } else {
           if (fcmInitUploaded.current) return; // the fcm must be uploaded only once per app open, work around for auth listener sometimes firing more than once
           fcmInitUploaded.current = true;
@@ -254,8 +305,6 @@ const RootLayout: React.FC = () => {
     return () => { subscription.remove(); };
   }, [appStates]);
 
-  const globalSearchParams = useGlobalSearchParams();
-
   const handlePushNotif = (message: FirebaseMessagingTypes.RemoteMessage, isLoggedIn_: IsLoggedIn) => {
     if (isLoggedIn_ !== "yes") return;
     const data = message.data;
@@ -268,38 +317,55 @@ const RootLayout: React.FC = () => {
     }
   };
 
+  useEffect(() => {
+    const sub = Linking.addEventListener("url", ({ url }) => {
+      const handleDeepLinkIfNeededUrl = formatDeepLinkIfNeeded(url);
+      if (handleDeepLinkIfNeededUrl !== null) {
+        if (router.canDismiss()) {
+          router.dismissAll();
+        }
+        router.replace(handleDeepLinkIfNeededUrl);
+      }
+    })
+    return () => { sub.remove(); };
+  }, []);
+
   return (
     <GestureHandlerRootView>{/* React Native Gesture Handler */}
-      
-        <GlobalContext.Provider
-          value={{
-            isLoggedIn,
-            setIsLoggedIn,
-            user,
-            setUser,
-            navigationAnimation,
-            setNavigationAnimation,
-            navigationDismissDisabled,
-            setNavigationDismissDisabled,
-            isCreateOptionHidden,
-            setIsCreateOptionHidden,
-            appStates,
-          }}
-        >{/* Global access to important values and state */}
-          <Stack screenOptions={{
-            headerShown: false,
-            animation: navigationAnimation,
-            gestureEnabled: !navigationDismissDisabled,
-          }}>
-            <Stack.Screen name="(modals)/createPostFromIg" options={{ presentation: "modal" }} />{/* Orgs create post */}
-            <Stack.Screen name="(onboarding)/orgOnboarding" options={{
-              presentation: "modal",
-              gestureEnabled: false
-            }} />{/* Orgs onboard screen */}
-            <Stack.Screen name="(modals)/viewMemberList" options={{ presentation: "modal" }} />
-            <Stack.Screen name="(modals)/summaryIndividual" options={{ presentation: "modal" }} />
-          </Stack>
-        </GlobalContext.Provider>
+      <GlobalContext.Provider
+        value={{
+          isLoggedIn,
+          setIsLoggedIn,
+          user,
+          setUser,
+          navigationAnimation,
+          setNavigationAnimation,
+          navigationDismissDisabled,
+          setNavigationDismissDisabled,
+          isCreateOptionHidden,
+          setIsCreateOptionHidden,
+          appStates,
+        }}
+      >{/* Global access to important values and state */}
+        <Stack screenOptions={{
+          headerShown: false,
+          animation: navigationAnimation,
+          gestureEnabled: !navigationDismissDisabled,
+        }}>
+          <Stack.Screen
+            name="(modals)/createPostFromIg"
+            options={{ presentation: "modal" }}
+            listeners={({ navigation }) => ({ blur: () => navigation.goBack() })}
+          />{/* Orgs create post */}
+          <Stack.Screen name="(onboarding)/orgOnboarding" options={{
+            presentation: "modal",
+            gestureEnabled: false
+          }} />{/* Orgs onboard screen */}
+          <Stack.Screen name="(modals)/viewMemberList" options={{ presentation: "modal" }} />
+          <Stack.Screen name="(modals)/summaryIndividual" options={{ presentation: "modal" }} />
+        </Stack>
+        <NotifierRoot duplicateBehavior="proceed" useRNScreensOverlay />
+      </GlobalContext.Provider>
     </GestureHandlerRootView>
   );
 }

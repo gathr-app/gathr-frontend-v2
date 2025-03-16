@@ -1,5 +1,5 @@
 import React, { useEffect } from "react";
-import { Tabs, useFocusEffect, usePathname } from "expo-router";
+import { Tabs, usePathname } from "expo-router";
 import * as Haptics from "expo-haptics";
 
 import { TabIcon } from "@/components/tabs";
@@ -9,7 +9,6 @@ import { IgPostLoader } from "@/utils/api/instagram";
 import { UpcomingEventPostLoader } from "@/utils/api/feed";
 import { JoinedOrgLoader } from "@/utils/api/org";
 import { InstagramProfileCache } from "@/utils/cache";
-import { NotifierWrapper } from "react-native-notifier";
 
 const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
@@ -41,56 +40,50 @@ const TabLayout = () => {
   }, []);
 
   useEffect(() => {
-    requestAllPermissionsAskRedirectIfDeclined().then(() => {
-      if (pathname.includes("/home")) {
-        showTutorialMessage("firstHomeLoad", "You can browse upcoming events on this page. Use the Calendar Button on each event to receive updates about it!", "Welcome to Gathr!");
-      }
-    });
+    requestAllPermissionsAskRedirectIfDeclined();
   }, [pathname]);
 
   return (
-    <NotifierWrapper useRNScreensOverlay>{/* React Native Notifier (for banner notifications like create post success or errors)*/}
-      <Tabs
-        screenOptions={{
-          tabBarActiveTintColor: colors.appPrimary,
-          tabBarInactiveTintColor: colors.appSecondary,
-          tabBarShowLabel: false,
-          tabBarStyle: {
-            paddingTop: 5,
-            backgroundColor: colors.appBackground2,
-            borderTopWidth: 0,
-            height: 80,
-          },
-          tabBarIconStyle: {
-            width: "100%"
-          },
-        }}
-        screenListeners={{
-          tabPress: () => { Haptics.selectionAsync(); }
-        }}
-      >
-        {tabs.map(([tab, iconName, tabName], idx) => {
-          const capitalizedTab = tabName.charAt(0).toUpperCase() + tabName.slice(1);
-          return (
-            <Tabs.Screen
-              key={idx}
-              name={tab}
-              options={{
-                headerShown: false,
-                title: capitalizedTab,
-                href: tab === "create" && isCreateOptionHidden ? null : undefined,
-                tabBarIcon: ({ color }) => (
-                  <TabIcon
-                    iconName={iconName}
-                    color={color}
-                  />
-                ),
-              }}
-            />
-          )
-        })}
-      </Tabs>
-    </NotifierWrapper>
+    <Tabs
+      screenOptions={{
+        tabBarActiveTintColor: colors.appPrimary,
+        tabBarInactiveTintColor: colors.appSecondary,
+        tabBarShowLabel: false,
+        tabBarStyle: {
+          paddingTop: 5,
+          backgroundColor: colors.appBackground2,
+          borderTopWidth: 0,
+          height: 80,
+        },
+        tabBarIconStyle: {
+          width: "100%"
+        },
+      }}
+      screenListeners={{
+        tabPress: () => { Haptics.selectionAsync(); }
+      }}
+    >
+      {tabs.map(([tab, iconName, tabName], idx) => {
+        const capitalizedTab = tabName.charAt(0).toUpperCase() + tabName.slice(1);
+        return (
+          <Tabs.Screen
+            key={idx}
+            name={tab}
+            options={{
+              headerShown: false,
+              title: capitalizedTab,
+              href: tab === "create" && isCreateOptionHidden ? null : undefined,
+              tabBarIcon: ({ color }) => (
+                <TabIcon
+                  iconName={iconName}
+                  color={color}
+                />
+              ),
+            }}
+          />
+        )
+      })}
+    </Tabs>
   );
 };
 

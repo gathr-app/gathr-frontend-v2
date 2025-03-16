@@ -11,6 +11,9 @@ import PossiblyDisabledButton from "@/components/buttons/PossiblyDisabledButton"
 import { onboardUser } from "@/utils/api/user";
 import { Icon } from "@rneui/themed";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import * as Haptics from "expo-haptics";
+import { Image } from "expo-image";
+import { getOnboardingImage } from "@/utils/helpers";
 
 const years = Array.from({ length: 6 }, (_, idx) => String(idx + new Date().getFullYear()));
 
@@ -31,8 +34,8 @@ const UserOnboarding = () => {
 
   return (
     <FixedSafeAreaView className="flex-1 bg-appBackground items-start w-full">
-      <Text className="font-bold text-2xl text-center text-appPrimary my-6 ml-2">{`Nice to meet you, ${givenName}!`}</Text>
-      <View className="mb-3 mx-2 flex-row">
+      <Text className="font-bold text-2xl text-center text-appPrimary my-6 mx-4">{`Nice to meet you, ${givenName}!`}</Text>
+      <View className="mb-3 mx-4 flex-row">
         <Dropdown
           defaultText="What's your major?"
           options={majors}
@@ -40,7 +43,7 @@ const UserOnboarding = () => {
           setSelectedIdx={setSelectedMajorIdx}
         />
       </View>
-      <View className="mb-2 mx-2 flex-row">
+      <View className="mb-2 mx-4 flex-row">
         <Dropdown
           defaultText="What's your graduation year?"
           options={years}
@@ -50,8 +53,9 @@ const UserOnboarding = () => {
         />
       </View>
       <TouchableOpacity
-        className="flex-row items-center ml-2 gap-2 mt-2 mr-auto"
+        className="flex-row items-center mx-4 gap-2 mt-2 mr-auto"
         onPress={() => {
+          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Rigid);
           LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
           setIsCreateOptionHidden(!isCreateOptionHidden);
           AsyncStorage.setItem("pref_isCreateOptionHidden", String(!isCreateOptionHidden));
@@ -65,17 +69,21 @@ const UserOnboarding = () => {
         />
         <Text className={isCreateOptionHidden ? "text-appSecondary" : "text-appForeground"}>I Am Joining as an Organization</Text>
       </TouchableOpacity>
-      <Text className="mt-4 mb-2 ml-2 text-lg text-center text-appPrimary">What are your interests?</Text>
+      <Text className="mt-4 mb-2 mx-4 text-lg text-center text-appPrimary">What are your interests?</Text>
       <ScrollView>
-        <View className="flex-row flex-wrap px-2">
+        <View className="flex-row flex-wrap px-4">
           {tags.map((tag, idx) => <TagsPill key={idx} idx={idx} isSelected={tagSelectionState[idx]} text={tag} setSelection={setTagSelectionState} />)}
         </View>
       </ScrollView>
       <PossiblyDisabledButton text="Continue" disabled={selectedMajorIdx === null || selectedYearIdx === null || isLoading} action={async () => {
         if (selectedMajorIdx === null || selectedYearIdx === null || isLoading) return;
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
         setIsLoading(true);
         const selectedTags = tags.filter((_, idx) => tagSelectionState[idx]);
-        const isSuccess = await onboardUser(majors[selectedMajorIdx], years[selectedYearIdx], selectedTags);
+        const [isSuccess] = await Promise.all([
+          onboardUser(majors[selectedMajorIdx], years[selectedYearIdx], selectedTags),
+          Image.prefetch(getOnboardingImage(1)), // prefetch to prevent blank image
+        ]);
         if (!isSuccess) return;
         setUser((current) => ({
           ...current,

@@ -1,4 +1,4 @@
-import React, { useRef, useImperativeHandle } from "react";
+import React, { useImperativeHandle } from "react";
 import { useWindowDimensions } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, { useSharedValue, useAnimatedStyle, withTiming, Easing, runOnJS } from "react-native-reanimated";
@@ -30,7 +30,6 @@ const Carousel: React.ForwardRefRenderFunction<CarouselRef, CarouselProps> = (
 
   const snapTo = (index: number) => {
     if (index >= 0 && index < totalSlides) {
-      console.log("setting index to", index);
       runOnJS(updateCurrentIndex)(index);
       translateX.value = withTiming(-index * width, {
         duration: 250,
@@ -53,7 +52,6 @@ const Carousel: React.ForwardRefRenderFunction<CarouselRef, CarouselProps> = (
         state.fail();
         return;
       }
-
       const xDiff = Math.abs(evt.changedTouches[0].x - initialTouchLocation.value.x);
       const yDiff = Math.abs(evt.changedTouches[0].y - initialTouchLocation.value.y);
       const isHorizontalPanning = xDiff > yDiff;
@@ -74,7 +72,7 @@ const Carousel: React.ForwardRefRenderFunction<CarouselRef, CarouselProps> = (
     .onEnd((event) => {
       const offset = event.translationX;
       let threshold = width / 2;
-      if (Math.abs(event.velocityX) > 500) {
+      if (Math.abs(event.velocityX) > 300) {
         threshold /= 8;
       }
       let newIndex = carouselIdx;
@@ -90,8 +88,8 @@ const Carousel: React.ForwardRefRenderFunction<CarouselRef, CarouselProps> = (
       }
 
       translateX.value = withTiming(-newIndex * width, {
-        duration: 250,
-        easing: Easing.out(Easing.quad),
+        duration: 400,
+        easing: Easing.bezier(0.33, 0.75, 0.5, 1),
       });
     });
 

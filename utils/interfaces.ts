@@ -156,7 +156,7 @@ export interface FeedFilter {
   filterKey: string;
 }
 
-export interface PossiblyDisabledButtonProps extends ViewProps {
+export interface PossiblyDisabledButtonProps extends TouchableOpacityProps {
   text: string;
   disabled: boolean;
   action: () => Promise<void>;
