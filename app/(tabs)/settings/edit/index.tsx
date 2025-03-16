@@ -1,6 +1,6 @@
 import { View, Text, TouchableOpacity, ScrollView } from "react-native";
 import React, { useState, useEffect, useMemo } from "react";
-import {  Icon } from "@rneui/themed";
+import { MaterialIcons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 
 import { useGlobalContext } from "../../../_layout";
@@ -41,12 +41,11 @@ const Edit = () => {
   return (
     <FixedSafeAreaView className="flex-1 bg-appBackground items-start w-full">
       <TouchableOpacity className="flex-row my-6 ml-2 items-center" onPress={() => { router.dismiss(); }}>
-        <Icon
+        <MaterialIcons
           className="mr-2"
           color={colors.appPrimary}
           name="arrow-back-ios-new"
           size={20}
-          type="material"
         />
         <Text className="font-bold text-2xl text-center text-appPrimary">Edit Profile</Text>
       </TouchableOpacity>

@@ -1,17 +1,15 @@
-import { View, Text } from "react-native";
+import { View } from "react-native";
 import React from "react";
-import * as Haptics from "expo-haptics";
 
-import { Icon } from "@rneui/themed";
+import { MaterialIcons } from "@expo/vector-icons";
 
 export const TabIcon: React.FC<{ iconName: string; color: string }> = ({ iconName, color }) => {
   return (
     <View className="flex-1 w-full items-center justify-center">
-      <Icon
+      <MaterialIcons
         color={color}
-        name={iconName}
+        name={iconName as any}
         size={28}
-        type="material"
       />
     </View>
   );

@@ -9,7 +9,7 @@ import { useGlobalContext } from "../_layout";
 import { useRouter } from "expo-router";
 import PossiblyDisabledButton from "@/components/buttons/PossiblyDisabledButton";
 import { onboardUser } from "@/utils/api/user";
-import { Icon } from "@rneui/themed";
+import { MaterialIcons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Haptics from "expo-haptics";
 import { Image } from "expo-image";
@@ -61,11 +61,10 @@ const UserOnboarding = () => {
           AsyncStorage.setItem("pref_isCreateOptionHidden", String(!isCreateOptionHidden));
         }}
       >
-        <Icon
+        <MaterialIcons
           color={isCreateOptionHidden ? colors.appSecondary : colors.appForeground}
           name={isCreateOptionHidden ? "radio-button-unchecked" : "task-alt"}
           size={20}
-          type="material"
         />
         <Text className={isCreateOptionHidden ? "text-appSecondary" : "text-appForeground"}>I Am Joining as an Organization</Text>
       </TouchableOpacity>

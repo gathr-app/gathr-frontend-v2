@@ -1,7 +1,7 @@
 import { useGlobalContext } from "@/app/_layout";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import auth from "@react-native-firebase/auth";
-import { Icon } from "@rneui/themed";
+import { MaterialIcons } from "@expo/vector-icons";
 import { Image } from "expo-image";
 import { useRouter } from "expo-router";
 import React, { useRef, useState } from "react";
@@ -95,11 +95,10 @@ const Create = () => {
                   runAsync();
                 }}
               >
-                <Icon
+                <MaterialIcons
                   color={colors.appPrimary}
                   name="logout"
                   size={25}
-                  type="material"
                 />
               </TouchableOpacity>
             </View>

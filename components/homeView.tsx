@@ -1,28 +1,24 @@
 import { View, Text, RefreshControl, Animated, useWindowDimensions, Pressable, TouchableOpacity, LayoutAnimation, Alert, Linking } from "react-native";
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Easing } from "react-native-reanimated";
 import { Zoomable } from "@likashefqet/react-native-image-zoom";
 import ContextMenu from "react-native-context-menu-view";
-import { useLocalSearchParams, useRouter } from "expo-router";
-import { Icon } from "@rneui/themed";
+import { useRouter } from "expo-router";
+import { MaterialIcons } from "@expo/vector-icons";
 import { Image } from "expo-image";
-import { ViewToken } from "react-native";
 import { FlatList } from "react-native-gesture-handler";
 import * as Haptics from "expo-haptics";
-import * as WebBrowser from "expo-web-browser";
 
 import { FixedSafeAreaView } from "@/components/fixedSafeAreaView";
 import BasePost from "@/components/post/basePost";
 import { BasePostExternalProps, FeedFilterChoice, OrgProps, ZoomImageProps } from "@/utils/interfaces";
-import { GathrPostLoader, goToBasePost } from "@/utils/api/feed";
+import { GathrPostLoader } from "@/utils/api/feed";
 import { Spinner } from "@/components/progress";
 import { useGlobalContext } from "@/app/_layout";
-import { backgroundToActiveOrUnknown, showTutorialMessage } from "@/utils/helpers";
 import { feedConstants } from "@/utils/constants";
-import { AttendanceCache, InstagramProfileCache } from "@/utils/cache";
+import { InstagramProfileCache } from "@/utils/cache";
 import { joinLeaveOrg } from "@/utils/api/user";
 import { useIsFocused } from "@react-navigation/native";
-import { GlobalData } from "@/utils/globalData";
 
 const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
@@ -202,12 +198,11 @@ const HomeView: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHo
                 className="flex-row items-center pl-3 h-full"
                 onPress={() => { router.dismiss(); }}
               >
-                <Icon
+                <MaterialIcons
                   color={colors.appPrimary}
                   name="arrow-back-ios-new"
                   size={25}
                   style={{ transform: [{ scaleY: 1.5 }] }}
-                  type="material"
                 />
               </TouchableOpacity>
               <View className="flex-row items-center flex-1">
@@ -242,11 +237,10 @@ const HomeView: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHo
                   }
                 }}
               >
-                <Icon
+                <MaterialIcons
                   color={isJoined ? colors.appForeground : colors.appPrimary}
                   name={isJoined ? "check-circle" : "add-circle"}
                   size={25}
-                  type="material"
                 />
                 <Text className={`${isJoined ? "text-appForeground" : "text-appPrimary"} font-medium text-lg ml-1`}>{isJoined ? "Joined" : "Join"}</Text>
               </TouchableOpacity>
@@ -258,12 +252,11 @@ const HomeView: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHo
                 className="flex-row items-center pl-3 h-full"
                 onPress={() => { router.dismiss(); }}
               >
-                <Icon
+                <MaterialIcons
                   color={colors.appPrimary}
                   name="arrow-back-ios-new"
                   size={20}
                   style={{ transform: [{ scaleY: 1.2 }] }}
-                  type="material"
                 />
               </TouchableOpacity>
               <Text className="text-appPrimary font-bold text-2xl ml-1 mr-auto">{filterKeyState}</Text>
@@ -307,14 +300,13 @@ const HomeView: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHo
                 })}
               >
                 {(filterTypeState === "All" || filterTypeState === "Events Today") ?
-                  <Text className="text-appPrimary font-MABlackItalic text-3xl mr-2">Gathr</Text> : filterTypeState === "_interest" ?
-                  <Text className="text-appPrimary text-xl font-extrabold mr-2">{filterKeyState}</Text> :
-                  <Text className="text-appPrimary text-xl font-extrabold mr-2">{filterTypeState}</Text>
+                  <Text className="text-appPrimary font-MABlackItalic text-3xl">Gathr</Text> : filterTypeState === "_interest" ?
+                  <Text className="text-appPrimary text-xl font-extrabold">{filterKeyState}</Text> :
+                  <Text className="text-appPrimary text-xl font-extrabold">{filterTypeState}</Text>
                 }
-                <Icon
+                <MaterialIcons
                   color={colors.appPrimary}
-                  name="caret-down" size={25}
-                  type="font-awesome"
+                  name="arrow-drop-down" size={35}
                 />
               </ContextMenu>
               <TouchableOpacity className={`border border-appPrimary rounded-full px-2 py-1 ${filterTypeState === "Events Today" ? "bg-appPrimary" : ""}`} onPress={() => {

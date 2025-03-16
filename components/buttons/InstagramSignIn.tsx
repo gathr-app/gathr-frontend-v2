@@ -7,8 +7,8 @@ import { handleInstagramOauth } from "@/utils/api/oauth";
 import { useGlobalContext } from "@/app/_layout";
 import { retrieveInstagramProfile } from "@/utils/api/instagram";
 import { Spinner } from "../progress";
-import { Icon } from "@rneui/themed";
 import { IgGathrPostData } from "@/utils/interfaces";
+import { Image } from "expo-image";
 
 const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
@@ -56,13 +56,9 @@ const InstagramSignIn: React.FC<{
             <Spinner />
           </> :
           <>
-            <Icon
-              color={colors.appPrimary}
-              name="instagram"
-              size={25}
-              type="feather"
-              containerStyle={{ position: "absolute", left: 15 }}
-            />
+            <View style={{position: "absolute", left: 15}}>
+              <Image style={{width: 25, height: 25}} source={require("@/assets/instagram.png")} />
+            </View>
             <Text className="text-appPrimary mx-auto">Connect Instagram</Text>
           </>
         }

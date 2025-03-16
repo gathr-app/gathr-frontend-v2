@@ -5,7 +5,7 @@ import { JoinedOrgLoader } from "@/utils/api/org";
 import { Spinner } from "@/components/progress";
 import { FixedSafeAreaView } from "@/components/fixedSafeAreaView";
 import { useGlobalContext } from "@/app/_layout";
-import { Icon } from "@rneui/themed";
+import { MaterialIcons } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import * as Haptics from "expo-haptics";
 import { InstagramProfileCache } from "@/utils/cache";
@@ -66,12 +66,11 @@ const ManageOrgs = () => {
   return (
     <FixedSafeAreaView className="bg-appBackground flex-1">
       <TouchableOpacity className="flex-row mt-6 mb-4 ml-2 items-center" onPress={() => { router.dismiss(); }}>
-        <Icon
+        <MaterialIcons
           className="mr-2"
           color={colors.appPrimary}
           name="arrow-back-ios-new"
           size={20}
-          type="material"
         />
         <Text className="font-bold text-2xl text-center text-appPrimary">My Organizations</Text>
       </TouchableOpacity>

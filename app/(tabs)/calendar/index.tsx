@@ -1,5 +1,5 @@
 import { useIsFocused } from "@react-navigation/native";
-import { Icon } from "@rneui/themed";
+import { MaterialIcons } from "@expo/vector-icons";
 import { deleteEventAsync, openEventInCalendarAsync } from "expo-calendar";
 import * as Haptics from "expo-haptics";
 import { Image } from "expo-image";
@@ -167,11 +167,10 @@ const Calendar = () => {
                           acceptOrTentativeOrDeclineEvent(index, "declined");
                         }
                       }}>
-                        <Icon
+                        <MaterialIcons
                           color={colors.appPrimary}
                           name="calendar-month"
                           size={25}
-                          type="material"
                         />
                       </TouchableOpacity>
                     </View>

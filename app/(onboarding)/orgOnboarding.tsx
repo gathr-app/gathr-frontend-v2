@@ -1,8 +1,8 @@
 import { View, Text, ScrollView, TouchableOpacity, LayoutAnimation } from "react-native"
 import React, { useState } from "react";
 import { useRouter } from "expo-router";
-import { Icon } from "@rneui/themed";
 import * as Haptics from "expo-haptics";
+import { MaterialIcons } from "@expo/vector-icons";
 
 import { FixedSafeAreaView } from "@/components/fixedSafeAreaView";
 import { tags, majors } from "@/utils/constants";
@@ -39,11 +39,10 @@ const OrgOnboarding = () => {
             setNoMajors(!noMajors);
           }}
         >
-          <Icon
+          <MaterialIcons
             color={noMajors ? colors.appForeground : colors.appSecondary}
             name={noMajors ? "task-alt" : "radio-button-unchecked"}
             size={20}
-            type="material"
           />
           <Text className={noMajors ? "text-appForeground" : "text-appSecondary"}>All majors equally relevant</Text>
         </TouchableOpacity>

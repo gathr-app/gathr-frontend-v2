@@ -1,8 +1,8 @@
-import { Icon } from "@rneui/themed";
 import { useRouter } from "expo-router";
 import React, { useEffect, useRef, useState } from "react";
 import { Animated, Keyboard, Text, TouchableOpacity, useWindowDimensions, View } from "react-native";
 import PagerView from 'react-native-pager-view';
+import { MaterialIcons } from "@expo/vector-icons";
 
 import { useGlobalContext } from "@/app/_layout";
 import Analytics from "@/components/createPostTabs/analytics";
@@ -51,11 +51,10 @@ const CreatePostFromIg = () => {
           className="justify-center bg-appBackground2 z-10 h-10"
           onPress={() => { router.dismiss(); }}
         >
-          <Icon
+          <MaterialIcons
             color={colors.appPrimary}
             name="arrow-back-ios-new"
             size={25}
-            type="material"
           />
         </TouchableOpacity>
         {gathrPostData === null ?

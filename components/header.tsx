@@ -1,10 +1,10 @@
 import { View, Text, TouchableOpacity } from "react-native";
 import React from "react";
-
 import { FixedSafeAreaView } from "./fixedSafeAreaView";
 import { useRouter } from "expo-router";
+import { MaterialIcons } from "@expo/vector-icons";
+
 import { useGlobalContext } from "@/app/_layout";
-import { Icon } from "@rneui/themed";
 
 const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
@@ -38,11 +38,10 @@ export const DismissHeader: React.FC<{ headerName: string, destination?: string 
           }
         }}
       >
-        <Icon
+        <MaterialIcons
           color={colors.appPrimary}
           name="arrow-back-ios-new"
           size={25}
-          type="material"
         />
       </TouchableOpacity>
     </View>
