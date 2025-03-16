@@ -1,12 +1,13 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import auth from "@react-native-firebase/auth";
-import { Icon } from "@rneui/themed";
 import * as Haptics from "expo-haptics";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useEffect, useMemo, useState } from "react";
 import { Alert, Linking, Platform, ScrollView, Switch, Text, TouchableOpacity, View } from "react-native";
 import Animated, { LinearTransition } from "react-native-reanimated";
 import ContextMenu from "react-native-context-menu-view";
+import { MaterialIcons } from "@expo/vector-icons";
+import { Image } from "expo-image";
 
 import { FixedSafeAreaView } from "@/components/fixedSafeAreaView";
 import { MetadataHandler } from "@/utils/api/metadata";
@@ -24,10 +25,13 @@ const SettingsItem: React.FC<{ text: string; icon: string, onPress: () => void, 
   <View>
     <TouchableOpacity onPress={onPress}>
       <View className="flex-row items-center px-5 py-4">
-        <Icon className="mr-2" size={20} name={icon} color={isDanger ? colors.appDanger : colors.appPrimary} type={icon === "instagram" ? "feather" : "material"} />
+        {icon === "instagram" ?
+          <Image className="mr-2" style={{width: 20, height: 20}} source={require("@/assets/instagram.png")} /> :
+          <MaterialIcons className="mr-2" size={20} name={icon as any} color={isDanger ? colors.appDanger : colors.appPrimary} />
+        }
         <Text className={`font-semibold mr-auto ${isDanger ? "text-appDanger" : "text-appPrimary"}`}>{text}</Text>
         {!isNotNavigator &&
-          <Icon size={20} name="arrow-forward-ios" color={isDanger ? colors.appDanger : colors.appBackground2} type="material" />
+          <MaterialIcons size={20} name="arrow-forward-ios" color={isDanger ? colors.appDanger : colors.appBackground2} />
         }
       </View>
     </TouchableOpacity>
@@ -48,7 +52,7 @@ const SettingsToggleItem: React.FC<{ text: string; description?: string; icon: s
   return (
     <View>
       <View className="flex-row items-center px-5 py-4">
-        <Icon className="mr-2" size={20} name={icon} color={colors.appPrimary} type="material" />
+        <MaterialIcons className="mr-2" size={20} name={icon as any} color={colors.appPrimary} />
         <Text className="font-semibold mr-auto text-appPrimary">{text}</Text>
         <Switch
           disabled={isDisabled}
@@ -89,7 +93,7 @@ const SettingsDropDownItem: React.FC<{ prefKey: string; options: [string, string
         }}
       >
         <View className="flex-row items-center px-5 py-4">
-          <Icon className="mr-2" size={20} name={icon} color={colors.appPrimary} type="material" />
+          <MaterialIcons className="mr-2" size={20} name={icon as any} color={colors.appPrimary} />
           <Text className="font-semibold mr-auto text-appPrimary">{title}</Text>
           <Text className="text-appSecondary">{options[idx][0]}</Text>
         </View>

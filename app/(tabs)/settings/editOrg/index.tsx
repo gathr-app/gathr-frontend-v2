@@ -1,7 +1,7 @@
 import { View, Text, ScrollView, TouchableOpacity, LayoutAnimation } from "react-native"
 import React, { useEffect, useState } from "react";
 import { useRouter } from "expo-router";
-import { Icon } from "@rneui/themed";
+import { MaterialIcons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 
 import { FixedSafeAreaView } from "@/components/fixedSafeAreaView";
@@ -43,12 +43,11 @@ const EditOrg = () => {
   return (
     <FixedSafeAreaView className="flex-1 bg-appBackground items-start w-full">
       <TouchableOpacity className="flex-row my-6 ml-2 items-center" onPress={() => { router.dismiss(); }}>
-        <Icon
+        <MaterialIcons
           className="mr-2"
           color={colors.appPrimary}
           name="arrow-back-ios-new"
           size={20}
-          type="material"
         />
         <Text className="font-bold text-2xl text-center text-appPrimary">Edit Organization</Text>
       </TouchableOpacity>
@@ -61,11 +60,10 @@ const EditOrg = () => {
             setNoMajors(!noMajors);
           }}
         >
-          <Icon
+          <MaterialIcons
             color={noMajors ? colors.appForeground : colors.appSecondary}
             name={noMajors ? "task-alt" : "radio-button-unchecked"}
             size={20}
-            type="material"
           />
           <Text className={noMajors ? "text-appForeground" : "text-appSecondary"}>All majors equally relevant</Text>
         </TouchableOpacity>

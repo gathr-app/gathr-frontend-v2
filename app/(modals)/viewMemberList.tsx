@@ -1,9 +1,9 @@
-import { Icon } from "@rneui/themed";
 import * as Clipboard from "expo-clipboard";
 import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { Linking, ScrollView, Text, TouchableOpacity, View } from "react-native";
 import ContextMenu from "react-native-context-menu-view";
+import { MaterialIcons } from "@expo/vector-icons";
 
 import { FixedSafeAreaView } from "@/components/fixedSafeAreaView";
 import { Spinner } from "@/components/progress";
@@ -26,12 +26,11 @@ const ViewMemberList = () => {
     <FixedSafeAreaView disableTopSafeArea className="bg-appBackground flex-1">
       <View className="flex-row py-2 px-2 items-center bg-appBackground2 mb-4">
         <TouchableOpacity onPress={() => { router.dismiss(); }}>
-          <Icon
+          <MaterialIcons
             className="mr-2"
             color={colors.appPrimary}
             name="arrow-back-ios-new"
             size={25}
-            type="material"
           />
         </TouchableOpacity>
         {memberList !== null &&

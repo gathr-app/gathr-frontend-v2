@@ -1,6 +1,6 @@
-import { View, Text, FlatList, TouchableOpacity, ActivityIndicator } from "react-native";
-import React, { useState, useEffect } from "react";
-import { Icon } from "@rneui/themed";
+import { View, Text, FlatList, TouchableOpacity } from "react-native";
+import React, { useState } from "react";
+import { MaterialIcons } from "@expo/vector-icons";
 import { Image } from "expo-image";
 import { useRouter, useLocalSearchParams } from "expo-router";
 
@@ -33,16 +33,17 @@ const Category = () => {
       <View className="flex-row items-center relative">
         <Image className="w-full h-40" source={getCategoryImage(imageUrl as string)} style={{ justifyContent: "center" }} />
         <View className="w-full h-full absolute bg-black opacity-50" />
-        <View className="flex-row items-center absolute p-2 bottom-0">
-          <Icon
+        <TouchableOpacity
+          className="flex-row items-center absolute p-2 bottom-0"
+          onPress={() => { router.dismiss(); }}
+        >
+          <MaterialIcons
             color={colors.appPrimary}
             name="arrow-back-ios-new"
             size={25}
-            type="material"
-            onPress={() => router.back()}
           />
           <Text className="font-bold text-4xl ml-2 text-appPrimary">{name}</Text>
-        </View>
+        </TouchableOpacity>
       </View>
       <FlatList
         showsVerticalScrollIndicator={false}

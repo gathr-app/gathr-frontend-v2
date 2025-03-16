@@ -1,6 +1,6 @@
 import { View, Text, FlatList, TouchableOpacity, BackHandler, TextInput, Keyboard } from "react-native";
 import React, { useState, useRef, useEffect } from "react";
-import { Icon } from "@rneui/themed";
+import { MaterialIcons } from "@expo/vector-icons";
 import { Image } from "expo-image";
 import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
 import { displayCategories } from "@/utils/constants";
@@ -39,12 +39,11 @@ const SearchRoot: React.FC<{ onSearchPress: () => void }> = ({ onSearchPress }) 
             className="bg-appPrimary flex-row rounded-xl h-10 items-center mt-2 flex-grow mx-2"
             onPress={onSearchPress}
           >
-            <Icon
+            <MaterialIcons
               className="ml-2"
               size={25}
               name="search"
               color={colors.appSecondary}
-              type="material"
             />
             <Text className="text-appSecondary text-lg ml-2">Find your community</Text>
           </TouchableOpacity>

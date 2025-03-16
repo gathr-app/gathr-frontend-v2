@@ -1,9 +1,9 @@
-import { View, Text, Linking, TouchableOpacity, FlatList, RefreshControl, ScrollView, Alert } from "react-native";
+import { View, Text, TouchableOpacity, RefreshControl, ScrollView, Alert } from "react-native";
 import React, { useEffect, useState } from "react";
 import { formatPercentage, getRecentSemesters, showAlert } from "@/utils/helpers";
 import { FormResponseHandler, sendAnalyticsMail } from "@/utils/api/org";
 import ContextMenu from "react-native-context-menu-view";
-import { Icon } from "@rneui/themed";
+import { MaterialIcons } from "@expo/vector-icons";
 import SemesterSummaryItem from "../semesterSummaryItem";
 import { AttendanceItem, GathrPostData } from "@/utils/interfaces";
 import { Spinner } from "../progress";
@@ -11,7 +11,6 @@ import { summaryBarColors } from "@/utils/constants";
 import { BarChartItem } from "../barChartItem";
 // import SegmentedControl from "@react-native-segmented-control/segmented-control";
 import * as Haptics from "expo-haptics";
-import { GlobalData } from "@/utils/globalData";
 
 const semesterOptions = getRecentSemesters(12);
 
@@ -101,11 +100,10 @@ const SemesterSummary = () => {
                   setSelectedSemester(semesterOptions[e.nativeEvent.index]);
                 })}
               >
-                <Text className="text-appPrimary text-lg font-bold mr-2">{`${selectedSemester} Summary`}</Text>
-                <Icon
+                <Text className="text-appPrimary text-lg font-bold mr-1">{`${selectedSemester} Summary`}</Text>
+                <MaterialIcons
                   color={colors.appPrimary}
-                  name="caret-down" size={25}
-                  type="font-awesome"
+                  name="keyboard-arrow-down" size={25}
                 />
               </ContextMenu>
               <ContextMenu

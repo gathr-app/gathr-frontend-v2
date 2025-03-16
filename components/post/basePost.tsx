@@ -1,6 +1,6 @@
 import { View, Text, LayoutAnimation, TouchableOpacity, useWindowDimensions, Pressable, Linking } from "react-native";
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Icon } from "@rneui/themed";
+import { MaterialIcons } from "@expo/vector-icons";
 import { usePathname, useRouter } from "expo-router";
 import { Image, ImageSource } from "expo-image";
 import * as Haptics from "expo-haptics";
@@ -222,11 +222,10 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, pro
               onPress={() => { eventAddHelper("accepted"); }}
             >
               <View className="rounded-full p-1 mr-3 mt-3 flex-row items-center bg-appBackground2/40">
-                <Icon
+                <MaterialIcons
                   color={isExpired.current ? colors.appSecondary : attendanceStatusText[attendanceStatusState][1]}
-                  name={isExpired.current ? "event-busy" : attendanceStatusText[attendanceStatusState][2]}
+                  name={isExpired.current ? "event-busy" : attendanceStatusText[attendanceStatusState][2] as any}
                   size={25}
-                  type="material"
                 />
                 {isExpired.current ?
                   <Text className="text-appSecondary mx-1 font-semibold">Expired</Text> :
@@ -238,12 +237,11 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, pro
           {carouselSelectionIndication.length > 1 &&
             <View className="items-center justify-center flex-row gap-[2]">
               {carouselSelectionIndication.map((isSelected, idx) =>
-                <Icon
+                <MaterialIcons
                   key={idx}
                   color={colors.appPrimary}
                   name={isSelected ? "radio-button-checked" : "radio-button-unchecked"}
                   size={isSelected ? 10 : 8}
-                  type="material"
                 />
               )}
             </View>
@@ -256,11 +254,10 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, pro
                 setIsDescriptionShown(!isDescriptionShown);
               }}>
               <View className="p-1 ml-3 mt-3 rounded-full bg-appBackground2/40">
-                <Icon
+                <MaterialIcons
                   color={colors.appPrimary}
                   name={isDescriptionShown ? "close" : "keyboard-arrow-down"}
                   size={25}
-                  type="material"
                 />
               </View>
             </TouchableOpacity>

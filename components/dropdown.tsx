@@ -1,8 +1,7 @@
 import { View, Text, Animated, LayoutAnimation, TouchableOpacity, Pressable } from "react-native"
 import React, { useEffect, useMemo, useRef, useState } from "react"
 import ContextMenu from "react-native-context-menu-view";
-
-import { Icon } from "@rneui/themed";
+import { MaterialIcons } from "@expo/vector-icons";
 
 const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
@@ -43,11 +42,10 @@ export const Dropdown: React.FC<{ defaultText: string, options: string[], select
       >
         <Text className={`${isInvalid ? "text-appDanger" : selectedIdx === null ? "text-appSecondary" : "text-appPrimary"} mr-auto text-lg max-w-[90%] line-clamp-1 overflow-ellipsis`}>{selectedIdx === null ? defaultText : textPrefix + selectOptions[selectedIdx].title}</Text>
         <Animated.View style={{ transform: [{ rotate: iconRotation }] }}>
-          <Icon
+          <MaterialIcons
             color={selectedIdx === null ? colors.appSecondary : colors.appPrimary}
             name="keyboard-arrow-down"
             size={30}
-            type="material"
           />
         </Animated.View>
       </Pressable>
