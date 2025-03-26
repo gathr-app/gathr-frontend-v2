@@ -4,6 +4,7 @@ import { createEventAsync, EntityTypes, Event, getCalendarsAsync, getDefaultCale
 import { Alert, AlertButton, AppStateStatus, Linking, Platform } from "react-native";
 import { Notifier, NotifierComponents } from "react-native-notifier";
 import * as Haptics from "expo-haptics";
+import { requestReview } from "expo-store-review";
 
 import { AttendanceItem, AttendanceStatus, GathrPostData } from "./interfaces";
 import { GlobalData } from "@/utils/globalData";
@@ -259,3 +260,21 @@ export const getSemesterDates = (semester: string): { start: Date; end: Date } =
 };
 
 export const formatPercentage = (num: number) => `${isNaN(num) ? 0 : Math.round(num * 100)}%`;
+
+export const requestReviewWithKey = async (key: string) => {
+  const key_ = `req_review_${key}`;
+  const exists = await AsyncStorage.getItem(key_);
+  if (exists !== "true") {
+    Alert.alert(
+      "Just a moment, please!",
+      "Gathr is a passion project built by a few students at the University of Florida—your support goes a long way. If you feel that we've brought some value to your campus experience, then please consider leaving a review :)",
+      [
+        { text: "Sure!", onPress: () => {
+          requestReview();
+        }, style: "default" },
+        { text: "No thanks", onPress: () => {}, style: "destructive" },
+      ],
+    );
+    await AsyncStorage.setItem(key_, "true");
+  }
+};

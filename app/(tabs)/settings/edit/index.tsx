@@ -25,7 +25,7 @@ const indexOfOrNull = (arr: string[], str: string): number | null => {
 // returns list of booleans indicating whether that tag index is in user's current tags
 const getInitTagState = (currentTags: string[]): boolean[] => {
   const tagsSet = new Set(currentTags);
-  return tags.map((tag) => tagsSet.has(tag));
+  return tags.map((tag) => tagsSet.has(tag[0]));
 };
 
 const Edit = () => {
@@ -67,15 +67,15 @@ const Edit = () => {
         />
       </View>
       <Text className="mt-4 mb-2 mx-4 text-lg text-center text-appPrimary">What are your interests?</Text>
-      <ScrollView>
+      <ScrollView showsVerticalScrollIndicator={false}>
         <View className="flex-row flex-wrap px-4">
-          {tags.map((tag, idx) => <TagsPill key={idx} idx={idx} isSelected={tagSelectionState[idx]} text={tag} setSelection={setTagSelectionState} />)}
+          {tags.map((tag, idx) => <TagsPill key={idx} idx={idx} isSelected={tagSelectionState[idx]} text={tag[0]} icon={tag[1]} setSelection={setTagSelectionState} />)}
         </View>
       </ScrollView>
       <PossiblyDisabledButton text="Save" disabled={selectedMajorIdx === null || selectedYearIdx === null || isLoading} action={async () => {
         if (selectedMajorIdx === null || selectedYearIdx === null || isLoading) return;
         setIsLoading(true);
-        const selectedTags = tags.filter((_, idx) => tagSelectionState[idx]);
+        const selectedTags = tags.filter((_, idx) => tagSelectionState[idx]).map((t) => t[0]);
         setNavigationDismissDisabled(true); // do not allow swipe back gesture while loading
         const isSuccess = await onboardUser(majors[selectedMajorIdx], years[selectedYearIdx], selectedTags);
         setNavigationDismissDisabled(false);

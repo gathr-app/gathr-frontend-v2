@@ -24,7 +24,7 @@ const tabs = [
 
 const TabLayout = () => {
 
-  const { isCreateOptionHidden, setNavigationAnimation } = useGlobalContext();
+  const { isCreateOptionHidden, setNavigationAnimation, navigationDismissDisabled } = useGlobalContext();
   const pathname = usePathname();
 
   useEffect(() => {
@@ -40,7 +40,11 @@ const TabLayout = () => {
   }, []);
 
   useEffect(() => {
-    requestAllPermissionsAskRedirectIfDeclined();
+    requestAllPermissionsAskRedirectIfDeclined().then(() => {
+      if (pathname.startsWith("/home")) {
+        showTutorialMessage("firstHomeLoad", "You can browse upcoming events on this page. Use the Calendar Button on each event to receive updates about it!", "Welcome to Gathr!");
+      }
+    });
   }, [pathname]);
 
   return (
@@ -79,6 +83,13 @@ const TabLayout = () => {
                   color={color}
                 />
               ),
+            }}
+            listeners={{
+              tabPress: (e) => {
+                if (navigationDismissDisabled) {
+                  e.preventDefault();
+                }
+              }
             }}
           />
         )

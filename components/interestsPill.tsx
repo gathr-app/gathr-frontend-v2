@@ -1,8 +1,12 @@
 import { Text, TouchableOpacity } from "react-native";
 import React from "react";
 import * as Haptics from "expo-haptics";
+import { MaterialIcons } from "@expo/vector-icons";
 
-export const TagsPill: React.FC<{ idx: number, isSelected: boolean, text: string, setSelection: React.Dispatch<React.SetStateAction<boolean[]>> }> = ({ idx, isSelected, text, setSelection: selectionSetter }) => {
+const tailwindConfig = require("@/tailwind.config");
+const { colors } = tailwindConfig.theme.extend;
+
+export const TagsPill: React.FC<{ idx: number, isSelected: boolean, text: string, icon: string, setSelection: React.Dispatch<React.SetStateAction<boolean[]>> }> = ({ idx, isSelected, text, icon, setSelection: selectionSetter }) => {
   return (
     <TouchableOpacity
       onPress={() => { selectionSetter((current) => {
@@ -11,8 +15,13 @@ export const TagsPill: React.FC<{ idx: number, isSelected: boolean, text: string
         newSelection[idx] = !newSelection[idx];
         return newSelection;
       })}}
-      className={`mr-2 my-1 p-2 items-center justify-center rounded-full border ${isSelected ? "bg-appForeground border-appForeground" : "border-appSecondary"}`}
+      className={`flex-row gap-1 mr-2 my-1 p-[6] items-center justify-center rounded-full border ${isSelected ? "bg-appForeground border-appForeground" : "border-appSecondary"}`}
     >
+      <MaterialIcons
+        color={isSelected ? colors.appPrimary : colors.appSecondary}
+        name={icon as any}
+        size={15}
+      />
       <Text className={isSelected ? "text-appPrimary" : "text-appSecondary"}>{text}</Text>
     </TouchableOpacity>
   )

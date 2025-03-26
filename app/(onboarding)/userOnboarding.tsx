@@ -69,16 +69,16 @@ const UserOnboarding = () => {
         <Text className={isCreateOptionHidden ? "text-appSecondary" : "text-appForeground"}>I Am Joining as an Organization</Text>
       </TouchableOpacity>
       <Text className="mt-4 mb-2 mx-4 text-lg text-center text-appPrimary">What are your interests?</Text>
-      <ScrollView>
+      <ScrollView showsVerticalScrollIndicator={false}>
         <View className="flex-row flex-wrap px-4">
-          {tags.map((tag, idx) => <TagsPill key={idx} idx={idx} isSelected={tagSelectionState[idx]} text={tag} setSelection={setTagSelectionState} />)}
+          {tags.map((tag, idx) => <TagsPill key={idx} idx={idx} isSelected={tagSelectionState[idx]} text={tag[0]} icon={tag[1]} setSelection={setTagSelectionState} />)}
         </View>
       </ScrollView>
       <PossiblyDisabledButton text="Continue" disabled={selectedMajorIdx === null || selectedYearIdx === null || isLoading} action={async () => {
         if (selectedMajorIdx === null || selectedYearIdx === null || isLoading) return;
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
         setIsLoading(true);
-        const selectedTags = tags.filter((_, idx) => tagSelectionState[idx]);
+        const selectedTags = tags.filter((_, idx) => tagSelectionState[idx]).map((t) => t[0]);
         const [isSuccess] = await Promise.all([
           onboardUser(majors[selectedMajorIdx], years[selectedYearIdx], selectedTags),
           Image.prefetch(getOnboardingImage(1)), // prefetch to prevent blank image

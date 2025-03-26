@@ -72,7 +72,7 @@ const CreateTab: React.FC<{
       // showAlert(message, "success");
       GlobalData.writePostFlag = null;
       setTimeout(() => {
-        showTutorialMessage("firstPostCreate", "You can click the event again to update, cancel, or view RSVP data.");
+        showTutorialMessage("firstPostCreate", "You can click on the event again to update, cancel, or view RSVP data.");
       }, 2000);
     } else if (GlobalData.notifPressCode !== null) { // else if opening from notification create post
       IgPostLoader.getOnePost(GlobalData.notifPressCode).then((postItem) => {

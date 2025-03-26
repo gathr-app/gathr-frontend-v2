@@ -112,29 +112,6 @@ messaging().setBackgroundMessageHandler(async (message) => {
 
 global.Buffer = require("buffer").Buffer;
 
-const getRedirectIfNeeded = (pathname: string | null): string | null => {
-  if (pathname === null) return null;
-  const allowedPaths = [
-    "/settings",
-    "/home",
-  ];
-  const [basePath, query] = pathname.split("?");
-  if (!allowedPaths.includes(basePath)) {
-    if (basePath === "/app") {
-      const newBasePath = basePath.slice(4);
-      if (!allowedPaths.includes(newBasePath)) {
-        return "/home";
-      } else {
-        return pathname.slice(4);
-      }
-    } else {
-      return "/home";
-    }
-  } else {
-    return null;
-  }
-};
-
 const RootLayout: React.FC = () => {
 
   const router = useRouter();
@@ -188,7 +165,7 @@ const RootLayout: React.FC = () => {
       const isOnboarded = doc.exists && !doc.data()!.isInit;
       if (!isOnboarded) {
         setNavigationAnimation("default");
-        router.dismissTo("userOnboarding");
+        router.replace("userOnboarding");
       } else {
         messaging().getInitialNotification().then((initMessage) => {
           if (initMessage === null) { // the app wasn't opened from a push notif so go to app as usual
@@ -201,9 +178,9 @@ const RootLayout: React.FC = () => {
                 deepLink = formatDeepLinkIfNeeded(dest);
               }
               if (deepLink === null) {
-                router.dismissTo(isCreateOptionHiddenBool ? "home" : "create");
+                router.replace(isCreateOptionHiddenBool ? "home" : "create");
               } else {
-                router.dismissTo(deepLink);
+                router.replace(deepLink);
               }
             });
           } else { // the app was opened from a push notif so go to the relevent view now that we are authenticated
@@ -311,7 +288,10 @@ const RootLayout: React.FC = () => {
     if (data === undefined) return;
     if (data.mode === "create" && typeof data.postId === "string") {
       GlobalData.notifPressCode = data.postId;
-      router.dismissTo("create");
+      if (router.canDismiss()) {
+        router.dismissAll();
+      }
+      router.replace("create");
     } else if (data.mode === "respondCreate" || data.mode === "respondUpdate") {
       goToBasePost(data.docId as string, user.email);
     }

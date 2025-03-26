@@ -19,6 +19,7 @@ import { feedConstants } from "@/utils/constants";
 import { InstagramProfileCache } from "@/utils/cache";
 import { joinLeaveOrg } from "@/utils/api/user";
 import { useIsFocused } from "@react-navigation/native";
+import { requestReviewWithKey } from "@/utils/helpers";
 
 const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
@@ -81,6 +82,9 @@ const HomeView: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHo
 
   const joinLeaveOrgHelper = (isJoining: boolean) => { // join or leave org depending on state
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
+    if (isJoining && user.following.length > 0) {
+      requestReviewWithKey("follow");
+    }
     setIsJoined(isJoining); // set state pre-emptively assuming API call success
     InstagramProfileCache.cache[filterKeyState].isMember = isJoining; // need to cache this action
     setIsOrgJoinLeaveDisabled(true);

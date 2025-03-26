@@ -1,4 +1,4 @@
-import { View, Text, LayoutAnimation, TouchableOpacity, useWindowDimensions, Pressable, Linking } from "react-native";
+import { View, Text, LayoutAnimation, TouchableOpacity, useWindowDimensions, Pressable } from "react-native";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { MaterialIcons } from "@expo/vector-icons";
 import { usePathname, useRouter } from "expo-router";
@@ -12,12 +12,10 @@ import DynamicImage from "../dynamicImage";
 import Carousel from "../Carousel";
 import { addEvent } from "@/utils/api/user";
 import { AttendanceCache } from "@/utils/cache";
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import ContextMenu from "react-native-context-menu-view";
 import { useIsFocused } from "@react-navigation/native";
-import { createEventFromGathrPostData, findEventInCalendar, formatDateLocal, formatDateRangeLocal, showTutorialMessage } from "@/utils/helpers";
+import { createEventFromGathrPostData, findEventInCalendar, formatDateLocal, showTutorialMessage } from "@/utils/helpers";
 import { deleteEventAsync, Event, openEventInCalendarAsync } from "expo-calendar";
-import { tags } from "@/utils/constants";
 
 const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
@@ -144,7 +142,7 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, pro
         },
         duration: 7000
       });
-      //showTutorialMessage("firstCalendarAdd", "You can change your RSVP status to let the organizer know your intent on attending. Use the Calendar Tab to manage your events.");
+      showTutorialMessage("firstCalendarAdd", `Interested in ${profileCache.name}? Click on their logo in the top-left to join them and get notified when they post!`);
     } else { // fallback if failed
       AttendanceCache.setAttendanceCacheForEmail(gathrPostData.docId, user.email, oldAttendanceStatus);
       setAttendanceStatusState(oldAttendanceStatus);

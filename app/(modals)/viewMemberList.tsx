@@ -56,7 +56,7 @@ const ViewMemberList = () => {
       </View>
       {memberList === null ?
         <Spinner /> :
-        <ScrollView>
+        <ScrollView showsVerticalScrollIndicator={false}>
           <View className="flex-row flex-wrap mx-1">
             {memberList.map((member, idx) =>
               <TouchableOpacity key={idx} className="px-2 py-1 bg-appForeground rounded-full m-1" onPress={() => {
