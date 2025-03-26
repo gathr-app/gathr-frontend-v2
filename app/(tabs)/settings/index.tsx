@@ -106,7 +106,7 @@ const SettingsDropDownItem: React.FC<{ prefKey: string; options: [string, string
 
 const Settings = () => {
   const router = useRouter();
-  const { user, isCreateOptionHidden, setIsCreateOptionHidden, appStates } = useGlobalContext();
+  const { user, isCreateOptionHidden, setIsCreateOptionHidden, appStates, setNavigationDismissDisabled } = useGlobalContext();
   const givenName = useMemo(() => user.name.split(",")[1]?.trim() ?? user.name, []);
   const params = useLocalSearchParams();
 
@@ -155,8 +155,10 @@ const Settings = () => {
         { text: "Cancel", style: "cancel" },
         { text: "Delete", style: "destructive", onPress: () => {
           setIsDeleteScreenBlockShown(true);
+          setNavigationDismissDisabled(true);
           deleteUser().then(() => {
             setIsDeleteScreenBlockShown(false);
+            setNavigationDismissDisabled(false);
             auth().signOut();
           });
         } },

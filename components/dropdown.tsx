@@ -120,7 +120,7 @@ export const DropdownSet: React.FC<{ choices: string[], placeholderPrefix: strin
   return (
     <View>
       {selectedIndices.map((selectedMajorIndex, idx) =>
-        <View key={idx} className="mb-3 mx-2 flex-row">
+        <View key={idx} className="mb-3 mx-4 flex-row">
           <Dropdown
             defaultText={`${placeholderPrefix} ${idx + 1}`}
             options={choices}
@@ -130,7 +130,7 @@ export const DropdownSet: React.FC<{ choices: string[], placeholderPrefix: strin
           />
         </View>
       )}
-      <View className="flex-row w-full px-3 mb-4">
+      <View className="flex-row w-full px-5 mb-4">
         {selectedIndices.length !== limit && selectedIndices[selectedIndices.length - 1] !== null &&
           <TouchableOpacity className="mr-auto">
             <Text

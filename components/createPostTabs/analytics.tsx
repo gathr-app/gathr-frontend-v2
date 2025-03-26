@@ -59,7 +59,7 @@ const Analytics: React.FC<{ gathrPostData: GathrPostData, attendanceItem: Attend
     <Text className="text-appPrimary mx-auto mt-8 font-light italic">No attendance data</Text>
   );
   return (
-    <ScrollView refreshControl={
+    <ScrollView showsVerticalScrollIndicator={false} refreshControl={
       <RefreshControl
         refreshing={isRefreshing}
         onRefresh={() => {

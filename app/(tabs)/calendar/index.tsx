@@ -16,7 +16,7 @@ import { Spinner } from "@/components/progress";
 import { UpcomingEventPostLoader } from "@/utils/api/feed";
 import { addEvent } from "@/utils/api/user";
 import { AttendanceCache } from "@/utils/cache";
-import { backgroundToActiveOrUnknown, createEventFromGathrPostData, findEventInCalendar, formatDateRangeLocal } from "@/utils/helpers";
+import { backgroundToActiveOrUnknown, createEventFromGathrPostData, findEventInCalendar, formatDateRangeLocal, showTutorialMessage } from "@/utils/helpers";
 import { AttendanceStatus, BasePostExternalProps } from "@/utils/interfaces";
 import { GlobalData } from "@/utils/globalData";
 
@@ -39,7 +39,7 @@ const Calendar = () => {
   const router = useRouter();
   // when user comes to calendar tab from another tab, need to check calendar permissions
   const isFocused = useIsFocused();
-  const { user, appStates } = useGlobalContext();
+  const { user } = useGlobalContext();
   const now = useRef(new Date());
 
   const [postProps, setPostProps] = useState<(string | BasePostExternalProps)[] | null>(null);
@@ -48,6 +48,9 @@ const Calendar = () => {
   const loadMorePosts = async () => {
     await UpcomingEventPostLoader.getPosts();
     setPostProps(UpcomingEventPostLoader.postPropsList);
+    if (UpcomingEventPostLoader.postPropsList.length > 0) {
+      showTutorialMessage("firstCalendarLoad", "Click on the calendar icon on each event to customize your event reminders!");
+    }
   };
 
   const acceptOrTentativeOrDeclineEvent = async (index: number, attendanceStatus: AttendanceStatus) => {

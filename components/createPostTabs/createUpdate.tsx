@@ -38,7 +38,7 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean }> = ({ textInput
   const [tagSelectionState, setTagSelectionState] = useState<boolean[]>((() => {
     if (gathrPostData?.tags) {
       const selectedTagSet = new Set(gathrPostData.tags);
-      return tags.map((tag) => selectedTagSet.has(tag));
+      return tags.map((tag) => selectedTagSet.has(tag[0]));
     }
     return Array(tags.length).fill(false);
   })());
@@ -153,7 +153,7 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean }> = ({ textInput
         <View className="px-4 flex-1 mb-2">
           <Text className="text-appPrimary font-semibold text-lg mb-1">Interests:</Text>
           <View className="flex-row flex-wrap">
-            {tags.map((tag, idx) => <TagsPill key={idx} idx={idx} isSelected={tagSelectionState[idx]} text={tag} setSelection={setTagSelectionState} />)}
+            {tags.map((tag, idx) => <TagsPill key={idx} idx={idx} isSelected={tagSelectionState[idx]} text={tag[0]} icon={tag[1]} setSelection={setTagSelectionState} />)}
           </View>
         </View>
         {/* TODO: Automatic check-in */}
@@ -195,7 +195,7 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean }> = ({ textInput
               );
               return;
             }
-            const selectedTags = tags.filter((_, idx) => tagSelectionState[idx]);
+            const selectedTags = tags.filter((_, idx) => tagSelectionState[idx]).map((t) => t[0]);
             if (selectedTags.length > 5) {
               Alert.alert("Whoa, slow down there...", "At most 5 interests can be chosen.",
                 [{ text: "Got It", style: "cancel" }],

@@ -5,7 +5,7 @@ import { MaterialIcons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 
 import { FixedSafeAreaView } from "@/components/fixedSafeAreaView";
-import { tags, majors } from "@/utils/constants";
+import { displayCategories, majors } from "@/utils/constants";
 import { DropdownSet } from "@/components/dropdown";
 import { useGlobalContext } from "@/app/_layout";
 import PossiblyDisabledButton from "@/components/buttons/PossiblyDisabledButton";
@@ -52,9 +52,9 @@ const EditOrg = () => {
         <Text className="font-bold text-2xl text-center text-appPrimary">Edit Organization</Text>
       </TouchableOpacity>
       <ScrollView showsVerticalScrollIndicator={false} className="mb-auto">
-        <Text className="mb-3 mx-2 text-appPrimary">Select up to 5 majors that are most relevant to your organization.</Text>
+        <Text className="mb-3 mx-4 text-appPrimary">Select up to 5 majors that are most relevant to your organization.</Text>
         <TouchableOpacity
-          className="flex-row items-center mx-2 gap-2 mb-4 mr-auto"
+          className="flex-row items-center mx-4 gap-2 mb-4 mr-auto"
           onPress={() => {
             LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
             setNoMajors(!noMajors);
@@ -77,9 +77,9 @@ const EditOrg = () => {
           />
         }
         <View>
-          <Text className="mb-3 mx-2 text-appPrimary">Select up to 3 categories that your organization best identifies with.</Text>
+          <Text className="mb-3 mx-4 text-appPrimary">Select up to 3 categories that your organization best identifies with.</Text>
           <DropdownSet
-            choices={tags}
+            choices={displayCategories.map((c) => c.name)}
             limit={3}
             onSelectionChange={setSelectedTags}
             placeholderPrefix="Category"
