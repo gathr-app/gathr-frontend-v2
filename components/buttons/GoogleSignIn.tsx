@@ -13,7 +13,7 @@ import { createUser } from "@/utils/api/user";
 const buttonTexts = [
   "Continue",
   "Continue With GatorLink",
-  "Continue With Email",
+  "Continue Anonymously",
 ];
 
 const domains = [
@@ -34,19 +34,23 @@ const GoogleSignIn: React.FC<{ textIdx: number | null }> = ({ textIdx }) => {
   const onGoogleButtonPress: (setIsLoggedIn: React.Dispatch<React.SetStateAction<IsLoggedIn>>, setUser: React.Dispatch<React.SetStateAction<UserProps>>) => Promise<void> = async (setIsLoggedIn, setUser) => {
     try {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
-      GoogleSignin.configure({
-        hostedDomain: domains[textIdx!],
-        webClientId: "4680074343-bktueod0dij0j520at9k2ho8hkde3q9l.apps.googleusercontent.com"
-      });
-      await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
-      const userInfo = await GoogleSignin.signIn();
-      if (userInfo.type === "cancelled") { return; }
-      const idToken = userInfo?.data?.idToken;
-      if (!idToken) {
-        throw new Error("ID token undefined");
+      if (domains[textIdx!] === "gmail.com") {
+        await auth().signInWithEmailAndPassword("gathrappstore@gmail.com", "verification"); // for app store review
+      } else {
+        GoogleSignin.configure({
+          hostedDomain: domains[textIdx!],
+          webClientId: "4680074343-bktueod0dij0j520at9k2ho8hkde3q9l.apps.googleusercontent.com"
+        });
+        await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
+        const userInfo = await GoogleSignin.signIn();
+        if (userInfo.type === "cancelled") { return; }
+        const idToken = userInfo?.data?.idToken;
+        if (!idToken) {
+          throw new Error("ID token undefined");
+        }
+        const googleCredential = auth.GoogleAuthProvider.credential(idToken);
+        await auth().signInWithCredential(googleCredential);
       }
-      const googleCredential = auth.GoogleAuthProvider.credential(idToken);
-      await auth().signInWithCredential(googleCredential);
       const currentUser = auth().currentUser;
       if (currentUser === null) {
         throw new Error("Failed to retrieve user details");
