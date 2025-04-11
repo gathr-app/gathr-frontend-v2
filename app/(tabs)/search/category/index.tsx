@@ -29,7 +29,7 @@ const Category = () => {
   };
 
   return (
-    <View className="flex-1 bg-black">
+    <View className="flex-1 bg-appBackground">
       <View className="flex-row items-center relative">
         <Image className="w-full h-40" source={getCategoryImage(imageUrl as string)} style={{ justifyContent: "center" }} />
         <View className="w-full h-full absolute bg-black opacity-50" />

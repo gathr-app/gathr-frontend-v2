@@ -9,6 +9,7 @@ import { retrieveInstagramProfile } from "@/utils/api/instagram";
 import { Spinner } from "../progress";
 import { IgGathrPostData } from "@/utils/interfaces";
 import { Image } from "expo-image";
+import { InstagramProfileCache } from "@/utils/cache";
 
 const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
@@ -33,6 +34,12 @@ const InstagramSignIn: React.FC<{
             if (igOauthResponse === null) { return; }
             const igProfileDetails = await retrieveInstagramProfile(igOauthResponse.access_token);
             if (igProfileDetails === null) { return; }
+            const igProfileCache = await InstagramProfileCache.getProfileById(igProfileDetails.userId);
+            if (igProfileCache === null) { return; }
+            InstagramProfileCache.updateItem(igProfileDetails.userId, {
+              ...igProfileCache,
+              isMember: true,
+            });
             setPostData([]);
             setUser((current) => ({
               ...current,

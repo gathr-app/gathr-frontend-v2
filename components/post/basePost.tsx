@@ -142,7 +142,9 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, pro
         },
         duration: 7000
       });
-      showTutorialMessage("firstCalendarAdd", `Interested in ${profileCache.name}? Click on their logo in the top-left to join them and get notified when they post!`);
+      setTimeout(() => {
+        showTutorialMessage("firstCalendarAdd", `Interested in ${profileCache.name}? Click on their logo in the top-left to join them and get notified when they post!`);
+      }, 1000);
     } else { // fallback if failed
       AttendanceCache.setAttendanceCacheForEmail(gathrPostData.docId, user.email, oldAttendanceStatus);
       setAttendanceStatusState(oldAttendanceStatus);

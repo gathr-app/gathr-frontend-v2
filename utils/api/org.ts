@@ -351,6 +351,7 @@ export class FormResponseHandler {
 
   static getHandler = (attendanceItem: AttendanceItem) => {
     if (this.handlers.hasOwnProperty(attendanceItem.formId)) {
+      this.handlers[attendanceItem.formId].attendanceItem = attendanceItem;
       return this.handlers[attendanceItem.formId];
     } else {
       const handler = new FormResponseIndividualHandler(attendanceItem);

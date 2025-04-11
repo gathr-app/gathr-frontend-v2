@@ -46,6 +46,7 @@ const HomeView: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHo
   const [postPropsList, setPostPropsList] = useState<BasePostExternalProps[]>([]); // the posts in the post loader need to be assigned a state
   const [isOrgDescriptionHidden, setIsOrgDescriptionHidden] = useState(false); // when scroll down on filter _org, hide org description
   const [orgDescriptionHeight, setOrgDescriptionHeight] = useState(0); // need to measure the view that contains the org description dynamically, so we know how far to move to hide it
+  const [memberCountState, setMemberCountState] = useState<number | undefined>(orgProps.memberCount === undefined ? undefined : Number(orgProps.memberCount));
 
   const { height } = useWindowDimensions();
   const { user } = useGlobalContext();
@@ -85,14 +86,19 @@ const HomeView: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHo
     if (isJoining && user.following.length > 0) {
       requestReviewWithKey("follow");
     }
+    const memberIncrement = Number(isJoining) * 2 - 1;
     setIsJoined(isJoining); // set state pre-emptively assuming API call success
-    InstagramProfileCache.cache[filterKeyState].isMember = isJoining; // need to cache this action
+    setMemberCountState((curr) => curr! + memberIncrement);
     setIsOrgJoinLeaveDisabled(true);
+    InstagramProfileCache.cache[filterKeyState].isMember = isJoining; // need to cache this action
+    InstagramProfileCache.cache[filterKeyState].memberCount += memberIncrement;
     joinLeaveOrg(isJoining, filterKeyState).then((isSuccess) => {
       setIsOrgJoinLeaveDisabled(false);
       if (!isSuccess) {
         setIsJoined(!isJoining); // but if failed, fall back
+        setMemberCountState((curr) => curr! - memberIncrement);
         InstagramProfileCache.cache[filterKeyState].isMember = !isJoining;
+        InstagramProfileCache.cache[filterKeyState].memberCount -= memberIncrement;
       }
     });
   };
@@ -215,7 +221,7 @@ const HomeView: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHo
                 }
                 <View className="gap-1">
                   <Text className="text-appPrimary font-semibold">{orgProps.username}</Text>
-                  <Text className="text-appSecondary font-light">{`${orgProps.memberCount} member${orgProps.memberCount === "1" ? "" : "s"}`}</Text>
+                  <Text className="text-appSecondary font-light">{`${memberCountState} member${memberCountState === 1 ? "" : "s"}`}</Text>
                 </View>
               </View>
               <TouchableOpacity
