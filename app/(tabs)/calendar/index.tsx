@@ -154,19 +154,10 @@ const Calendar = () => {
                         <Text className="text-appPrimary text-lg font-semibold text-wrap">{item.gathrPostData.title}</Text>
                       </View>
                       <TouchableOpacity className="flex-row pr-2 pl-1 py-1" onPress={async () => {
-                        if (now.current.getTime() > item.gathrPostData.startDate) {
-                          Alert.alert(
-                            "",
-                            "This event has expired.",
-                            [{ text: "Got It", style: "cancel" }],
-                            { cancelable: true },
-                          );
-                          return;
-                        }
                         const evt = await findEventInCalendar(item.gathrPostData);
                         if (evt === null) return;
                         const { action } = await openEventInCalendarAsync({ id: evt.id });
-                        if (action === "deleted") {
+                        if (action === "deleted" && now.current.getTime() < item.gathrPostData.startDate) {
                           acceptOrTentativeOrDeclineEvent(index, "declined");
                         }
                       }}>

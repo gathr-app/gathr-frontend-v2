@@ -29,7 +29,7 @@ const Category = () => {
   };
 
   return (
-    <View className="flex-1 bg-black">
+    <View className="flex-1 bg-appBackground">
       <View className="flex-row items-center relative">
         <Image className="w-full h-40" source={getCategoryImage(imageUrl as string)} style={{ justifyContent: "center" }} />
         <View className="w-full h-full absolute bg-black opacity-50" />
@@ -50,7 +50,7 @@ const Category = () => {
         data={instaProfiles}
         keyExtractor={(_, index) => index.toString()}
         renderItem={({ item }) => (
-          <TouchableOpacity className="flex-1 items-center justify-center border px-4 py-2 max-w-[33.333333%] mb-auto" onPress={() => {
+          <TouchableOpacity className="flex-1 items-center justify-center px-4 py-2 max-w-[33.333333%] mb-auto" onPress={() => {
             router.push({
               pathname: "search/orgPage",
               params: {

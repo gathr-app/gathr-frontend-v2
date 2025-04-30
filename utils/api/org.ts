@@ -320,7 +320,7 @@ class FormResponseIndividualHandler {
       if (!additionalDataAllKeysList) return "";
       return "," + additionalDataAllKeysList.map((key) => escapeCsvValue(item[key] ?? "N/A")).join();
     };
-    let csvContent = overrideData?.header === false ? "" : `${overrideData ? "Event," : ""}Email,Name,RSVP,Member Status,Showed Up,Show-Up Time${additionalDataAllKeysList ? "," + additionalDataAllKeysList.map((key) => `additional-data-${key}`).join() : ""}\n`;
+    let csvContent = overrideData?.header === false ? "" : `${overrideData ? "Event," : ""}Email,Name,RSVP,Member Status,Showed Up,Show-Up Time${additionalDataAllKeysList ? "," + additionalDataAllKeysList.join() : ""}\n`;
     this.attendanceList.forEach((attendancePerson) => {
       csvContent += `${overrideData ? `${escapeCsvValue(overrideData.title)},` : ""}${attendancePerson.email},${escapeCsvValue(attendancePerson.name)},${attendanceTextMappings[attendancePerson.attendanceStatus]},${attendancePerson.isMember ? "Member" : "Guest"},Yes,"${attendancePerson.showedUpTime ? formatDateLocal(attendancePerson.showedUpTime) : "N/A"}"${formatAdditionalDataItem(attendancePerson.additionalData)}\n`;
     });
@@ -349,8 +349,9 @@ export class FormResponseHandler {
     this.igUserId = igUserId;
   };
 
-  static getHandler = (attendanceItem: AttendanceItem) => {
+  static getHandlerFromAttendanceCache = (attendanceItem: AttendanceItem) => {
     if (this.handlers.hasOwnProperty(attendanceItem.formId)) {
+      this.handlers[attendanceItem.formId].attendanceItem = attendanceItem;
       return this.handlers[attendanceItem.formId];
     } else {
       const handler = new FormResponseIndividualHandler(attendanceItem);
@@ -358,6 +359,11 @@ export class FormResponseHandler {
       return handler;
     }
   };
+
+  static getHandlerFromRemote = async (docId: string) => {
+    const attendanceItem = await AttendanceCache.fetchAttendanceItem(docId, true);
+    return this.getHandlerFromAttendanceCache(attendanceItem);
+  }
 
   static refreshAll = async (semester: string, force: boolean = false) => {
     const { start, end } = getSemesterDates(semester);
@@ -371,7 +377,7 @@ export class FormResponseHandler {
       docId: doc.id,
     } as GathrPostData));
     gathrPosts.sort((a, b) => b.startDate - a.startDate);
-    const attendancePromises = gathrPosts.map((post) => AttendanceCache.fetchAttendanceItem(post.docId));
+    const attendancePromises = gathrPosts.map((post) => AttendanceCache.fetchAttendanceItem(post.docId, true));
     const attendanceItems = await Promise.all(attendancePromises);
     this.semesterMappings[semester] = gathrPosts.map((gathrPostData, idx) => ({
       gathrPostData: gathrPostData,
@@ -389,7 +395,7 @@ export class FormResponseHandler {
       guestAbsent: 0,
     };
     const promises = attendanceItems.map(async (attendanceItem) => {
-      const handler = this.getHandler(attendanceItem);
+      const handler = this.getHandlerFromAttendanceCache(attendanceItem);
       if (force) {
         await handler.refresh();
       } else {
@@ -410,7 +416,7 @@ export class FormResponseHandler {
   static constructFullCsv = (semester: string): string => {
     const titlesAndHandlers = this.semesterMappings[semester].map((postData) => ({
       title: postData.gathrPostData.title,
-      handler: this.getHandler(postData.attendanceItem),
+      handler: this.getHandlerFromAttendanceCache(postData.attendanceItem),
     }));
     let additionalDataAllKeysFullSet = new Set<string>();
     titlesAndHandlers.forEach(({ handler }) => {

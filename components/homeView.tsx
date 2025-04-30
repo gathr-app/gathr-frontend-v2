@@ -1,7 +1,7 @@
 import { View, Text, RefreshControl, Animated, useWindowDimensions, Pressable, TouchableOpacity, LayoutAnimation, Alert, Linking } from "react-native";
 import React, { useEffect, useRef, useState } from "react";
 import { Easing } from "react-native-reanimated";
-import { Zoomable } from "@likashefqet/react-native-image-zoom";
+import { ResumableZoom } from "react-native-zoom-toolkit"
 import ContextMenu from "react-native-context-menu-view";
 import { useRouter } from "expo-router";
 import { MaterialIcons } from "@expo/vector-icons";
@@ -46,6 +46,7 @@ const HomeView: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHo
   const [postPropsList, setPostPropsList] = useState<BasePostExternalProps[]>([]); // the posts in the post loader need to be assigned a state
   const [isOrgDescriptionHidden, setIsOrgDescriptionHidden] = useState(false); // when scroll down on filter _org, hide org description
   const [orgDescriptionHeight, setOrgDescriptionHeight] = useState(0); // need to measure the view that contains the org description dynamically, so we know how far to move to hide it
+  const [memberCountState, setMemberCountState] = useState<number | undefined>(orgProps.memberCount === undefined ? undefined : Number(orgProps.memberCount));
 
   const { height } = useWindowDimensions();
   const { user } = useGlobalContext();
@@ -85,14 +86,19 @@ const HomeView: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHo
     if (isJoining && user.following.length > 0) {
       requestReviewWithKey("follow");
     }
+    const memberIncrement = Number(isJoining) * 2 - 1;
     setIsJoined(isJoining); // set state pre-emptively assuming API call success
-    InstagramProfileCache.cache[filterKeyState].isMember = isJoining; // need to cache this action
+    setMemberCountState((curr) => curr! + memberIncrement);
     setIsOrgJoinLeaveDisabled(true);
+    InstagramProfileCache.cache[filterKeyState].isMember = isJoining; // need to cache this action
+    InstagramProfileCache.cache[filterKeyState].memberCount += memberIncrement;
     joinLeaveOrg(isJoining, filterKeyState).then((isSuccess) => {
       setIsOrgJoinLeaveDisabled(false);
       if (!isSuccess) {
         setIsJoined(!isJoining); // but if failed, fall back
+        setMemberCountState((curr) => curr! - memberIncrement);
         InstagramProfileCache.cache[filterKeyState].isMember = !isJoining;
+        InstagramProfileCache.cache[filterKeyState].memberCount -= memberIncrement;
       }
     });
   };
@@ -215,7 +221,7 @@ const HomeView: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHo
                 }
                 <View className="gap-1">
                   <Text className="text-appPrimary font-semibold">{orgProps.username}</Text>
-                  <Text className="text-appSecondary font-light">{`${orgProps.memberCount} member${orgProps.memberCount === "1" ? "" : "s"}`}</Text>
+                  <Text className="text-appSecondary font-light">{`${memberCountState} member${memberCountState === 1 ? "" : "s"}`}</Text>
                 </View>
               </View>
               <TouchableOpacity
@@ -408,11 +414,17 @@ const HomeView: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHo
           >
             <Pressable className="w-full h-full" onPress={handleZoomDismiss} />
           </Animated.View>
-          <Pressable className="absolute z-10" onPress={handleZoomDismiss}>
-            <Zoomable>
+          <Pressable onPress={handleZoomDismiss} className="absolute z-10">
+            <ResumableZoom
+              panMode="friction"
+              onPanEnd={(e) => {
+                if (e.translationY > 50 && Math.abs(e.translationX) < 50) {
+                  handleZoomDismiss();
+                }
+              }}
+            >
               <Animated.View
                 style={{
-                  position: "absolute",
                   opacity: fadeAnim,
                   left: positionAnim.x,
                   top: positionAnim.y,
@@ -427,7 +439,7 @@ const HomeView: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHo
                   source={zoomImageData.imageSource}
                 />
               </Animated.View>
-            </Zoomable>
+            </ResumableZoom>
           </Pressable>
         </>
       )}

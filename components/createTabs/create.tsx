@@ -59,7 +59,6 @@ const CreateTab: React.FC<{
     if (!isFocused) return;
     if (!backgroundToActiveOrUnknown(appStates)) return; // focus state does not fire when already on this view which breaks push notif flow, so use app state
     if (GlobalData.writePostFlag) { // on create post view dismiss, we need to show an alert
-      setPostData(IgPostLoader.postData);
       // Below is removed and replaced with the onMessage handler in root _layout
       // let message;
       // if (GlobalData.writePostFlag === "delete") {
@@ -70,10 +69,13 @@ const CreateTab: React.FC<{
       //   message = "Event successfully updated";
       // }
       // showAlert(message, "success");
+      setPostData(IgPostLoader.postData);
+      if (["create", "update", "delete"].includes(GlobalData.writePostFlag)) {
+        setTimeout(() => {
+          showTutorialMessage("firstPostCreate", "You can click on the event again to update, cancel, or view RSVP data.");
+        }, 2000);
+      }
       GlobalData.writePostFlag = null;
-      setTimeout(() => {
-        showTutorialMessage("firstPostCreate", "You can click on the event again to update, cancel, or view RSVP data.");
-      }, 2000);
     } else if (GlobalData.notifPressCode !== null) { // else if opening from notification create post
       IgPostLoader.getOnePost(GlobalData.notifPressCode).then((postItem) => {
         GlobalData.notifPressCode = null;
@@ -81,9 +83,12 @@ const CreateTab: React.FC<{
         GlobalData.postData = postItem;
         router.push("createPostFromIg");
       });
-    } else { // else reset flags
+    } else { // else reset flags and update member count if needed
       GlobalData.writePostFlag = null;
       GlobalData.notifPressCode = null;
+      InstagramProfileCache.getProfileById(user.igUserId).then((profile) => {
+        setMemberCount(profile?.memberCount ?? null);
+      });
     }
   }, [isFocused, appStates]);
 
