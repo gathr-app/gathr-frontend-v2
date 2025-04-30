@@ -8,6 +8,9 @@ import { FormResponseHandler, sendAnalyticsMail } from "@/utils/api/org";
 import { formatTimeLocal, showAlert } from "@/utils/helpers";
 import { AttendanceItem, AttendancePerson, GathrPostData } from "@/utils/interfaces";
 import { Spinner } from "../progress";
+import { GlobalData } from "@/utils/globalData";
+import { IgPostLoader } from "@/utils/api/instagram";
+import { useGlobalContext } from "@/app/_layout";
 
 const attendanceTextMappings = {
   accepted: ["Accepted", "text-appSuccess"],
@@ -18,6 +21,8 @@ const attendanceTextMappings = {
 };
 
 const Analytics: React.FC<{ gathrPostData: GathrPostData, attendanceItem: AttendanceItem | null }> = ({ gathrPostData, attendanceItem }) => {
+
+  const { user } = useGlobalContext();
 
   const [attendanceList, setAttendanceList] = useState<{
     list: AttendancePerson[];
@@ -34,7 +39,8 @@ const Analytics: React.FC<{ gathrPostData: GathrPostData, attendanceItem: Attend
 
   const runAttendanceUpdate = async () => {
     if (attendanceItem === null) return;
-    const attendanceHandler = FormResponseHandler.getHandler(attendanceItem);
+    console.log("Attendance item", attendanceItem);
+    const attendanceHandler = FormResponseHandler.getHandlerFromAttendanceCache(attendanceItem);
     setAttendanceList(null);
     await attendanceHandler.refreshIfNeeded()
     setAttendanceList({
@@ -64,18 +70,29 @@ const Analytics: React.FC<{ gathrPostData: GathrPostData, attendanceItem: Attend
         refreshing={isRefreshing}
         onRefresh={() => {
           setIsRefreshing(true);
-          const handler = FormResponseHandler.getHandler(attendanceItem!);
-          handler.refresh().then(() => {
-            setIsRefreshing(false);
-            setAttendanceList((curr) => ({
-              ...curr!,
-              list: handler.attendanceList,
-              memberPresent: handler.memberPresent,
-              memberAbsent: handler.memberAbsent,
-              guestPresent: handler.guestPresent,
-              guestAbsent: handler.guestAbsent,
-            }));
-          })
+          FormResponseHandler.getHandlerFromRemote(gathrPostData.docId).then((handler) => {
+            handler.refresh().then(() => {
+              GlobalData.writePostFlag = "attendanceRefresh";
+              IgPostLoader.postData = IgPostLoader.postData.map((post) => {
+                if (post.gathrPostData?.docId === gathrPostData.docId) {
+                  return {
+                    ...post,
+                    attendanceItem: handler.attendanceItem,
+                  };
+                }
+                return post;
+              });
+              setIsRefreshing(false);
+              setAttendanceList((curr) => ({
+                ...curr!,
+                list: handler.attendanceList,
+                memberPresent: handler.memberPresent,
+                memberAbsent: handler.memberAbsent,
+                guestPresent: handler.guestPresent,
+                guestAbsent: handler.guestAbsent,
+              }));
+            })
+          });
         }}
       />
     }>
@@ -83,17 +100,17 @@ const Analytics: React.FC<{ gathrPostData: GathrPostData, attendanceItem: Attend
         <Text className="font-bold text-appPrimary text-lg">RSVP and Attendance Data</Text>
         <ContextMenu dropdownMenuMode actions={[
           { title: "Copy prefilled attendance form link" },
-          { title: "Open attendance form" },
+          { title: "Edit attendance form" },
           { title: "Export attendance and RSVP data" },
         ]} onPress={(e) => {
           if (e.nativeEvent.index === 0) {
             Clipboard.setUrlAsync(`https://getgathr.app/app/home?formId=${attendanceItem.formId}`);
             showAlert("Link copied!");
           } else if (e.nativeEvent.index === 1) {
-            Linking.openURL(`https://docs.google.com/forms/d/${attendanceItem.formId}/viewform`);
+            Linking.openURL(`https://accounts.google.com/AccountChooser?continue=https://docs.google.com/forms/d/${attendanceItem.formId}/edit&Email=${user.email}`);
           } else if (e.nativeEvent.index === 2) {
             Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Rigid);
-            const csv = FormResponseHandler.getHandler(attendanceItem!).constructCsv();
+            const csv = FormResponseHandler.getHandlerFromAttendanceCache(attendanceItem!).constructCsv();
             if (csv === "") {
               Alert.alert(
                 "",

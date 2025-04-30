@@ -1,7 +1,7 @@
 import { View, Text, RefreshControl, Animated, useWindowDimensions, Pressable, TouchableOpacity, LayoutAnimation, Alert, Linking } from "react-native";
 import React, { useEffect, useRef, useState } from "react";
 import { Easing } from "react-native-reanimated";
-import { Zoomable } from "@likashefqet/react-native-image-zoom";
+import { ResumableZoom } from "react-native-zoom-toolkit"
 import ContextMenu from "react-native-context-menu-view";
 import { useRouter } from "expo-router";
 import { MaterialIcons } from "@expo/vector-icons";
@@ -414,11 +414,17 @@ const HomeView: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHo
           >
             <Pressable className="w-full h-full" onPress={handleZoomDismiss} />
           </Animated.View>
-          <Pressable className="absolute z-10" onPress={handleZoomDismiss}>
-            <Zoomable>
+          <Pressable onPress={handleZoomDismiss} className="absolute z-10">
+            <ResumableZoom
+              panMode="friction"
+              onPanEnd={(e) => {
+                if (e.translationY > 50 && Math.abs(e.translationX) < 50) {
+                  handleZoomDismiss();
+                }
+              }}
+            >
               <Animated.View
                 style={{
-                  position: "absolute",
                   opacity: fadeAnim,
                   left: positionAnim.x,
                   top: positionAnim.y,
@@ -433,7 +439,7 @@ const HomeView: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHo
                   source={zoomImageData.imageSource}
                 />
               </Animated.View>
-            </Zoomable>
+            </ResumableZoom>
           </Pressable>
         </>
       )}

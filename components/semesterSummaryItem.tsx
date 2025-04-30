@@ -22,7 +22,7 @@ const SemesterSummaryItem: React.FC<{ postData: { gathrPostData: GathrPostData, 
     GlobalData.gathrAttendancePostData = null;
   }, [isFocused]);
 
-  const handler = FormResponseHandler.getHandler(postData.attendanceItem);
+  const handler = FormResponseHandler.getHandlerFromAttendanceCache(postData.attendanceItem);
 
   const metrics = [
     formatPercentage((handler.memberPresent + handler.guestPresent) / (handler.memberPresent + handler.guestPresent + handler.memberAbsent + handler.guestAbsent)),
