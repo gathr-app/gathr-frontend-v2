@@ -36,9 +36,25 @@
       "appleTeamId": "KHCGUU36H6"
     },
     "android": {
+      "softwareKeyboardLayoutMode": "pan",
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "data": [{
+            "scheme": "https",
+            "host": "getgathr.app",
+            "pathPrefix": "/oauth/create"
+          }],
+          "category": [
+            "BROWSABLE",
+            "DEFAULT"
+          ]
+        }
+      ],
+      "backgroundColor": "#000000",
       "adaptiveIcon": {
-        "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#ffffff"
+        "foregroundImage": "./assets/splash.png",
+        "backgroundColor": "#000000"
       },
       "package": "com.marchforth.gathrapp",
       "googleServicesFile": "./serviceInfo/google-services.json"

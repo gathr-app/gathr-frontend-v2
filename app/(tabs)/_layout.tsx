@@ -1,6 +1,7 @@
 import React, { useEffect } from "react";
 import { Tabs, usePathname } from "expo-router";
 import * as Haptics from "expo-haptics";
+import { Platform } from "react-native";
 
 import { TabIcon } from "@/components/tabs";
 import { useGlobalContext } from "../_layout";
@@ -57,7 +58,7 @@ const TabLayout = () => {
           paddingTop: 5,
           backgroundColor: colors.appBackground2,
           borderTopWidth: 0,
-          height: 80,
+          height: Platform.OS === "android" ? 50 : 80,
         },
         tabBarIconStyle: {
           width: "100%"
