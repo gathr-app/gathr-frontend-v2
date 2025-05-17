@@ -40,6 +40,7 @@
       "intentFilters": [
         {
           "action": "VIEW",
+          "autoverify": true,
           "data": [{
             "scheme": "https",
             "host": "getgathr.app",
@@ -51,9 +52,8 @@
           ]
         }
       ],
-      "backgroundColor": "#000000",
       "adaptiveIcon": {
-        "foregroundImage": "./assets/splash.png",
+        "foregroundImage": "./assets/ic_launcher.png",
         "backgroundColor": "#000000"
       },
       "package": "com.marchforth.gathrapp",

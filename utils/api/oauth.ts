@@ -5,17 +5,21 @@ import { instagram } from "@/utils/constants";
 import { handleError } from "@/utils/helpers";
 import { InstagramOAuthResponse } from "@/utils/interfaces";
 
-
 export const handleInstagramOauth = async (): Promise<InstagramOAuthResponse | null> => {
-
   try {
     const { INSTAGRAM_CLIENT_ID, INSTAGRAM_REDIRECT_URI, INSTAGRAM_PERMISSIONS } = instagram;
     const authUrl = `https://www.instagram.com/oauth/authorize?client_id=${INSTAGRAM_CLIENT_ID}&redirect_uri=${INSTAGRAM_REDIRECT_URI}&scope=${INSTAGRAM_PERMISSIONS}&response_type=code&enable_fb_login=0&force_authentication=1`;
-    
-    await WebBrowser.openBrowserAsync(authUrl, {
+
+    const browserResult = await WebBrowser.openBrowserAsync(authUrl, {
       showTitle: false,
       showInRecents: false,
+      enableDefaultShareMenuItem: false,
+      createTask: false, 
     });
+
+    if (browserResult.type === "cancel" || browserResult.type === "dismiss") {
+      return null;
+    }
 
     return await new Promise((resolve) => {
       const subscription = Linking.addEventListener("url", async ({ url }: { url: string }) => {
@@ -58,7 +62,10 @@ export const handleInstagramOauth = async (): Promise<InstagramOAuthResponse | n
       }, 30000);
     });
   } catch (error) {
+    console.error("Error in Instagram OAuth:", error);
     handleError(error);
     return null;
+  } finally {
+    WebBrowser.dismissBrowser();
   }
 };

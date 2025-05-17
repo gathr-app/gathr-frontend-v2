@@ -62,7 +62,7 @@ const SettingsToggleItem: React.FC<{ text: string; description?: string; icon: s
             onPress().then(() => { setIsDisabled(false); })
           }}
           trackColor={{true: colors.appForeground, false: colors.appBackground2}}
-          thumbColor= {colors.appForeground}
+          thumbColor= {colors.appPrimary}
         />
       </View>
       {description &&
