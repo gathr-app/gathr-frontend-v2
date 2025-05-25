@@ -1,0 +1,54 @@
+{
+  "project_info": {
+    "project_number": "505858820465",
+    "project_id": "gathr-v2-test",
+    "storage_bucket": "gathr-v2-test.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:505858820465:android:28af7fad1efc417d5c0ed0",
+        "android_client_info": {
+          "package_name": "com.marchforth.gathrappdev"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "505858820465-n1ca5dbbmjndda3abivimr0gcur275b7.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.marchforth.gathrappdev",
+            "certificate_hash": "2782deda0f60a399df7575f2a167620d43df8fca"
+          }
+        },
+        {
+          "client_id": "505858820465-b152etrn1eakjb6o30def5rtvugj7m2n.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCbx_BYKmVPL-dcJXkrhlj8wawrrYqKtko"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "505858820465-b152etrn1eakjb6o30def5rtvugj7m2n.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "505858820465-9tmusf3642lq060rjaea6j3r6ve5nfa9.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.marchforth.gathrapp-dev"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -1,4 +1,9 @@
+import { getApp } from "@react-native-firebase/app";
 import { AttendanceStatus } from "./interfaces";
+
+export const PROJECT_DETAILS = {
+  projectId: getApp().options.projectId,
+};
 
 export const instagram = {
   INSTAGRAM_CLIENT_ID: "1289896682181359",
