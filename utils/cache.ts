@@ -1,10 +1,11 @@
 import { FirebaseFirestoreTypes, getFirestore } from "@react-native-firebase/firestore";
 import { attendanceStatusFromAttendanceItem, handleError } from "./helpers";
 import { AttendanceItem, AttendanceStatus, IgProfileCacheItem } from "./interfaces";
+import { PROJECT_DETAILS } from "./constants";
 
 export class InstagramProfileCache {
   static cache: { [key: string]: IgProfileCacheItem } = {}
-  private static makePfpUrl = (igId: string) => `https://firebasestorage.googleapis.com/v0/b/gathr-v2-3afca.appspot.com/o/profilePics%2F${igId}?alt=media`;
+  private static makePfpUrl = (igId: string) => `https://firebasestorage.googleapis.com/v0/b/${PROJECT_DETAILS.projectId}.appspot.com/o/profilePics%2F${igId}?alt=media`;
   private static userEmail: string | null = null;
 
   static setEmail(email: string) {

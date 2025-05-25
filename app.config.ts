@@ -1,0 +1,79 @@
+import { ExpoConfig } from "expo/config";
+
+const IS_DEV = process.env.APP_VARIANT === "dev";
+
+const config: ExpoConfig = {
+  owner: "gathr-v2",
+  name: IS_DEV ? "Gathr [Dev]" : "Gathr",
+  platforms: [
+    "ios",
+    "android"
+  ],
+  slug: "gathr-v2",
+  scheme: [
+    "gathr",
+    // "venmo2273" // to be used in future feature
+  ],
+  version: "2.0.4",
+  orientation: "portrait",
+  icon: "./assets/splash.png",
+  userInterfaceStyle: "dark",
+  ios: {
+    supportsTablet: false,
+    bundleIdentifier: IS_DEV ? "com.marchforth.gathrapp-dev" : "com.marchforth.gathrapp",
+    googleServicesFile: IS_DEV ? "./serviceInfo/GoogleService-Info-dev.plist" : "./serviceInfo/GoogleService-Info.plist",
+    entitlements: {
+      "aps-environment": "production", // let this be "production" for dev as well, as we use a separate firebase project
+    },
+    infoPlist: {
+      UIBackgroundModes: [
+        "remote-notification",
+        "remote-notification"
+      ],
+      ITSAppUsesNonExemptEncryption: false
+    },
+    associatedDomains: [
+      "applinks:getgathr.app",
+    ],
+    appleTeamId: "KHCGUU36H6"
+  },
+  android: {
+    adaptiveIcon: {
+      foregroundImage: "./assets/adaptive-icon.png",
+      backgroundColor: "#ffffff"
+    },
+    package: IS_DEV ? "com.marchforth.gathrapp-dev" : "com.marchforth.gathrapp",
+    googleServicesFile: IS_DEV ? "./serviceInfo/google-services-dev.json" : "./serviceInfo/google-services.json"
+  },
+  plugins: [
+    "expo-router",
+    "@react-native-firebase/app",
+    "@react-native-firebase/auth",
+    "@react-native-firebase/crashlytics",
+    [
+      "expo-build-properties",
+      {
+        "ios": {
+          "useFrameworks": "static"
+        }
+      }
+    ],
+    [
+      "expo-splash-screen",
+      {
+        "image": "./assets/splash.png",
+        "backgroundColor": "#0D151F",
+        "imageWidth": 113
+      }
+    ],
+    "expo-secure-store",
+    "expo-font"
+  ],
+  extra: {
+    eas: {
+      projectId: "c6e6b4a0-f830-4a66-822e-a6fbc0b7364c"
+    }
+  }
+};
+
+export default config;
