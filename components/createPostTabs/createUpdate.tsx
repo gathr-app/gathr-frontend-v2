@@ -1,7 +1,7 @@
-import { View, Text, TextInput, ScrollView, Alert, Keyboard, Switch } from "react-native";
+import { View, Text, TextInput, ScrollView, Alert, Keyboard, Platform, TouchableOpacity } from "react-native";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Image } from "expo-image";
-import DateTimePicker, { DateTimePickerEvent } from "@react-native-community/datetimepicker";
+import DateTimePicker, { DateTimePickerEvent, DateTimePickerAndroid } from "@react-native-community/datetimepicker";
 import PossiblyDisabledButton from "../buttons/PossiblyDisabledButton";
 import { IgPostLoader } from "@/utils/api/instagram";
 import { TagsPill } from "../interestsPill";
@@ -14,10 +14,8 @@ import { AttendanceCache } from "@/utils/cache";
 import { createOrUpdatePost } from "@/utils/api/feed";
 import * as Haptics from "expo-haptics";
 
-
 const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
-
 const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean }> = ({ textInputsDisabled }) => {
 
   const now = useRef(new Date()).current;
@@ -35,19 +33,19 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean }> = ({ textInput
   const [updateMessage, setUpdateMessage] = useState("");
   const [startDate, setStartDate] = useState(gathrPostData?.startDate ? new Date(gathrPostData.startDate) : new Date());
   const [endDate, setEndDate] = useState(gathrPostData?.endDate ? new Date(gathrPostData.endDate) : new Date());
-  const [tagSelectionState, setTagSelectionState] = useState<boolean[]>((() => {
+  const [tagSelectionState, setTagSelectionState] = useState<boolean[]>(() => {
     if (gathrPostData?.tags) {
       const selectedTagSet = new Set(gathrPostData.tags);
       return tags.map((tag) => selectedTagSet.has(tag[0]));
     }
     return Array(tags.length).fill(false);
-  })());
+  });
 
   const isPostButtonDisabled = useMemo(() => eventTitle.trim().length === 0 || location.trim().length === 0, [eventTitle, location]);
   const isCreating = gathrPostData === null;
 
   useEffect(() => {
-    const minEndDate = new Date(startDate.getTime() + 15 * 60 * 1000)
+    const minEndDate = new Date(startDate.getTime() + 15 * 60 * 1000);
     if (endDate < minEndDate) {
       setEndDate(minEndDate);
     }
@@ -57,6 +55,34 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean }> = ({ textInput
     if (date !== undefined) {
       setDateState(date);
     }
+  };
+
+  const openDatePickerAndroid = (dateStateSetter: React.Dispatch<React.SetStateAction<Date>>, initialDate: Date) => {
+    DateTimePickerAndroid.open({
+      value: initialDate,
+      mode: 'date',
+      is24Hour: true,
+      onChange: (event, date) => {
+        if (date) {
+          dateStateSetter(date);
+          openTimePickerAndroid(date);
+        }
+      }
+    });
+  };
+
+  const openTimePickerAndroid = (initialDate: Date) => {
+    DateTimePickerAndroid.open({
+      value: initialDate,
+      mode: 'time',
+      is24Hour: false,
+      onChange: (event, date) => {
+        if (date) {
+          setStartDate(new Date(date));
+          setEndDate(new Date(date));
+        }
+      }
+    });
   };
 
   return (
@@ -83,31 +109,46 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean }> = ({ textInput
             />
           </View>
         </View>
+        
         <View className="flex-row items-center justify-between px-4 mb-2">
           <Text className="text-appPrimary font-semibold text-lg">Start Date:</Text>
-          <DateTimePicker
-            value={startDate}
-            onChange={(event, date) => { setDate(setStartDate, event, date); }}
-            mode="datetime"
-            accentColor={colors.appForeground}
-            themeVariant="dark"
-            //minimumDate={now}
-            onTouchStart={() => { Keyboard.dismiss(); }}
-          />
+          {Platform.OS === 'ios' ? (
+            <DateTimePicker
+              value={startDate}
+              onChange={(event, date) => { setDate(setStartDate, event, date); }}
+              mode="datetime"
+              accentColor={colors.appForeground}
+              themeVariant="dark"
+              //minimumDate={now}
+              onTouchStart={() => { Keyboard.dismiss(); }}
+            />
+          ) : (
+            <TouchableOpacity onPress={() => openDatePickerAndroid(setStartDate, startDate)}>
+              <Text className="text-appForeground underline">{startDate.toLocaleString()}</Text>
+            </TouchableOpacity>
+          )}
         </View>
+
         <View className="flex-row items-center justify-between px-4 mb-4">
           <Text className="text-appPrimary font-semibold text-lg">End Date:</Text>
-          <DateTimePicker
-            value={endDate}
-            onChange={(event, date) => { setDate(setEndDate, event, date); }}
-            mode="datetime"
-            accentColor={colors.appForeground}
-            themeVariant="dark"
-            minimumDate={startDate}
-            style={{ paddingHorizontal: 20 }} // workaround https://github.com/react-native-datetimepicker/datetimepicker/issues/881
-            onTouchEnd={() => { Keyboard.dismiss(); }}
-          />
+          {Platform.OS === 'ios' ? (
+            <DateTimePicker
+              value={endDate}
+              onChange={(event, date) => { setDate(setEndDate, event, date); }}
+              mode="datetime"
+              accentColor={colors.appForeground}
+              themeVariant="dark"
+              minimumDate={startDate}
+              style={{ paddingHorizontal: 20 }} // workaround https://github.com/react-native-datetimepicker/datetimepicker/issues/881
+              onTouchEnd={() => { Keyboard.dismiss(); }}
+            />
+          ) : (
+            <TouchableOpacity onPress={() => openDatePickerAndroid(setEndDate, endDate)}>
+              <Text className="text-appForeground underline">{endDate.toLocaleString()}</Text>
+            </TouchableOpacity>
+          )}
         </View>
+
         <View className="flex-row items-center justify-between px-4 mb-3">
           <Text className="text-appPrimary font-semibold text-lg mr-3">Location:</Text>
           <View className="flex-1">

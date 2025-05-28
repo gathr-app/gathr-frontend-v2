@@ -62,6 +62,10 @@ const config: ExpoConfig = {
     package: IS_DEV ? "com.marchforth.gathrappdev" : "com.marchforth.gathrapp",
     googleServicesFile: IS_DEV ? "./serviceInfo/google-services-dev.json" : "./serviceInfo/google-services.json"
   },
+  androidStatusBar: {
+    backgroundColor: "#0D151F",
+    barStyle: "light-content"
+  },
   plugins: [
     "expo-router",
     "@react-native-firebase/app",
