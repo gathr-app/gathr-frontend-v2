@@ -66,7 +66,7 @@ const Create = () => {
         </> :
         <>
           <FixedSafeAreaView className="z-10 bg-appBackground2" disableBottomSafeArea>
-            <View className="flex-row items-center justify-center px-3 w-screen pb-3">
+            <View className="flex-row items-center justify-center px-3 w-screen pb-3 mt-1">
               {user.igPictureUrl &&
                 <Image className="rounded-full mr-4" source={{ uri: user.igPictureUrl }} style={{width: 60, height: 60}} />
               }

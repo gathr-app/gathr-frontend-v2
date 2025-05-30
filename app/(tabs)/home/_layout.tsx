@@ -6,7 +6,7 @@ const HomeLayout = () => {
   return <Stack screenOptions={{
     animation: navigationAnimation,
     gestureEnabled: !navigationDismissDisabled,
-    headerShown: false
+    headerShown: false,
   }} />
 }
 

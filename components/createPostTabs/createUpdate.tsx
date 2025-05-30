@@ -1,23 +1,82 @@
-import { View, Text, TextInput, ScrollView, Alert, Keyboard, Switch } from "react-native";
+import { View, Text, TextInput, ScrollView, Alert, Keyboard, Platform, TouchableOpacity } from "react-native";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Image } from "expo-image";
-import DateTimePicker, { DateTimePickerEvent } from "@react-native-community/datetimepicker";
+import DateTimePicker, { DateTimePickerEvent, DateTimePickerAndroid } from "@react-native-community/datetimepicker";
 import PossiblyDisabledButton from "../buttons/PossiblyDisabledButton";
 import { IgPostLoader } from "@/utils/api/instagram";
 import { TagsPill } from "../interestsPill";
 import { tags } from "@/utils/constants";
 import { useRouter } from "expo-router";
-import { AttendanceItem, IgGathrPostData } from "@/utils/interfaces";
+import { IgGathrPostData } from "@/utils/interfaces";
 import { useGlobalContext } from "@/app/_layout";
 import { GlobalData } from "@/utils/globalData";
 import { AttendanceCache } from "@/utils/cache";
 import { createOrUpdatePost } from "@/utils/api/feed";
 import * as Haptics from "expo-haptics";
 
+const formatDateTime = (date: Date | number) => {
+  const userTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const dateFormatter = new Intl.DateTimeFormat("en-US", {
+    timeZone: userTimeZone,
+    year: "numeric",
+    month: "long",
+    day: "numeric"
+  });
+  const timeFormatter = new Intl.DateTimeFormat("en-US", {
+    timeZone: userTimeZone,
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: true
+  });
+  return {
+    formattedDateStr: dateFormatter.format(date),
+    formattedTimeStr: timeFormatter.format(date)
+  };
+};
+
+const DateTimePickerView: React.FC<{
+  value: Date,
+  onChange: (event: DateTimePickerEvent, date: Date | undefined) => void,
+  minimumDate?: Date
+}> = ({ value, onChange, minimumDate }) => {
+  if (Platform.OS === "ios") {
+    return (
+      <DateTimePicker
+        value={value}
+        onChange={onChange}
+        mode="datetime"
+        accentColor={colors.appForeground}
+        themeVariant="dark"
+        style={{ paddingHorizontal: 20 }}  // workaround https://github.com/react-native-datetimepicker/datetimepicker/issues/881
+        onTouchEnd={() => { Keyboard.dismiss(); }}
+        minimumDate={minimumDate}
+      />
+    );
+  }
+  const { formattedDateStr, formattedTimeStr } = formatDateTime(value);
+  return (
+    <View className="flex-row gap-1">
+      <TouchableOpacity className="bg-appBackground2 rounded-lg px-2 py-1" onPress={() => DateTimePickerAndroid.open({
+        value: value,
+        mode: "date",
+        onChange: onChange,
+        minimumDate: minimumDate,
+      })}>
+        <Text className="text-appPrimary">{formattedDateStr}</Text>
+      </TouchableOpacity>
+      <TouchableOpacity className="bg-appBackground2 rounded-lg px-2 py-1" onPress={() => DateTimePickerAndroid.open({
+        value: value,
+        mode: "time",
+        onChange: onChange,
+      })}>
+        <Text className="text-appPrimary">{formattedTimeStr}</Text>
+      </TouchableOpacity>
+    </View>
+  );
+};
 
 const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
-
 const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean }> = ({ textInputsDisabled }) => {
 
   const now = useRef(new Date()).current;
@@ -35,19 +94,19 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean }> = ({ textInput
   const [updateMessage, setUpdateMessage] = useState("");
   const [startDate, setStartDate] = useState(gathrPostData?.startDate ? new Date(gathrPostData.startDate) : new Date());
   const [endDate, setEndDate] = useState(gathrPostData?.endDate ? new Date(gathrPostData.endDate) : new Date());
-  const [tagSelectionState, setTagSelectionState] = useState<boolean[]>((() => {
+  const [tagSelectionState, setTagSelectionState] = useState<boolean[]>(() => {
     if (gathrPostData?.tags) {
       const selectedTagSet = new Set(gathrPostData.tags);
       return tags.map((tag) => selectedTagSet.has(tag[0]));
     }
     return Array(tags.length).fill(false);
-  })());
+  });
 
   const isPostButtonDisabled = useMemo(() => eventTitle.trim().length === 0 || location.trim().length === 0, [eventTitle, location]);
   const isCreating = gathrPostData === null;
 
   useEffect(() => {
-    const minEndDate = new Date(startDate.getTime() + 15 * 60 * 1000)
+    const minEndDate = new Date(startDate.getTime() + 15 * 60 * 1000);
     if (endDate < minEndDate) {
       setEndDate(minEndDate);
     }
@@ -58,7 +117,7 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean }> = ({ textInput
       setDateState(date);
     }
   };
-
+  
   return (
     <>
       <ScrollView showsVerticalScrollIndicator={false}>
@@ -73,7 +132,7 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean }> = ({ textInput
           <View className="flex-1">
             <Text className="text-appPrimary text-xl font-bold my-1">Event Title:</Text>
             <TextInput
-              className="bg-appBackground2 rounded text-appPrimary justify-center p-2"
+              className="bg-appBackground2 rounded text-appPrimary justify-center px-2 py-2 android:py-1"
               placeholder="GBM #1"
               value={eventTitle}
               onChangeText={setEventTitle}
@@ -83,36 +142,28 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean }> = ({ textInput
             />
           </View>
         </View>
+        
         <View className="flex-row items-center justify-between px-4 mb-2">
           <Text className="text-appPrimary font-semibold text-lg">Start Date:</Text>
-          <DateTimePicker
+          <DateTimePickerView
             value={startDate}
             onChange={(event, date) => { setDate(setStartDate, event, date); }}
-            mode="datetime"
-            accentColor={colors.appForeground}
-            themeVariant="dark"
-            //minimumDate={now}
-            onTouchStart={() => { Keyboard.dismiss(); }}
           />
         </View>
         <View className="flex-row items-center justify-between px-4 mb-4">
           <Text className="text-appPrimary font-semibold text-lg">End Date:</Text>
-          <DateTimePicker
+          <DateTimePickerView
             value={endDate}
             onChange={(event, date) => { setDate(setEndDate, event, date); }}
-            mode="datetime"
-            accentColor={colors.appForeground}
-            themeVariant="dark"
             minimumDate={startDate}
-            style={{ paddingHorizontal: 20 }} // workaround https://github.com/react-native-datetimepicker/datetimepicker/issues/881
-            onTouchEnd={() => { Keyboard.dismiss(); }}
           />
         </View>
+
         <View className="flex-row items-center justify-between px-4 mb-3">
           <Text className="text-appPrimary font-semibold text-lg mr-3">Location:</Text>
           <View className="flex-1">
             <TextInput
-              className="bg-appBackground2 rounded text-appPrimary justify-center p-2"
+              className="bg-appBackground2 rounded text-appPrimary justify-center px-2 py-2 android:py-1"
               placeholder="Reitz G123"
               value={location}
               onChangeText={setLocation}
@@ -140,7 +191,7 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean }> = ({ textInput
             <Text className="text-appPrimary font-semibold text-lg mb-1">Update Message:</Text>
             <TextInput
               multiline
-              className="bg-appBackground2 rounded text-appPrimary justify-center p-2 h-24"
+              className="bg-appBackground2 rounded text-appPrimary justify-center px-2 py-2 android:py-1 h-24"
               placeholder="Event postponed to tomorrow..."
               value={updateMessage}
               onChangeText={setUpdateMessage}

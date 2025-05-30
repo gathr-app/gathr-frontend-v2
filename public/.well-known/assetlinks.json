@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.marchforth.gathrapp",
+      "sha256_cert_fingerprints": [
+        "6C:FB:53:F9:67:48:F4:BC:C9:CD:0B:6E:FE:A6:97:AD:67:B3:C9:67:DF:87:E1:F9:CF:26:F8:E3:83:BD:86:8A"
+      ]
+    }
+  }
+]
