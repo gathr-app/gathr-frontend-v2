@@ -56,7 +56,7 @@ const config: ExpoConfig = {
       ],
     
     adaptiveIcon: {
-      foregroundImage: "./assets/app-icon-temp.png",
+      foregroundImage: "./assets/app-icon-android.png",
       backgroundColor: "#ffffff"
     },
     package: IS_DEV ? "com.marchforth.gathrappdev" : "com.marchforth.gathrapp",
