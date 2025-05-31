@@ -198,7 +198,7 @@ const HomeView: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHo
 
   return (
     <>
-    {/* HEADER */}
+      {/* HEADER */}
       <FixedSafeAreaView className="bg-appBackground2 z-10" disableBottomSafeArea>
         {/* ORGANIZATION FILTER NOT ON ROOT HOME VIEW */}
         {filterTypeState === "_org" && !isHomePage ?
@@ -288,7 +288,7 @@ const HomeView: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHo
                 }))}
                 onPress={((e) => {
                   Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-                  if (e.nativeEvent.indexPath.length > 1) { // in sub-menu, so "_interest" or "Your Interests"
+                  if (e.nativeEvent.indexPath?.length > 1) { // in sub-menu, so "_interest" or "Your Interests" (contrary to docstring the indexPath is undefined on Android so do not remove the nullish check)
                     if (e.nativeEvent.name === "All") { // all interests, so "Your Interest" filter
                       if (filterTypeState === "Your Interests") return;
                       setFilterTypeState("Your Interests");
@@ -311,8 +311,8 @@ const HomeView: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHo
               >
                 {(filterTypeState === "All" || filterTypeState === "Events Today") ?
                   <Text className="text-appPrimary font-MABlackItalic text-3xl">Gathr</Text> : filterTypeState === "_interest" ?
-                  <Text className="text-appPrimary text-xl font-extrabold">{filterKeyState}</Text> :
-                  <Text className="text-appPrimary text-xl font-extrabold">{filterTypeState}</Text>
+                    <Text className="text-appPrimary text-xl font-extrabold">{filterKeyState}</Text> :
+                    <Text className="text-appPrimary text-xl font-extrabold">{filterTypeState}</Text>
                 }
                 <MaterialIcons
                   color={colors.appPrimary}

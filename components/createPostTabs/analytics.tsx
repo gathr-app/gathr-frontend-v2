@@ -39,7 +39,6 @@ const Analytics: React.FC<{ gathrPostData: GathrPostData, attendanceItem: Attend
 
   const runAttendanceUpdate = async () => {
     if (attendanceItem === null) return;
-    console.log("Attendance item", attendanceItem);
     const attendanceHandler = FormResponseHandler.getHandlerFromAttendanceCache(attendanceItem);
     setAttendanceList(null);
     await attendanceHandler.refreshIfNeeded()

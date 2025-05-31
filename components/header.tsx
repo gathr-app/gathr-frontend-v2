@@ -1,4 +1,4 @@
-import { View, Text, TouchableOpacity } from "react-native";
+import { View, Text, TouchableOpacity, Platform } from "react-native";
 import React from "react";
 import { FixedSafeAreaView } from "./fixedSafeAreaView";
 import { useRouter } from "expo-router";
@@ -22,9 +22,9 @@ export const BasicHeader: React.FC<{ headerName: string }> = ({ headerName }) =>
 export const DismissHeader: React.FC<{ headerName: string, destination?: string }> = ({ headerName, destination }) => {
 
   const router = useRouter();
-  const { navigationDismissDisabled } = useGlobalContext()
+  const { navigationDismissDisabled } = useGlobalContext();
 
-  return (
+  const headerContent = (
     <View className="relative bg-appBackground2 items-center justify-center p-4 mb-2">
       <Text className="text-appPrimary font-bold">{headerName}</Text>
       <TouchableOpacity
@@ -45,5 +45,11 @@ export const DismissHeader: React.FC<{ headerName: string, destination?: string 
         />
       </TouchableOpacity>
     </View>
+  );
+
+  return Platform.OS === "ios" ? headerContent : (
+    <FixedSafeAreaView className="bg-appBackground2" disableBottomSafeArea>
+      {headerContent}
+    </FixedSafeAreaView>
   )
 };

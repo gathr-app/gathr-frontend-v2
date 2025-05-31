@@ -7,7 +7,7 @@ const SettingsLayout = () => {
     <Stack screenOptions={{
       animation: navigationAnimation,
       gestureEnabled: !navigationDismissDisabled,
-      headerShown: false
+      headerShown: false,
     }}/>
   );
 }

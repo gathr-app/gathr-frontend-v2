@@ -3,6 +3,7 @@ import { AttendanceStatus } from "./interfaces";
 
 export const PROJECT_DETAILS = {
   projectId: getApp().options.projectId,
+  storageBucket: getApp().options.projectId === "gathr-v2-test" ? "gathr-v2-test.firebasestorage.app" : "gathr-v2-3afca.appspot.com",
 };
 
 export const instagram = {
@@ -16,10 +17,6 @@ export const instagram = {
 //   TENANT_ID: "organizations",
 //   CLIENT_ID: "5fa04e46-5c9d-4b98-81c2-c467f81729a6",
 // };
-
-export const INVITE_SENDER_ADDRESS = {
-  address: "gathr-events@proxiedmail.com",
-};
 
 export const majors = [
   "Accounting",

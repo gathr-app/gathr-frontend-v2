@@ -26,7 +26,7 @@ const SettingsItem: React.FC<{ text: string; icon: string, onPress: () => void, 
     <TouchableOpacity onPress={onPress}>
       <View className="flex-row items-center px-5 py-4">
         {icon === "instagram" ?
-          <Image className="mr-2" style={{width: 20, height: 20}} source={require("@/assets/instagram.png")} /> :
+          <Image className="mr-2" style={{ width: 20, height: 20 }} source={require("@/assets/instagram.png")} /> :
           <MaterialIcons className="mr-2" size={20} name={icon as any} color={isDanger ? colors.appDanger : colors.appPrimary} />
         }
         <Text className={`font-semibold mr-auto ${isDanger ? "text-appDanger" : "text-appPrimary"}`}>{text}</Text>
@@ -61,7 +61,8 @@ const SettingsToggleItem: React.FC<{ text: string; description?: string; icon: s
             setIsDisabled(true);
             onPress().then(() => { setIsDisabled(false); })
           }}
-          trackColor={{true: colors.appForeground, false: colors.appBackground2}}
+          trackColor={{ true: colors.appForeground, false: colors.appBackground2 }}
+          thumbColor={colors.appPrimary}
         />
       </View>
       {description &&
@@ -72,7 +73,7 @@ const SettingsToggleItem: React.FC<{ text: string; description?: string; icon: s
   )
 };
 
-const SettingsDropDownItem: React.FC<{ prefKey: string; options: [string, string][]; title: string; icon: string; description: string; defaultIdx?: number }> = ({ prefKey, options, title, icon, description, defaultIdx=0 }) => {
+const SettingsDropDownItem: React.FC<{ prefKey: string; options: [string, string][]; title: string; icon: string; description: string; defaultIdx?: number }> = ({ prefKey, options, title, icon, description, defaultIdx = 0 }) => {
   const [idx, setIdx] = useState(defaultIdx);
   useEffect(() => {
     AsyncStorage.getItem(prefKey, (_, pref) => {
@@ -153,15 +154,17 @@ const Settings = () => {
       "This action is irreversible. Are you sure you want to delete your account?",
       [
         { text: "Cancel", style: "cancel" },
-        { text: "Delete", style: "destructive", onPress: () => {
-          setIsDeleteScreenBlockShown(true);
-          setNavigationDismissDisabled(true);
-          deleteUser().then(() => {
-            setIsDeleteScreenBlockShown(false);
-            setNavigationDismissDisabled(false);
-            auth().signOut();
-          });
-        } },
+        {
+          text: "Delete", style: "destructive", onPress: () => {
+            setIsDeleteScreenBlockShown(true);
+            setNavigationDismissDisabled(true);
+            deleteUser().then(() => {
+              setIsDeleteScreenBlockShown(false);
+              setNavigationDismissDisabled(false);
+              auth().signOut();
+            });
+          }
+        },
       ],
       { cancelable: true }
     );
@@ -257,7 +260,7 @@ const Settings = () => {
                   onPress={async () => {
                     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Rigid);
                     setIsIgCreateNotifEnabled((curr) => !curr);
-                    const isSuccess = await updateOrg({createPostNotifs: !isIgCreateNotifEnabled});
+                    const isSuccess = await updateOrg({ createPostNotifs: !isIgCreateNotifEnabled });
                     if (!isSuccess) {
                       setIsIgCreateNotifEnabled((curr) => !curr);
                     } else {
@@ -289,7 +292,7 @@ const Settings = () => {
               });
             }}
           >
-            <SettingsItem text="Talk to a Founder" icon="call" onPress={() => {}} isNotNavigator />
+            <SettingsItem text="Talk to a Founder" icon="call" onPress={() => { }} isNotNavigator />
           </ContextMenu>
           <SettingsItem text="Report a Bug" icon="bug-report" onPress={() => {
             MetadataHandler.getMetadataItem("reportBug").then((reportBug) => {

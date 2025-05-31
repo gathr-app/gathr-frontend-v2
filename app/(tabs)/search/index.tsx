@@ -1,4 +1,4 @@
-import { View, Text, FlatList, TouchableOpacity, BackHandler, TextInput, Keyboard, Pressable } from "react-native";
+import { View, Text, FlatList, TouchableOpacity, BackHandler, TextInput, Keyboard } from "react-native";
 import React, { useState, useRef, useEffect } from "react";
 import { MaterialIcons } from "@expo/vector-icons";
 import { Image } from "expo-image";
@@ -142,7 +142,7 @@ const SearchFocused: React.FC<{ isFocused: boolean, setIsFocused: React.Dispatch
         </View>
         {searchQuery && searchResults && searchResults.length > 0 ? (
           <FlatList
-            onScroll={() => { Keyboard.dismiss(); }}      
+            onScroll={() => { Keyboard.dismiss(); }}
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
             data={searchResults}
