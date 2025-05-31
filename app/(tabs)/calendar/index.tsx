@@ -12,6 +12,7 @@ import Animated, {
 
 import { useGlobalContext } from "@/app/_layout";
 import { FixedSafeAreaView } from "@/components/fixedSafeAreaView";
+import AppStatusBar from "@/components/StatusBar";
 import { Spinner } from "@/components/progress";
 import { UpcomingEventPostLoader } from "@/utils/api/feed";
 import { addEvent } from "@/utils/api/user";
@@ -98,6 +99,7 @@ const Calendar = () => {
 
   return (
     <View className="bg-appBackground flex-1">{/* Header */}
+      <AppStatusBar style="light" backgroundColor={colors.appBackground2} />
       <FixedSafeAreaView className="bg-appBackground2" disableBottomSafeArea>
         <View className="flex-row items-center h-12 px-4 w-screen">
           <Text className="text-appPrimary text-3xl font-bold mr-auto">My Events</Text>

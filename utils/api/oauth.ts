@@ -31,7 +31,7 @@ export const handleInstagramOauth = async (): Promise<InstagramOAuthResponse | n
 
       if (browserResult.type === "cancel" || browserResult.type === "dismiss") return null;
 
-      return await new Promise<InstagramOAuthResponse | null>((resolve) => {
+      return await new Promise<InstagramOAuthResponse | null>((resolve, reject) => {
         const subscription = Linking.addEventListener("url", async ({ url }) => {
           subscription.remove();
           const response = await processInstagramRedirect(url);
@@ -40,12 +40,11 @@ export const handleInstagramOauth = async (): Promise<InstagramOAuthResponse | n
 
         setTimeout(() => {
           subscription.remove();
-          resolve(null);
+          reject(new Error("Instagram sign-in timed out"));
         }, 240000);
       });
     }
   } catch (error) {
-    console.error("Error in Instagram OAuth:", error);
     handleError(error);
     return null;
   } finally {
@@ -75,7 +74,6 @@ const processInstagramRedirect = async (url: string): Promise<InstagramOAuthResp
 };
 
 const exchangeCodeForToken = async (code: string): Promise<InstagramOAuthResponse | null> => {
-  try {
     const functions = getFunctions();
     const exchangeTokenFunc = httpsCallable(functions, "instagramExchangeToken");
     const tokenResult = await exchangeTokenFunc({ code });
@@ -86,11 +84,4 @@ const exchangeCodeForToken = async (code: string): Promise<InstagramOAuthRespons
     }
 
     return tokenObj;
-  } catch (error) {
-    console.error("Error exchanging token:", error);
-    handleError(error);
-    return null;
-  } finally {
-    WebBrowser.dismissBrowser();
-  }
 };

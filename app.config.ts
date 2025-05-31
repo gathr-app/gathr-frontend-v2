@@ -55,11 +55,9 @@ const config: ExpoConfig = {
           "DEFAULT"
         ]
       }
-      ],
-    
+    ],
     adaptiveIcon: {
-      foregroundImage: "./assets/app-icon-temp.png",
-      backgroundColor: "#ffffff"
+      foregroundImage: "./assets/app-icon-android.png",
     },
     package: IS_DEV ? "com.marchforth.gathrappdev" : "com.marchforth.gathrapp",
     googleServicesFile: IS_DEV ? "./serviceInfo/google-services-dev.json" : "./serviceInfo/google-services.json"
