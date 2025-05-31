@@ -10,7 +10,6 @@ import { MaterialIcons } from "@expo/vector-icons";
 import { Image } from "expo-image";
 
 import { FixedSafeAreaView } from "@/components/fixedSafeAreaView";
-import AppStatusBar from "@/components/StatusBar";
 import { MetadataHandler } from "@/utils/api/metadata";
 import { updateOrg } from "@/utils/api/org";
 import { deleteUser } from "@/utils/api/user";
@@ -24,7 +23,6 @@ const { colors } = tailwindConfig.theme.extend;
 // isNotNavigator hides the faint right caret symbol (meaning that its an option that does not take you to another view on the stack)
 const SettingsItem: React.FC<{ text: string; icon: string, onPress: () => void, isDanger?: boolean, isNotNavigator?: boolean }> = ({ text, icon, onPress, isDanger = false, isNotNavigator = false }) => (
   <View>
-    <AppStatusBar style="light" backgroundColor={colors.appBackground2} />
     <TouchableOpacity onPress={onPress}>
       <View className="flex-row items-center px-5 py-4">
         {icon === "instagram" ?

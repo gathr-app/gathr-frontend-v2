@@ -17,7 +17,6 @@ import { unlinkInstagram } from "@/utils/api/instagram";
 import { IgGathrPostData } from "@/utils/interfaces";
 import { setUserFromAuthUser } from "@/utils/user";
 import SemesterSummary from "@/components/createTabs/semesterSummary";
-import AppStatusBar from "@/components/StatusBar";
 
 const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
@@ -37,7 +36,6 @@ const Create = () => {
 
   return (
     <View className="bg-appBackground flex-1">
-    <AppStatusBar style="light" backgroundColor= {colors.appBackground2} />
       {igLogoutLoading ?
         <>
           <BasicHeader headerName="Create Post" />

@@ -2,7 +2,6 @@ import React, { useEffect } from "react";
 import { Tabs, usePathname } from "expo-router";
 import * as Haptics from "expo-haptics";
 import { Platform } from "react-native";
-import { DarkTheme, ThemeProvider } from "@react-navigation/native";
 
 import { TabIcon } from "@/components/tabs";
 import { useGlobalContext } from "../_layout";
@@ -50,61 +49,53 @@ const TabLayout = () => {
   }, [pathname]);
 
   return (
-    <ThemeProvider value = {{
-      ...DarkTheme,
-      colors: {
-        ...DarkTheme.colors,
-        background: colors.appBackground,
-      }
-    }}>
-      <Tabs
-        screenOptions={{
-          tabBarActiveTintColor: colors.appPrimary,
-          tabBarInactiveTintColor: colors.appSecondary,
-          tabBarShowLabel: false,
-          tabBarStyle: {
-            paddingTop: 5,
-            backgroundColor: colors.appBackground2,
-            borderTopWidth: 0,
-            height: Platform.OS === "android" ? 50 : 80,
-          },
-          tabBarIconStyle: {
-            width: "100%"
-          },
-        }}
-        screenListeners={{
-          tabPress: () => { Haptics.selectionAsync(); }
-        }}
-      >
-        {tabs.map(([tab, iconName, tabName], idx) => {
-          const capitalizedTab = tabName.charAt(0).toUpperCase() + tabName.slice(1);
-          return (
-            <Tabs.Screen
-              key={idx}
-              name={tab}
-              options={{
-                headerShown: false,
-                title: capitalizedTab,
-                href: tab === "create" && isCreateOptionHidden ? null : undefined,
-                tabBarIcon: ({ color }) => (
-                  <TabIcon
-                    iconName={iconName}
-                    color={color}
-                  />
-                ),
-              }}
-              listeners={{
-                tabPress: (e) => {
-                  if (navigationDismissDisabled) {
-                    e.preventDefault();
-                  }
+    <Tabs
+      screenOptions={{
+        tabBarActiveTintColor: colors.appPrimary,
+        tabBarInactiveTintColor: colors.appSecondary,
+        tabBarShowLabel: false,
+        tabBarStyle: {
+          paddingTop: 5,
+          backgroundColor: colors.appBackground2,
+          borderTopWidth: 0,
+          height: Platform.OS === "android" ? 50 : 80,
+        },
+        tabBarIconStyle: {
+          width: "100%"
+        },
+      }}
+      screenListeners={{
+        tabPress: () => { Haptics.selectionAsync(); }
+      }}
+    >
+      {tabs.map(([tab, iconName, tabName], idx) => {
+        const capitalizedTab = tabName.charAt(0).toUpperCase() + tabName.slice(1);
+        return (
+          <Tabs.Screen
+            key={idx}
+            name={tab}
+            options={{
+              headerShown: false,
+              title: capitalizedTab,
+              href: tab === "create" && isCreateOptionHidden ? null : undefined,
+              tabBarIcon: ({ color }) => (
+                <TabIcon
+                  iconName={iconName}
+                  color={color}
+                />
+              ),
+            }}
+            listeners={{
+              tabPress: (e) => {
+                if (navigationDismissDisabled) {
+                  e.preventDefault();
                 }
-              }}
-            />
-          )
-        })}
-      </Tabs>
-    </ThemeProvider>
+              }
+            }}
+          />
+        )
+      })}
+    </Tabs>
   );
 };
 

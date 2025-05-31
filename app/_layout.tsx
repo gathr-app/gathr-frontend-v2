@@ -4,11 +4,14 @@ import messaging, { FirebaseMessagingTypes } from "@react-native-firebase/messag
 import "expo-dev-client";
 import * as Haptics from "expo-haptics";
 import * as Linking from "expo-linking";
-import { Redirect, Stack, useGlobalSearchParams, usePathname, useRouter } from "expo-router";
+import { Stack, useGlobalSearchParams, useRouter } from "expo-router";
 import React, { createContext, useContext, useEffect, useRef, useState } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
-import { Notifier, NotifierComponents, NotifierRoot, shakingConfigs } from "react-native-notifier";
+import { Notifier, NotifierComponents, NotifierRoot } from "react-native-notifier";
 import { StackAnimationTypes } from "react-native-screens";
+import { StatusBar } from "expo-status-bar";
+import { DarkTheme, ThemeProvider } from "@react-navigation/native";
+import { setBackgroundColorAsync } from "expo-system-ui";
 
 import { goToBasePost, UpcomingEventPostLoader } from "@/utils/api/feed";
 import { JoinedOrgLoader } from "@/utils/api/org";
@@ -109,6 +112,8 @@ const handlePushBackgroundOperation = async (message: FirebaseMessagingTypes.Rem
 messaging().setBackgroundMessageHandler(async (message) => {
   await handlePushBackgroundOperation(message);
 });
+
+setBackgroundColorAsync("transparent"); // workaround for expo router white flicker on transition with presentation: modal on android
 
 global.Buffer = require("buffer").Buffer;
 
@@ -311,42 +316,52 @@ const RootLayout: React.FC = () => {
   }, []);
 
   return (
-    <GestureHandlerRootView>{/* React Native Gesture Handler */}
-      <GlobalContext.Provider
-        value={{
-          isLoggedIn,
-          setIsLoggedIn,
-          user,
-          setUser,
-          navigationAnimation,
-          setNavigationAnimation,
-          navigationDismissDisabled,
-          setNavigationDismissDisabled,
-          isCreateOptionHidden,
-          setIsCreateOptionHidden,
-          appStates,
-        }}
-      >{/* Global access to important values and state */}
-        <Stack screenOptions={{
-          headerShown: false,
-          animation: navigationAnimation,
-          gestureEnabled: !navigationDismissDisabled,
-        }}>
-          <Stack.Screen
-            name="(modals)/createPostFromIg"
-            options={{ presentation: "modal" }}
-            listeners={({ navigation }) => ({ blur: () => navigation.goBack() })}
-          />{/* Orgs create post */}
-          <Stack.Screen name="(onboarding)/orgOnboarding" options={{
-            presentation: "modal",
-            gestureEnabled: false
-          }} />{/* Orgs onboard screen */}
-          <Stack.Screen name="(modals)/viewMemberList" options={{ presentation: "modal" }} />
-          <Stack.Screen name="(modals)/summaryIndividual" options={{ presentation: "modal" }} />
-        </Stack>
-        <NotifierRoot duplicateBehavior="proceed" useRNScreensOverlay />
-      </GlobalContext.Provider>
-    </GestureHandlerRootView>
+    <>
+      <StatusBar translucent />
+      <ThemeProvider value = {{
+        ...DarkTheme,
+        colors: {
+          ...DarkTheme.colors,
+          background: colors.appBackground,
+        }
+      }}>
+      <GestureHandlerRootView>{/* React Native Gesture Handler */}
+        <GlobalContext.Provider
+          value={{
+            isLoggedIn,
+            setIsLoggedIn,
+            user,
+            setUser,
+            navigationAnimation,
+            setNavigationAnimation,
+            navigationDismissDisabled,
+            setNavigationDismissDisabled,
+            isCreateOptionHidden,
+            setIsCreateOptionHidden,
+            appStates,
+          }}
+        >{/* Global access to important values and state */}
+          <Stack screenOptions={{
+            headerShown: false,
+            animation: navigationAnimation,
+            gestureEnabled: !navigationDismissDisabled,
+          }}>
+            <Stack.Screen
+              name="(modals)/createPostFromIg"
+              listeners={({ navigation }) => ({ blur: () => navigation.goBack() })}
+            />{/* Orgs create post */}
+            <Stack.Screen name="(onboarding)/orgOnboarding" options={{
+              presentation: "modal",
+              gestureEnabled: false
+            }} />{/* Orgs onboard screen */}
+            <Stack.Screen name="(modals)/viewMemberList" options={{ presentation: "modal" }} />
+            <Stack.Screen name="(modals)/summaryIndividual" options={{ presentation: "modal" }} />
+          </Stack>
+          <NotifierRoot duplicateBehavior="proceed" useRNScreensOverlay />
+        </GlobalContext.Provider>
+      </GestureHandlerRootView>
+      </ThemeProvider>
+    </>
   );
 }
 

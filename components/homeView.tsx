@@ -10,7 +10,6 @@ import { FlatList } from "react-native-gesture-handler";
 import * as Haptics from "expo-haptics";
 
 import { FixedSafeAreaView } from "@/components/fixedSafeAreaView";
-import AppStatusBar from "@/components/StatusBar";
 import BasePost from "@/components/post/basePost";
 import { BasePostExternalProps, FeedFilterChoice, OrgProps, ZoomImageProps } from "@/utils/interfaces";
 import { GathrPostLoader } from "@/utils/api/feed";
@@ -201,8 +200,6 @@ const HomeView: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHo
     <>
       {/* HEADER */}
       <FixedSafeAreaView className="bg-appBackground2 z-10" disableBottomSafeArea>
-        <AppStatusBar style="light" backgroundColor={colors.appBackground2} />
-
         {/* ORGANIZATION FILTER NOT ON ROOT HOME VIEW */}
         {filterTypeState === "_org" && !isHomePage ?
           <View>
@@ -291,7 +288,7 @@ const HomeView: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHo
                 }))}
                 onPress={((e) => {
                   Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-                  if (e.nativeEvent.indexPath.length > 1) { // in sub-menu, so "_interest" or "Your Interests"
+                  if (e.nativeEvent.indexPath?.length > 1) { // in sub-menu, so "_interest" or "Your Interests" (contrary to docstring the indexPath is undefined on Android so do not remove the nullish check)
                     if (e.nativeEvent.name === "All") { // all interests, so "Your Interest" filter
                       if (filterTypeState === "Your Interests") return;
                       setFilterTypeState("Your Interests");
