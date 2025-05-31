@@ -1,5 +1,7 @@
 import { ExpoConfig } from "expo/config";
-
+import tailwindConfig from "./tailwind.config";
+// @ts-ignore
+const { colors } = tailwindConfig.theme.extend;
 const IS_DEV = process.env.APP_VARIANT === "dev";
 
 const config: ExpoConfig = {
@@ -62,10 +64,6 @@ const config: ExpoConfig = {
     package: IS_DEV ? "com.marchforth.gathrappdev" : "com.marchforth.gathrapp",
     googleServicesFile: IS_DEV ? "./serviceInfo/google-services-dev.json" : "./serviceInfo/google-services.json"
   },
-  androidStatusBar: {
-    backgroundColor: "#0D151F",
-    barStyle: "light-content"
-  },
   plugins: [
     "expo-router",
     "@react-native-firebase/app",
@@ -74,17 +72,44 @@ const config: ExpoConfig = {
     [
       "expo-build-properties",
       {
-        "ios": {
-          "useFrameworks": "static"
+        ios: {
+          useFrameworks: "static"
         }
       }
     ],
     [
       "expo-splash-screen",
       {
-        "image": "./assets/splash.png",
-        "backgroundColor": "#0D151F",
-        "imageWidth": 113
+        image: "./assets/splash.png",
+        backgroundColor: colors.appBackground,
+        imageWidth: 113
+      }
+    ],
+    [
+      "@react-native-community/datetimepicker",
+      {
+        android: {
+          datePicker: {
+            colorAccent: {
+              light: colors.appForeground,
+              dark: colors.appForeground,
+            },
+            colorControlActivated: {
+              light: colors.appForeground,
+              dark: colors.appForeground,
+            }
+          },
+          timePicker: {
+            headerBackground: {
+              light: colors.appForeground,
+              dark: colors.appForeground,
+            },
+            numbersSelectorColor: {
+              light: colors.appForeground,
+              dark: colors.appForeground,
+            }
+          }
+        }
       }
     ],
     "expo-secure-store",

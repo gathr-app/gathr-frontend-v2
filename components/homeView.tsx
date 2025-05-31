@@ -10,6 +10,7 @@ import { FlatList } from "react-native-gesture-handler";
 import * as Haptics from "expo-haptics";
 
 import { FixedSafeAreaView } from "@/components/fixedSafeAreaView";
+import AppStatusBar from "@/components/StatusBar";
 import BasePost from "@/components/post/basePost";
 import { BasePostExternalProps, FeedFilterChoice, OrgProps, ZoomImageProps } from "@/utils/interfaces";
 import { GathrPostLoader } from "@/utils/api/feed";
@@ -198,8 +199,10 @@ const HomeView: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHo
 
   return (
     <>
-    {/* HEADER */}
+      {/* HEADER */}
       <FixedSafeAreaView className="bg-appBackground2 z-10" disableBottomSafeArea>
+        <AppStatusBar style="light" backgroundColor={colors.appBackground2} />
+
         {/* ORGANIZATION FILTER NOT ON ROOT HOME VIEW */}
         {filterTypeState === "_org" && !isHomePage ?
           <View>
@@ -311,8 +314,8 @@ const HomeView: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHo
               >
                 {(filterTypeState === "All" || filterTypeState === "Events Today") ?
                   <Text className="text-appPrimary font-MABlackItalic text-3xl">Gathr</Text> : filterTypeState === "_interest" ?
-                  <Text className="text-appPrimary text-xl font-extrabold">{filterKeyState}</Text> :
-                  <Text className="text-appPrimary text-xl font-extrabold">{filterTypeState}</Text>
+                    <Text className="text-appPrimary text-xl font-extrabold">{filterKeyState}</Text> :
+                    <Text className="text-appPrimary text-xl font-extrabold">{filterTypeState}</Text>
                 }
                 <MaterialIcons
                   color={colors.appPrimary}

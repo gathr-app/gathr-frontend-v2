@@ -1,4 +1,4 @@
-import { View, Text, FlatList, TouchableOpacity, BackHandler, TextInput, Keyboard} from "react-native";
+import { View, Text, FlatList, TouchableOpacity, BackHandler, TextInput, Keyboard } from "react-native";
 import React, { useState, useRef, useEffect } from "react";
 import { MaterialIcons } from "@expo/vector-icons";
 import { Image } from "expo-image";
@@ -7,6 +7,7 @@ import { displayCategories } from "@/utils/constants";
 import { useRouter } from "expo-router";
 
 import { FixedSafeAreaView } from "@/components/fixedSafeAreaView";
+import AppStatusBar from "@/components/StatusBar";
 import { getCategoryImage } from "@/utils/helpers";
 import { SearchManager } from "@/utils/api/search";
 import { IgProfileCacheItem } from "@/utils/interfaces";
@@ -32,6 +33,7 @@ const SearchRoot: React.FC<{ onSearchPress: () => void }> = ({ onSearchPress }) 
   const router = useRouter();
   return (
     <FixedSafeAreaView disableBottomSafeArea className="flex-1 relative items-left justify-center bg-appBackground">
+      <AppStatusBar style="light" backgroundColor={colors.appBackground2} />
       <>
         <Text className="ml-2 mt-2 font-bold text-3xl text-appPrimary">Search</Text>
         <View className="flex-1">
@@ -142,7 +144,7 @@ const SearchFocused: React.FC<{ isFocused: boolean, setIsFocused: React.Dispatch
         </View>
         {searchQuery && searchResults && searchResults.length > 0 ? (
           <FlatList
-            onScroll={() => { Keyboard.dismiss(); }}      
+            onScroll={() => { Keyboard.dismiss(); }}
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
             data={searchResults}

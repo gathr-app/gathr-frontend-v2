@@ -39,7 +39,7 @@ const GoogleSignIn: React.FC<{ textIdx: number | null }> = ({ textIdx }) => {
       } else {
         GoogleSignin.configure({
           hostedDomain: domains[textIdx!],
-          webClientId: "4680074343-bktueod0dij0j520at9k2ho8hkde3q9l.apps.googleusercontent.com"
+          webClientId: "505858820465-b152etrn1eakjb6o30def5rtvugj7m2n.apps.googleusercontent.com"
         });
         await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
         const userInfo = await GoogleSignin.signIn();
