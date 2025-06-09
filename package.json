@@ -58,7 +58,8 @@
     "react-native-screens": "~4.4.0",
     "react-native-zoom-toolkit": "^4.0.2",
     "typescript": "^5.7.2",
-    "expo-system-ui": "~4.0.9"
+    "expo-system-ui": "~4.0.9",
+    "expo-navigation-bar": "~4.0.9"
   },
   "devDependencies": {
     "@babel/core": "^7.24.3",

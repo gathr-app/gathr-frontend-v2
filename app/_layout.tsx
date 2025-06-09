@@ -12,6 +12,7 @@ import { StackAnimationTypes } from "react-native-screens";
 import { StatusBar } from "expo-status-bar";
 import { DarkTheme, ThemeProvider } from "@react-navigation/native";
 import { setBackgroundColorAsync } from "expo-system-ui";
+import * as NavigationBar from 'expo-navigation-bar';
 
 import { goToBasePost, UpcomingEventPostLoader } from "@/utils/api/feed";
 import { JoinedOrgLoader } from "@/utils/api/org";
@@ -118,6 +119,8 @@ setBackgroundColorAsync("transparent"); // workaround for expo router white flic
 global.Buffer = require("buffer").Buffer;
 
 const RootLayout: React.FC = () => {
+
+  NavigationBar.setBackgroundColorAsync(colors.appBackground2); // sets navigation bar color on android
 
   const router = useRouter();
   const globalSearchParams = useGlobalSearchParams();
