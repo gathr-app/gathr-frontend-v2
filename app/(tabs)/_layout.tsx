@@ -1,7 +1,7 @@
 import React, { useEffect } from "react";
 import { Tabs, usePathname } from "expo-router";
 import * as Haptics from "expo-haptics";
-import { Platform } from "react-native";
+import { Platform, DeviceEventEmitter } from "react-native";
 
 import { TabIcon } from "@/components/tabs";
 import { useGlobalContext } from "../_layout";
@@ -89,6 +89,9 @@ const TabLayout = () => {
               tabPress: (e) => {
                 if (navigationDismissDisabled) {
                   e.preventDefault();
+                } else if (tab === "home" && pathname === "/home") {
+                  e.preventDefault();
+                  DeviceEventEmitter.emit("homeTabPressed");
                 }
               }
             }}

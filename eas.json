@@ -19,10 +19,16 @@
         "APP_VARIANT": "dev"
       }
     },
-    "preview": {
+    "previewProd": {
       "distribution": "internal",
       "env": {
         "APP_VARIANT": "prod"
+      }
+    },
+    "previewDev": {
+      "distribution": "internal",
+      "env": {
+        "APP_VARIANT": "dev"
       }
     },
     "production": {

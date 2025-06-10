@@ -37,7 +37,7 @@ const CreatePostFromIg = () => {
   }, []);
 
   return (
-    <FixedSafeAreaView disableTopSafeArea={Platform.OS === "ios"}
+    <FixedSafeAreaView disableBottomSafeArea disableTopSafeArea={Platform.OS === "ios"}
       className="flex-1 bg-appBackground2" pointerEvents={navigationDismissDisabled ? "none" : "auto"}
       onStartShouldSetResponder={() => {
         Keyboard.dismiss();
@@ -100,6 +100,7 @@ const CreatePostFromIg = () => {
           </PagerView>
         </View>
       </View>
+      <FixedSafeAreaView className="bg-appBackground" disableTopSafeArea />{/* Need this or appBackground2 seen at bottom of view */}
     </FixedSafeAreaView>
   )
 }

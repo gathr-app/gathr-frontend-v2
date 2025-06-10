@@ -76,6 +76,7 @@ const Calendar = () => {
         }
       } else {
         if (attendanceStatus === "accepted" || attendanceStatus === "tentative") {
+          console.log("Creating event in calendar");
           await createEventFromGathrPostData(gathrPostData);
         }
       }

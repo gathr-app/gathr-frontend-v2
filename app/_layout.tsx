@@ -1,7 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import auth from "@react-native-firebase/auth";
 import messaging, { FirebaseMessagingTypes } from "@react-native-firebase/messaging";
-import "expo-dev-client";
 import * as Haptics from "expo-haptics";
 import * as Linking from "expo-linking";
 import { Stack, useGlobalSearchParams, useRouter } from "expo-router";
@@ -18,7 +17,7 @@ import { JoinedOrgLoader } from "@/utils/api/org";
 import { uploadFcm } from "@/utils/api/user";
 import { InstagramProfileCache } from "@/utils/cache";
 import { GlobalData } from "@/utils/globalData";
-import { createEventFromGathrPostData, findEventInCalendar } from "@/utils/helpers";
+import { createEventFromGathrPostData, findEventInCalendar, handlePushBackgroundOperation } from "@/utils/helpers";
 import { GlobalContextProps, IsLoggedIn, UserProps } from "@/utils/interfaces";
 import "@/utils/interopCssHelper";
 import { setUserFromAuthUser } from "@/utils/user";
@@ -60,58 +59,6 @@ const formatDeepLinkIfNeeded = (deepLink: string | null): string | null => {
   }
   return editedPath.slice(11);
 };
-
-const handlePushBackgroundOperation = async (message: FirebaseMessagingTypes.RemoteMessage) => {
-  const data = message.data as Record<string, string> | undefined;
-  if (!data) return;
-  if (data.mode === "respondCreate") {
-    const permission = await getCalendarPermissionsAsync();
-    if (!permission.granted) return;
-    await createEventFromGathrPostData({
-      title: data.title,
-      startDate: Number(data.startDate),
-      endDate: Number(data.endDate),
-      location: data.location,
-      docId: data.docId,
-    });
-  } else if (data.mode === "respondUpdate") {
-    const permission = await getCalendarPermissionsAsync();
-    if (!permission.granted) return;
-    const oldEvt = await findEventInCalendar({
-      title: data.oldTitle,
-      startDate: Number(data.oldStart),
-      endDate: Number(data.oldEnd),
-      location: data.oldLocation,
-    });
-    if (oldEvt !== null) {
-      await deleteEventAsync(oldEvt.id);
-    }
-    await createEventFromGathrPostData({
-      title: data.title,
-      startDate: Number(data.startDate),
-      endDate: Number(data.endDate),
-      location: data.location,
-      docId: data.docId,
-    });
-  } else if (data.mode === "respondDelete") {
-    const permission = await getCalendarPermissionsAsync();
-    if (!permission.granted) return;
-    const oldEvt = await findEventInCalendar({
-      title: data.oldTitle,
-      startDate: Number(data.oldStart),
-      endDate: Number(data.oldEnd),
-      location: data.oldLocation,
-      docId: data.docId,
-    });
-    if (oldEvt !== null) {
-      await deleteEventAsync(oldEvt.id);
-    }
-  }
-};
-
-messaging().setBackgroundMessageHandler(async (message) => {
-  await handlePushBackgroundOperation(message);
-});
 
 setBackgroundColorAsync("transparent"); // workaround for expo router white flicker on transition with presentation: modal on android
 
@@ -302,7 +249,7 @@ const RootLayout: React.FC = () => {
     }
   };
 
-  useEffect(() => {
+  useEffect(() => { // deep link handling
     const sub = Linking.addEventListener("url", ({ url }) => {
       const handleDeepLinkIfNeededUrl = formatDeepLinkIfNeeded(url);
       if (handleDeepLinkIfNeededUrl !== null) {
@@ -346,18 +293,15 @@ const RootLayout: React.FC = () => {
             animation: navigationAnimation,
             gestureEnabled: !navigationDismissDisabled,
           }}>
-            <Stack.Screen
-              name="(modals)/createPostFromIg"
-              listeners={({ navigation }) => ({ blur: () => navigation.goBack() })}
-            />{/* Orgs create post */}
+            <Stack.Screen name="(modals)/createPostFromIg" options={{ presentation: "modal" }} />
             <Stack.Screen name="(onboarding)/orgOnboarding" options={{
               presentation: "modal",
               gestureEnabled: false
-            }} />{/* Orgs onboard screen */}
+            }} />
             <Stack.Screen name="(modals)/viewMemberList" options={{ presentation: "modal" }} />
             <Stack.Screen name="(modals)/summaryIndividual" options={{ presentation: "modal" }} />
           </Stack>
-          <NotifierRoot duplicateBehavior="proceed" useRNScreensOverlay />
+          <NotifierRoot duplicateBehavior="proceed" useRNScreensOverlay />{/* React Native Notifier. duplicateBehavior="proceed" allows multiple notifs when user spams calendar add button. useRNScreensOverlay allows notif to appear over iOS modal */}
         </GlobalContext.Provider>
       </GestureHandlerRootView>
       </ThemeProvider>

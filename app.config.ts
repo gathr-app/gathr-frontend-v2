@@ -22,7 +22,7 @@ const config: ExpoConfig = {
   userInterfaceStyle: "dark",
   ios: {
     supportsTablet: false,
-    bundleIdentifier: IS_DEV ? "com.marchforth.gathrapp-dev" : "com.marchforth.gathrapp",
+    bundleIdentifier: IS_DEV ? "com.marchforth.gathrappdev" : "com.marchforth.gathrapp",
     googleServicesFile: IS_DEV ? "./serviceInfo/GoogleService-Info-dev.plist" : "./serviceInfo/GoogleService-Info.plist",
     entitlements: {
       "aps-environment": "production", // let this be "production" for dev as well, as we use a separate firebase project

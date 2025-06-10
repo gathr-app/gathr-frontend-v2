@@ -1,4 +1,4 @@
-import { View, Text, RefreshControl, Animated, useWindowDimensions, Pressable, TouchableOpacity, LayoutAnimation, Alert, Linking } from "react-native";
+import { View, Text, RefreshControl, Animated, useWindowDimensions, Pressable, TouchableOpacity, LayoutAnimation, Alert, Linking, DeviceEventEmitter } from "react-native";
 import React, { useEffect, useRef, useState } from "react";
 import { Easing } from "react-native-reanimated";
 import { ResumableZoom } from "react-native-zoom-toolkit"
@@ -54,6 +54,7 @@ const HomeView: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHo
   const positionAnim = useRef(new Animated.ValueXY({ x: 0, y: 0 })).current;
   const widthAnim = useRef(new Animated.Value(0)).current;
   const heightAnim = useRef(new Animated.Value(0)).current;
+  const flatListRef = useRef<FlatList<BasePostExternalProps>>(null);
   const router = useRouter();
   const isFocused = useIsFocused();
   // We instantiate a post loader for every feed on the stack (for example, we navigate from home to org page, now there are 2 post loaders)
@@ -189,12 +190,26 @@ const HomeView: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHo
     ]).start();
   }, [zoomImageData]);
 
-  useEffect(() => {
+  useEffect(() => { // changing rsvp on calendar tab should propagate changes in this view
     if (postLoader.postPropsList.length === 0) return;
     postLoader.propagateAttendanceCache().then(() => {
       setPostPropsList(postLoader.postPropsList);
     });
   }, [isFocused]);
+
+  useEffect(() => { // clicking home button should reset feed filter
+    const subscription = DeviceEventEmitter.addListener("homeTabPressed", () => {
+      if (filterTypeState === "All") {
+        flatListRef.current?.scrollToOffset({ offset: 0, animated: true });
+        return;
+      };
+      setFilterTypeState("All");
+      setFilterKeyState("");
+      postLoader.reset({ filterType: "All", filterKey: "" });
+      loadPosts();
+    });
+    return () => subscription?.remove();
+  }, [filterTypeState]);
 
   return (
     <>
@@ -304,6 +319,7 @@ const HomeView: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHo
                   } else {
                     if (e.nativeEvent.name === filterTypeState) return; // either "All" or "Your Orgs"
                     setFilterTypeState(e.nativeEvent.name as FeedFilterChoice);
+                    setFilterKeyState("");
                     postLoader.reset({ filterType: e.nativeEvent.name as FeedFilterChoice, filterKey: "" });
                     loadPosts();
                   }
@@ -323,6 +339,7 @@ const HomeView: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHo
                 Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
                 const newFilter = filterTypeState === "Events Today" ? "All" : "Events Today"
                 setFilterTypeState(newFilter);
+                setFilterKeyState("");
                 postLoader.reset({ filterType: newFilter as FeedFilterChoice, filterKey: "" });
                 loadPosts();
               }}>
@@ -333,6 +350,7 @@ const HomeView: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHo
       </FixedSafeAreaView>
       <View className="relative flex-1">
         <FlatList
+          ref={flatListRef}
           style={{ paddingTop: orgDescriptionHeight + 16 }} // if in "_org" filter, need extra padding at top since description is absolutely positioned
           contentContainerStyle={{ paddingBottom: orgDescriptionHeight }}
           className="bg-appBackground"

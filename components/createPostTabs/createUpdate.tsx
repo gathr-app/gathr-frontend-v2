@@ -48,7 +48,7 @@ const DateTimePickerView: React.FC<{
         accentColor={colors.appForeground}
         themeVariant="dark"
         style={{ paddingHorizontal: 20 }}  // workaround https://github.com/react-native-datetimepicker/datetimepicker/issues/881
-        onTouchEnd={() => { Keyboard.dismiss(); }}
+        onTouchStart={() => { Keyboard.dismiss(); }}
         minimumDate={minimumDate}
       />
     );
@@ -191,13 +191,15 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean }> = ({ textInput
             <Text className="text-appPrimary font-semibold text-lg mb-1">Update Message:</Text>
             <TextInput
               multiline
-              className="bg-appBackground2 rounded text-appPrimary justify-center px-2 py-2 android:py-1 h-24"
+              className="bg-appBackground2 rounded text-appPrimary px-2 py-2 android:py-1 h-24"
               placeholder="Event postponed to tomorrow..."
               value={updateMessage}
               onChangeText={setUpdateMessage}
               maxLength={1000}
               placeholderTextColor={colors.appSecondary}
               editable={!textInputsDisabled}
+              textAlign="left"
+              textAlignVertical="top"
             />
           </View>
         }
@@ -255,6 +257,7 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean }> = ({ textInput
               return;
             }
             setNavigationDismissDisabled(true);
+            await new Promise((resolve) => setTimeout(resolve, 2000));
             const docId = await createOrUpdatePost(isCreating ? "create" : "update", igId, eventTitle, igCaption, igMediaUrls, startDate.getTime(), endDate.getTime(), location, selectedTags, igPermalink, updateMessage);
             if (docId === null) return;
             const newattendanceItem = await AttendanceCache.fetchAttendanceItem(docId, true);
