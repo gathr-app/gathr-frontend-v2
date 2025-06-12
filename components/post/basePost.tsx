@@ -263,7 +263,6 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, pro
                     }}
                 >
                     <Image className="rounded-full" style={{ width: 30, height: 30 }} source={{ uri: profileCache.profilePicUrl }} />
-                    {/* The commented out Text component remains commented as it was in your original code. */}
                     {/* <Text className="text-appPrimary font-bold mx-1">{profileCache.username}</Text> */}
                 </TouchableOpacity>
                 <View className="absolute bottom-0 flex-row items-baseline justify-between w-full">
@@ -336,7 +335,6 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, pro
             {isDescriptionShown &&
                 <View className="bg-appBackground2 rounded-md mx-2 relative pt-2 -mt-2 z-[-1]">
                     <Text className="text-appSecondary mx-2 mt-4">{formatDateLocal(gathrPostData.startDate)}</Text>
-                    {/* Commented-out Icon/Text for location, as per your previous code */}
                     {/* <View className="flex-row mb-2 mx-2 items-end">
                         <Icon
                             color={colors.appSecondary}
