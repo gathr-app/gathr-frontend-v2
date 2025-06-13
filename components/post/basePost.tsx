@@ -172,7 +172,10 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, pro
             });
           });
         }}>
-          <View ref={carouselContainerRef}>
+          <View
+            collapsable={false}
+            ref={carouselContainerRef}
+          >{/* https://github.com/facebook/react-native/issues/29712 */}
             <Carousel carouselIdx={carouselIdx} setCarouselIdx={setCarouselIdx}>
               {gathrPostData.imageUrls.map((url, idx) => (
                 <DynamicImage key={idx} imgSource={url} width={width - 16} />

@@ -10,7 +10,8 @@ import { Notifier, NotifierComponents, NotifierRoot } from "react-native-notifie
 import { StackAnimationTypes } from "react-native-screens";
 import { StatusBar } from "expo-status-bar";
 import { DarkTheme, ThemeProvider } from "@react-navigation/native";
-import { setBackgroundColorAsync } from "expo-system-ui";
+import * as SystemUI from "expo-system-ui";
+import * as NavigationBar from 'expo-navigation-bar';
 
 import { goToBasePost, UpcomingEventPostLoader } from "@/utils/api/feed";
 import { JoinedOrgLoader } from "@/utils/api/org";
@@ -60,7 +61,7 @@ const formatDeepLinkIfNeeded = (deepLink: string | null): string | null => {
   return editedPath.slice(11);
 };
 
-setBackgroundColorAsync("transparent"); // workaround for expo router white flicker on transition with presentation: modal on android
+SystemUI.setBackgroundColorAsync("transparent"); // workaround for expo router white flicker on transition with presentation: modal on android
 
 global.Buffer = require("buffer").Buffer;
 
@@ -208,6 +209,7 @@ const RootLayout: React.FC = () => {
         }
       });
     };
+    NavigationBar.setPositionAsync("absolute"); // edge-to-edge for android
     onAppStart();
     return () => {
       if (removeAuthListener !== undefined) {

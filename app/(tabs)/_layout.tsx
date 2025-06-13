@@ -58,7 +58,7 @@ const TabLayout = () => {
           paddingTop: 5,
           backgroundColor: colors.appBackground2,
           borderTopWidth: 0,
-          height: Platform.OS === "android" ? 50 : 80,
+          height: Platform.OS === "android" ? 70 : 80,
         },
         tabBarIconStyle: {
           width: "100%"

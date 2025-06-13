@@ -1,10 +1,10 @@
 import auth from "@react-native-firebase/auth";
-import { GoogleSignin } from '@react-native-google-signin/google-signin';
+import { GoogleSignin } from "@react-native-google-signin/google-signin";
 import React, { useEffect } from "react";
 import * as Haptics from "expo-haptics";
 
 import { useGlobalContext } from "@/app/_layout";
-import { handleError } from "@/utils/helpers";
+import { getUniversityDomain, handleError } from "@/utils/helpers";
 import { IsLoggedIn, UserProps } from "@/utils/interfaces";
 import { setUserFromAuthUser } from "@/utils/user";
 import PossiblyDisabledButton from "./PossiblyDisabledButton";
@@ -41,12 +41,19 @@ const GoogleSignIn: React.FC<{ textIdx: number | null }> = ({ textIdx }) => {
           hostedDomain: domains[textIdx!],
           webClientId: "505858820465-b152etrn1eakjb6o30def5rtvugj7m2n.apps.googleusercontent.com"
         });
+        const potentialUserEmail = GoogleSignin.getCurrentUser()?.user.email;
+        if (potentialUserEmail && getUniversityDomain(potentialUserEmail) !== domains[textIdx!]) {
+          await GoogleSignin.signOut(); // on android, the user is not prompted if already signed in, so we need to remove accidental sign-ins with the wrong domain
+        }
         await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
         const userInfo = await GoogleSignin.signIn();
         if (userInfo.type === "cancelled") { return; }
         const idToken = userInfo?.data?.idToken;
         if (!idToken) {
           throw new Error("ID token undefined");
+        }
+        if (getUniversityDomain(userInfo.data.user.email) !== domains[textIdx!]) {
+          throw new Error(`Please sign in with an account from ${domains[textIdx!]}!`);
         }
         const googleCredential = auth.GoogleAuthProvider.credential(idToken);
         await auth().signInWithCredential(googleCredential);

@@ -72,7 +72,6 @@ const UserOnboarding1 = () => {
           <LinearGradient pointerEvents="none"
             colors={["transparent", "black"]}
             style={{ height: 480 }}
-            className="absolute"
             locations={[0, 0.5]}
           />
           <View pointerEvents="box-none" style={{ height: 480, width: width, paddingTop: 240, paddingBottom: 72, paddingHorizontal: 32 }} className="absolute">

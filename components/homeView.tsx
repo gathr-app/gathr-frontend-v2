@@ -1,4 +1,4 @@
-import { View, Text, RefreshControl, Animated, useWindowDimensions, Pressable, TouchableOpacity, LayoutAnimation, Alert, Linking, DeviceEventEmitter } from "react-native";
+import { FlatList, View, Text, RefreshControl, Animated, useWindowDimensions, Pressable, TouchableOpacity, LayoutAnimation, Alert, Linking, DeviceEventEmitter } from "react-native";
 import React, { useEffect, useRef, useState } from "react";
 import { Easing } from "react-native-reanimated";
 import { ResumableZoom } from "react-native-zoom-toolkit"
@@ -6,7 +6,6 @@ import ContextMenu from "react-native-context-menu-view";
 import { useRouter } from "expo-router";
 import { MaterialIcons } from "@expo/vector-icons";
 import { Image } from "expo-image";
-import { FlatList } from "react-native-gesture-handler";
 import * as Haptics from "expo-haptics";
 
 import { FixedSafeAreaView } from "@/components/fixedSafeAreaView";
