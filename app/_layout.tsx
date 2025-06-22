@@ -210,6 +210,8 @@ const RootLayout: React.FC = () => {
       });
     };
     NavigationBar.setPositionAsync("absolute"); // edge-to-edge for android
+    NavigationBar.setBackgroundColorAsync("transparent");
+    NavigationBar.setButtonStyleAsync("dark");
     onAppStart();
     return () => {
       if (removeAuthListener !== undefined) {

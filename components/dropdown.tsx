@@ -1,4 +1,4 @@
-import { View, Text, Animated, LayoutAnimation, TouchableOpacity, Pressable } from "react-native"
+import { View, Text, Animated, LayoutAnimation, TouchableOpacity, Pressable, Platform } from "react-native"
 import React, { useEffect, useMemo, useRef, useState } from "react"
 import ContextMenu from "react-native-context-menu-view";
 import { MaterialIcons } from "@expo/vector-icons";
@@ -9,7 +9,11 @@ const { colors } = tailwindConfig.theme.extend;
 export const Dropdown: React.FC<{ defaultText: string, options: string[], selectedIdx: null | number, setSelectedIdx: (value: number | null) => void, textPrefix?: string, isInvalid?: boolean }> = ({ defaultText, options, selectedIdx, setSelectedIdx, textPrefix = "", isInvalid=false }) => {
 
   const selectOptions = useMemo(() => options
-    .map((option, idx) => ({ title: option, selected: selectedIdx === null ? undefined : idx === selectedIdx })
+    .map((option, idx) => ({
+      title: (Platform.OS === "android" && idx === selectedIdx ? "✔ " : "") + option,
+      selected: idx === selectedIdx,
+      displayTitle: option,
+    })
   ), [selectedIdx]);
 
   const menuFocusAnimationValue = useRef(new Animated.Value(0)).current;
@@ -40,7 +44,7 @@ export const Dropdown: React.FC<{ defaultText: string, options: string[], select
         className={`flex-1 flex-row px-2 py-1 rounded-md border ${selectedIdx === null ? "border-appSecondary" : "border-appPrimary"}`}
         onPress={() => { menuFocusAnimate(true); }}
       >
-        <Text className={`${isInvalid ? "text-appDanger" : selectedIdx === null ? "text-appSecondary" : "text-appPrimary"} mr-auto text-lg max-w-[90%] line-clamp-1 overflow-ellipsis`}>{selectedIdx === null ? defaultText : textPrefix + selectOptions[selectedIdx].title}</Text>
+        <Text className={`${isInvalid ? "text-appDanger" : selectedIdx === null ? "text-appSecondary" : "text-appPrimary"} mr-auto text-lg max-w-[90%] line-clamp-1 overflow-ellipsis`}>{selectedIdx === null ? defaultText : textPrefix + selectOptions[selectedIdx].displayTitle}</Text>
         <Animated.View style={{ transform: [{ rotate: iconRotation }] }}>
           <MaterialIcons
             color={selectedIdx === null ? colors.appSecondary : colors.appPrimary}

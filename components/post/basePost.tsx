@@ -173,7 +173,7 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, pro
           });
         }}>
           <View
-            collapsable={false}
+            onLayout={() => {}}
             ref={carouselContainerRef}
           >{/* https://github.com/facebook/react-native/issues/29712 */}
             <Carousel carouselIdx={carouselIdx} setCarouselIdx={setCarouselIdx}>
