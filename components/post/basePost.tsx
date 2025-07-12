@@ -58,7 +58,7 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, pro
   const [attendanceStatusState, setAttendanceStatusState] = useState<AttendanceStatus>(attendanceStatus);
 
   const carouselSelectionIndication = useMemo(() => {
-    const selection = Array(gathrPostData.imageUrls.length).fill(false) as boolean[];
+    const selection = Array(gathrPostData.mediaUrls.length).fill(false) as boolean[];
     selection[carouselIdx] = true;
     return selection;
   }, [carouselIdx]);
@@ -71,7 +71,7 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, pro
   const pathname = usePathname();
   
   useEffect(() => {
-    Promise.all(gathrPostData.imageUrls.map(async (imgUrl) => await Image.loadAsync(imgUrl))).then((imgSources) => { imgSourcesRef.current = imgSources; })
+    Promise.all(gathrPostData.mediaUrls.map(async (imgUrl) => await Image.loadAsync(imgUrl))).then((imgSources) => { imgSourcesRef.current = imgSources; })
   }, []);
 
   const configureAnimation = useMemo(() => {
@@ -177,7 +177,7 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, pro
             ref={carouselContainerRef}
           >{/* https://github.com/facebook/react-native/issues/29712 */}
             <Carousel carouselIdx={carouselIdx} setCarouselIdx={setCarouselIdx}>
-              {gathrPostData.imageUrls.map((url, idx) => (
+              {gathrPostData.mediaUrls.map((url, idx) => (
                 <DynamicImage key={idx} imgSource={url} width={width - 16} />
               ))}
             </Carousel>
@@ -190,7 +190,7 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, pro
               pathname: `/${pathname.split("/")[1]}/orgPage`,
               params: {
                 filterType: "_org",
-                filterKey: gathrPostData.igUserId,
+                filterKey: gathrPostData.orgId,
                 username: profileCache.username,
                 description: profileCache.bio,
                 pfpUrl: encodeURI(profileCache.profilePicUrl),

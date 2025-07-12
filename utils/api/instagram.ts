@@ -1,10 +1,9 @@
 import { getFunctions, httpsCallable } from "@react-native-firebase/functions";
 import { fetchJson, handleError } from "../helpers";
-import { AttendanceItem, BasePostExternalProps, BasePostProps, GathrPostData, IgGathrPostData, IgPostData, IgProfileCacheItem, InstagramDetails, UserProps } from "../interfaces";
+import { AttendanceItem, GathrPostData, IgGathrPostData, IgPostData, InstagramDetails } from "../interfaces";
 import { FirebaseAuthTypes } from "@react-native-firebase/auth";
-import { FirebaseFirestoreTypes, getFirestore } from "@react-native-firebase/firestore";
-import { FirebaseStorageTypes, getStorage } from "@react-native-firebase/storage";
-import { AttendanceCache, InstagramProfileCache } from "../cache";
+import { getFirestore } from "@react-native-firebase/firestore";
+import { AttendanceCache } from "../cache";
 
 export const retrieveInstagramProfile: (igTok: string) => Promise<InstagramDetails | null> = async (igTok) => {
   try {
@@ -68,12 +67,12 @@ export class IgPostLoader {
   };
 
   static async getOnePost(mediaId: string): Promise<IgGathrPostData | null> { // create post from notificaction press
-    const snapshot = await this.firestore.collection("posts").where("igMediaId", "==", mediaId).get();
+    const snapshot = await this.firestore.collection("posts").where("mediaId", "==", mediaId).get();
     if (!snapshot.empty) return null; // do not get post if already posted
     const mediaUrl = `https://graph.instagram.com/v22.0/${mediaId}?fields=id,caption,media_product_type,media_type,media_url,permalink,thumbnail_url&access_token=${this.igToken}`;
     const igRespJson = await fetchJson(mediaUrl);
     const igPostData: IgPostData = {
-      igId: mediaId,
+      igMediaId: mediaId,
       igCaption: igRespJson.caption ?? null,
       igMediaType: igRespJson.media_type,
       igMediaProductType: igRespJson.media_product_type,
@@ -90,7 +89,7 @@ export class IgPostLoader {
   static async getPosts(): Promise<void> {
 
     const fetchGathrPostData: (mediaId: string) => Promise<[GathrPostData | null, AttendanceItem | null]> = async (mediaId) => {
-      const snapshot = await this.firestore.collection("posts").where("igMediaId", "==", mediaId).get();
+      const snapshot = await this.firestore.collection("posts").where("mediaId", "==", mediaId).get();
       if (snapshot.docs.length !== 1) return [null, null];
       const gathrPostData = {
         ...snapshot.docs[0].data(),
@@ -108,7 +107,7 @@ export class IgPostLoader {
         igMediaUrls = [igRespJson.thumbnail_url ?? igRespJson.media_url];
       }
       const igPostData: IgPostData = {
-        igId: mediaId,
+        igMediaId: mediaId,
         igCaption: igRespJson.caption ?? null,
         igMediaType: igRespJson.media_type,
         igMediaProductType: igRespJson.media_product_type,

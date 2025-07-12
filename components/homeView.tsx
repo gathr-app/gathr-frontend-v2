@@ -15,7 +15,7 @@ import { GathrPostLoader } from "@/utils/api/feed";
 import { Spinner } from "@/components/progress";
 import { useGlobalContext } from "@/app/_layout";
 import { feedConstants } from "@/utils/constants";
-import { InstagramProfileCache } from "@/utils/cache";
+import { ProfileCache } from "@/utils/cache";
 import { joinLeaveOrg } from "@/utils/api/user";
 import { useIsFocused } from "@react-navigation/native";
 import { requestReviewWithKey } from "@/utils/helpers";
@@ -37,7 +37,7 @@ const HomeView: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHo
   const [zoomImageData, setZoomImageData] = useState<ZoomImageProps | null>(null); // zoom images are absolutely postioned on the actual post image, so we need to store the dimensions, location, and image itself
   const [filterTypeState, setFilterTypeState] = useState<FeedFilterChoice>(filterType); // filter types as described above, but _org and _interest require a filter key
   const [filterKeyState, setFilterKeyState] = useState<string>(filterKey); // for type _org and _interest, the string that represents the respective org or interest we filter by
-  const [isJoined, setIsJoined] = useState(InstagramProfileCache.cache.hasOwnProperty(filterKeyState)); // has subscribed to org
+  const [isJoined, setIsJoined] = useState(ProfileCache.cache.hasOwnProperty(filterKeyState)); // has subscribed to org
   const [isOrgJoinLeaveDisabled, setIsOrgJoinLeaveDisabled] = useState(false); // clicking on join/leave, we need to wait for api call response before we enable button again to prevent race condition (prevent spam button)
   // Context Menu (for feed filter), when tap somewhere else to dismiss, can activate image zoom as well in the same press. Workaround is to block the screen when menu is active, so when clicked out, the screen block goes away and we can zoom the image in the next click
   const [isPostsLoading, setIsPostsLoading] = useState(false); // posts paginated by post loader batch size
@@ -90,15 +90,15 @@ const HomeView: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHo
     setIsJoined(isJoining); // set state pre-emptively assuming API call success
     setMemberCountState((curr) => curr! + memberIncrement);
     setIsOrgJoinLeaveDisabled(true);
-    InstagramProfileCache.cache[filterKeyState].isMember = isJoining; // need to cache this action
-    InstagramProfileCache.cache[filterKeyState].memberCount += memberIncrement;
+    ProfileCache.cache[filterKeyState].isMember = isJoining; // need to cache this action
+    ProfileCache.cache[filterKeyState].memberCount += memberIncrement;
     joinLeaveOrg(isJoining, filterKeyState).then((isSuccess) => {
       setIsOrgJoinLeaveDisabled(false);
       if (!isSuccess) {
         setIsJoined(!isJoining); // but if failed, fall back
         setMemberCountState((curr) => curr! - memberIncrement);
-        InstagramProfileCache.cache[filterKeyState].isMember = !isJoining;
-        InstagramProfileCache.cache[filterKeyState].memberCount -= memberIncrement;
+        ProfileCache.cache[filterKeyState].isMember = !isJoining;
+        ProfileCache.cache[filterKeyState].memberCount -= memberIncrement;
       }
     });
   };
@@ -142,7 +142,7 @@ const HomeView: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHo
   useEffect(() => {
     loadPosts(); // initial post load on mount
     // if we are on an org page, then we need to retrieve whether we are a member or not (this is cached)
-    filterTypeState === "_org" && InstagramProfileCache.getProfileById(filterKeyState).then((profile) => {
+    filterTypeState === "_org" && ProfileCache.getProfileById(filterKeyState).then((profile) => {
       if (!profile) return;
       setIsJoined(profile.isMember);
     });
@@ -410,7 +410,7 @@ const HomeView: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHo
           >
             <Text className="text-appPrimary font-light mx-4 mb-1">{orgProps.description}</Text>
             <Text className="font-bold text-appSecondary mx-4 mb-3" onPress={() => {
-              InstagramProfileCache.getProfileById(filterKey).then((cacheItem) => {
+              ProfileCache.getProfileById(filterKey).then((cacheItem) => {
                 if (cacheItem === null) return;
                 Linking.openURL(`mailto:${cacheItem.mostRecentAdmin}?subject=${cacheItem.username} - Reaching Out`);
               })

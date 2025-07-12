@@ -1,6 +1,6 @@
 import { View, Text, FlatList, ViewToken, TouchableOpacity } from "react-native";
 import React, { useCallback, useEffect, useState } from "react";
-import { IgProfileCacheItem } from "@/utils/interfaces";
+import { ProfileCacheItem } from "@/utils/interfaces";
 import { JoinedOrgLoader } from "@/utils/api/org";
 import { Spinner } from "@/components/progress";
 import { FixedSafeAreaView } from "@/components/fixedSafeAreaView";
@@ -8,7 +8,7 @@ import { useGlobalContext } from "@/app/_layout";
 import { MaterialIcons } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import * as Haptics from "expo-haptics";
-import { InstagramProfileCache } from "@/utils/cache";
+import { ProfileCache } from "@/utils/cache";
 import { joinLeaveOrg } from "@/utils/api/user";
 
 const tailwindConfig = require("@/tailwind.config");
@@ -25,7 +25,7 @@ const ManageOrgs = () => {
     loadMoreOrgs();
   }, []);
 
-  const [orgData, setOrgData] = useState<IgProfileCacheItem[]>([]);
+  const [orgData, setOrgData] = useState<ProfileCacheItem[]>([]);
   const [isOrgJoinLeaveDisabled, setIsOrgJoinLeaveDisabled] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
 
@@ -39,18 +39,18 @@ const ManageOrgs = () => {
     }
     if (idx >= JoinedOrgLoader.orgs.length) return;
     const org = JoinedOrgLoader.orgs[idx]; // the profile cache item
-    const orgId = JoinedOrgLoader.orgIds[idx]; // the ig user id
+    const orgId = JoinedOrgLoader.orgIds[idx]; // the org id
     const isJoining = !org.isMember;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
     setIsOrgJoinedHelper(isJoining); // set state pre-emptively assuming API call success
-    InstagramProfileCache.cache[orgId].isMember = isJoining; // need to cache this action
+    ProfileCache.cache[orgId].isMember = isJoining; // need to cache this action
     setIsOrgJoinLeaveDisabled(true);
     const isSuccess = await joinLeaveOrg(isJoining, orgId);
     if (isSuccess) {
       setIsOrgJoinLeaveDisabled(false);
       if (!isSuccess) {
         setIsOrgJoinedHelper(!isJoining); // but if failed, fall back
-        InstagramProfileCache.cache[orgId].isMember = !isJoining;
+        ProfileCache.cache[orgId].isMember = !isJoining;
       }
     }
   };

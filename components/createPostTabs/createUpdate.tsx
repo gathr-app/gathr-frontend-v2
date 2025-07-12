@@ -82,9 +82,10 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean }> = ({ textInput
   const now = useRef(new Date()).current;
   const { navigationDismissDisabled, setNavigationDismissDisabled, user } = useGlobalContext();
   const igUserId = user.igUserId!;
+  const orgId = user.orgId!;
   const postData = GlobalData.postData!;
   const { igPostData, gathrPostData } = postData;
-  const { igId, igCaption, igMediaUrls, igPermalink } = igPostData;
+  const { igMediaId, igCaption, igMediaUrls, igPermalink } = igPostData;
 
   const router = useRouter();
 
@@ -258,19 +259,19 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean }> = ({ textInput
             }
             setNavigationDismissDisabled(true);
             await new Promise((resolve) => setTimeout(resolve, 2000));
-            const docId = await createOrUpdatePost(isCreating ? "create" : "update", igId, eventTitle, igCaption, igMediaUrls, startDate.getTime(), endDate.getTime(), location, selectedTags, igPermalink, updateMessage);
+            const docId = await createOrUpdatePost(isCreating ? "create" : "update", igMediaId, eventTitle, igCaption, igMediaUrls, startDate.getTime(), endDate.getTime(), location, selectedTags, igPermalink, updateMessage);
             if (docId === null) return;
             const newattendanceItem = await AttendanceCache.fetchAttendanceItem(docId, true);
             const newPosts: IgGathrPostData[] = IgPostLoader.postData.map((post) => {
-              if (post.igPostData.igId === igId) {
+              if (post.igPostData.igMediaId === igMediaId) {
                 return {
                   igPostData: post.igPostData,
                   gathrPostData: {
-                    igMediaId: igId,
-                    igUserId: igUserId,
+                    orgId: orgId,
+                    mediaId: igMediaId,
                     title: eventTitle,
                     description: igCaption,
-                    imageUrls: igMediaUrls,
+                    mediaUrls: igMediaUrls,
                     startDate: startDate.getTime(),
                     endDate: endDate.getTime(),
                     location: location,

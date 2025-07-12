@@ -19,7 +19,7 @@ const DeletePost: React.FC<{ textInputsDisabled: boolean }> = ({ textInputsDisab
   const { navigationDismissDisabled, setNavigationDismissDisabled } = useGlobalContext();
   const postData = GlobalData.postData!;
   const { igPostData, gathrPostData } = postData;
-  const { igId } = igPostData;
+  const { igMediaId } = igPostData;
 
   const router = useRouter();
   const [updateMessage, setUpdateMessage] = useState("");
@@ -54,10 +54,10 @@ const DeletePost: React.FC<{ textInputsDisabled: boolean }> = ({ textInputsDisab
                   const runAsync = async () => {
                     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
                     setNavigationDismissDisabled(true);
-                    const isSuccess = await deletePost(igId, updateMessage);
+                    const isSuccess = await deletePost(igMediaId, updateMessage);
                     if (!isSuccess) return;
                     const newPosts: IgGathrPostData[] = IgPostLoader.postData.map((post) => {
-                      if (post.igPostData.igId === igId) {
+                      if (post.igPostData.igMediaId === igMediaId) {
                         return {
                           igPostData: post.igPostData,
                           gathrPostData: null,

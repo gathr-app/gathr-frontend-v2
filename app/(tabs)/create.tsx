@@ -40,7 +40,7 @@ const Create = () => {
         <>
           <BasicHeader headerName="Create Post" />
           <Spinner />
-        </> : (user.igToken === null || user.igUserId === null) ?
+        </> : (user.orgId === null) ?
         <>
           <BasicHeader headerName="Create Post" />
           <View className="my-auto" />
@@ -67,11 +67,11 @@ const Create = () => {
         <>
           <FixedSafeAreaView className="z-10 bg-appBackground2" disableBottomSafeArea>
             <View className="flex-row items-center justify-center px-3 w-screen pb-3">
-              {user.igPictureUrl &&
-                <Image className="rounded-full mr-4" source={{ uri: user.igPictureUrl }} style={{width: 60, height: 60}} />
+              {user.pictureUrl &&
+                <Image className="rounded-full mr-4" source={{ uri: user.pictureUrl }} style={{width: 60, height: 60}} />
               }
               <View className="flex-1 gap-1">
-                <Text className="text-appPrimary font-semibold">{user.igUsername}</Text>
+                <Text className="text-appPrimary font-semibold">{user.username}</Text>
                 {memberCount !== null &&
                   <Text
                     className="text-appForeground italic"

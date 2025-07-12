@@ -10,7 +10,7 @@ import { DropdownSet } from "@/components/dropdown";
 import { useGlobalContext } from "@/app/_layout";
 import PossiblyDisabledButton from "@/components/buttons/PossiblyDisabledButton";
 import { updateOrg } from "@/utils/api/org";
-import { InstagramProfileCache } from "@/utils/cache";
+import { ProfileCache } from "@/utils/cache";
 
 const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
@@ -33,8 +33,8 @@ const EditOrg = () => {
   }, []);
 
   const getMajorsOrTags = async (mode: "majors" | "tags"): Promise<(string | null)[]> => {
-    if (user.igUserId === null) return [null];
-    const profile = await InstagramProfileCache.getProfileById(user.igUserId, true);
+    if (user.orgId === null) return [null];
+    const profile = await ProfileCache.getProfileById(user.orgId, true);
     if (profile === null) return [null];
     const res = mode === "majors" ? profile.majors : profile.tags;
     return res.length === 0 ? [null] : res;

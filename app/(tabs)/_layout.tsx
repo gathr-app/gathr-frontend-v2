@@ -9,7 +9,7 @@ import { requestAllPermissionsAskRedirectIfDeclined, showTutorialMessage } from 
 import { IgPostLoader } from "@/utils/api/instagram";
 import { UpcomingEventPostLoader } from "@/utils/api/feed";
 import { JoinedOrgLoader } from "@/utils/api/org";
-import { InstagramProfileCache } from "@/utils/cache";
+import { ProfileCache } from "@/utils/cache";
 
 const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
@@ -36,7 +36,7 @@ const TabLayout = () => {
       IgPostLoader.resetPosts();
       UpcomingEventPostLoader.reset();
       JoinedOrgLoader.reset();
-      InstagramProfileCache.clear(); // need to reset this as it contains properties of whether member or not
+      ProfileCache.clear(); // need to reset this as it contains properties of whether member or not
     };
   }, []);
 

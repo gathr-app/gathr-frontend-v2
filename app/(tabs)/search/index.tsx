@@ -9,7 +9,7 @@ import { useRouter } from "expo-router";
 import { FixedSafeAreaView } from "@/components/fixedSafeAreaView";
 import { getCategoryImage } from "@/utils/helpers";
 import { SearchManager } from "@/utils/api/search";
-import { IgProfileCacheItem } from "@/utils/interfaces";
+import { ProfileCacheItem } from "@/utils/interfaces";
 
 const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
@@ -61,7 +61,7 @@ const SearchRoot: React.FC<{ onSearchPress: () => void }> = ({ onSearchPress }) 
                 onPress={() =>
                   router.push({
                     pathname: "search/category",
-                    params: { name: item.name, imageUrl: item.fileName },
+                    params: { name: item.name, mediaUrl: item.fileName },
                   })
                 }
               >
@@ -90,7 +90,7 @@ const SearchFocused: React.FC<{ isFocused: boolean, setIsFocused: React.Dispatch
 
   const searchBarRef = useRef<TextInput>(null); // automatically focuses the actual search bar
   const [searchQuery, setSearchQuery] = useState(""); // state to store the value of search 
-  const [searchResults, setSearchResults] = useState<{ igId: string, profileCache: IgProfileCacheItem }[] | null>(null);
+  const [searchResults, setSearchResults] = useState<{ orgId: string, profileCache: ProfileCacheItem }[] | null>(null);
   const router = useRouter();
 
   useEffect(() => {
@@ -146,7 +146,7 @@ const SearchFocused: React.FC<{ isFocused: boolean, setIsFocused: React.Dispatch
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
             data={searchResults}
-            keyExtractor={(item) => item.igId}
+            keyExtractor={(item) => item.orgId}
             renderItem={({ item }) => {
               return (
                 <TouchableOpacity
@@ -157,7 +157,7 @@ const SearchFocused: React.FC<{ isFocused: boolean, setIsFocused: React.Dispatch
                       pathname: "/search/orgPage",
                       params: {
                         filterType: "_org",
-                        filterKey: item.igId,
+                        filterKey: item.orgId,
                         username: item.profileCache.username,
                         description: item.profileCache.bio,
                         pfpUrl: encodeURI(item.profileCache.profilePicUrl),

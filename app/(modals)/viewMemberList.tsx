@@ -7,7 +7,7 @@ import { MaterialIcons } from "@expo/vector-icons";
 
 import { FixedSafeAreaView } from "@/components/fixedSafeAreaView";
 import { Spinner } from "@/components/progress";
-import { InstagramMemberListCache } from "@/utils/cache";
+import { MemberListCache } from "@/utils/cache";
 import { showAlert } from "@/utils/helpers";
 
 const tailwindConfig = require("@/tailwind.config");
@@ -18,7 +18,7 @@ const ViewMemberList = () => {
   const [memberList, setMemberList] = useState<string[] | null>(null);
 
   useEffect(() => {
-    InstagramMemberListCache.getMemberList().then((memberList_) => { setMemberList(memberList_); });
+    MemberListCache.getMemberList().then((memberList_) => { setMemberList(memberList_); });
   }, []);
   const router = useRouter();
 

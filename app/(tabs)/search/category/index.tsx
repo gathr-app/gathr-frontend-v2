@@ -5,7 +5,7 @@ import { Image } from "expo-image";
 import { useRouter, useLocalSearchParams } from "expo-router";
 
 import { getCategoryImage } from "@/utils/helpers";
-import { IgProfileCacheItem } from "@/utils/interfaces";
+import { ProfileCacheItem } from "@/utils/interfaces";
 import { SearchManager } from "@/utils/api/search";
 
 const tailwindConfig = require("@/tailwind.config");
@@ -14,9 +14,9 @@ const { colors } = tailwindConfig.theme.extend;
 
 const Category = () => {
   const router = useRouter();
-  const { name, imageUrl } = useLocalSearchParams();
+  const { name, mediaUrl } = useLocalSearchParams();
 
-  const [instaProfiles, setInstaProfiles] = useState<{ igId: string; profileCache: IgProfileCacheItem }[]>([]);
+  const [orgProfiles, setOrgProfiles] = useState<{ orgId: string; profileCache: ProfileCacheItem }[]>([]);
   const [loading, setLoading] = useState(true);
 
   const categoryName = name as string;
@@ -25,13 +25,13 @@ const Category = () => {
     setLoading(true);
     const data = await SearchManager.fetchOrgsByFilter(categoryName);
     setLoading(false);
-    setInstaProfiles(data);
+    setOrgProfiles(data);
   };
 
   return (
     <View className="flex-1 bg-appBackground">
       <View className="flex-row items-center relative">
-        <Image className="w-full h-40" source={getCategoryImage(imageUrl as string)} style={{ justifyContent: "center" }} />
+        <Image className="w-full h-40" source={getCategoryImage(mediaUrl as string)} style={{ justifyContent: "center" }} />
         <View className="w-full h-full absolute bg-black opacity-50" />
         <TouchableOpacity
           className="flex-row items-center absolute p-2 bottom-0"
@@ -47,7 +47,7 @@ const Category = () => {
       </View>
       <FlatList
         showsVerticalScrollIndicator={false}
-        data={instaProfiles}
+        data={orgProfiles}
         keyExtractor={(_, index) => index.toString()}
         renderItem={({ item }) => (
           <TouchableOpacity className="flex-1 items-center justify-center px-4 py-2 max-w-[33.333333%] mb-auto" onPress={() => {
@@ -55,7 +55,7 @@ const Category = () => {
               pathname: "search/orgPage",
               params: {
                 filterType: "_org",
-                filterKey: item.igId,
+                filterKey: item.orgId,
                 username: item.profileCache.username,
                 description: item.profileCache.bio,
                 pfpUrl: encodeURI(item.profileCache.profilePicUrl),

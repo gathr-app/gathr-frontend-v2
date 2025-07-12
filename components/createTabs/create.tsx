@@ -9,7 +9,7 @@ import { ScrollView } from "react-native-gesture-handler";
 import InstagramPost from "@/components/instagram";
 import { Spinner } from "@/components/progress";
 import { IgPostLoader } from "@/utils/api/instagram";
-import { InstagramMemberListCache, InstagramProfileCache } from "@/utils/cache";
+import { MemberListCache, ProfileCache } from "@/utils/cache";
 import { backgroundToActiveOrUnknown, showTutorialMessage } from "@/utils/helpers";
 import { IgGathrPostData } from "@/utils/interfaces";
 import { FormResponseHandler } from "@/utils/api/org";
@@ -38,11 +38,11 @@ const CreateTab: React.FC<{
 
   useEffect(() => {
     const runAsync = async () => {
-      if (user.igUserId === null || user.igToken === null) return;
+      if (user.igUserId === null || user.igToken === null || user.orgId === null) return;
       IgPostLoader.setCredentials(user.igUserId, user.igToken);
-      FormResponseHandler.setCredentials(user.igUserId);
-      InstagramMemberListCache.setCredentials(user.igUserId); // set credentials this class is used later down the navigation stack
-      const profile = await InstagramProfileCache.getProfileById(user.igUserId, true);
+      FormResponseHandler.setCredentials(user.orgId);
+      MemberListCache.setCredentials(user.orgId); // set credentials this class is used later down the navigation stack
+      const profile = await ProfileCache.getProfileById(user.orgId, true);
       setMemberCount(profile?.memberCount ?? null);
       if (!profile) return;
       if (profile.tags.length === 0) {
@@ -55,7 +55,7 @@ const CreateTab: React.FC<{
   }, [user.igUserId]);
 
   useEffect(() => { // on view focus 1 of 3 things may happen
-    if (user.igUserId === null || user.igToken === null) return;
+    if (user.igUserId === null || user.igToken === null || user.orgId === null) return;
     if (!isFocused) return;
     if (!backgroundToActiveOrUnknown(appStates)) return; // focus state does not fire when already on this view which breaks push notif flow, so use app state
     if (GlobalData.writePostFlag) { // on create post view dismiss, we need to show an alert
@@ -86,7 +86,7 @@ const CreateTab: React.FC<{
     } else { // else reset flags and update member count if needed
       GlobalData.writePostFlag = null;
       GlobalData.notifPressCode = null;
-      InstagramProfileCache.getProfileById(user.igUserId).then((profile) => {
+      ProfileCache.getProfileById(user.orgId).then((profile) => {
         setMemberCount(profile?.memberCount ?? null);
       });
     }

@@ -1,11 +1,11 @@
 import { FirebaseFirestoreTypes, getFirestore } from "@react-native-firebase/firestore";
 import { attendanceStatusFromAttendanceItem, handleError } from "./helpers";
-import { AttendanceItem, AttendanceStatus, IgProfileCacheItem } from "./interfaces";
+import { AttendanceItem, AttendanceStatus, ProfileCacheItem } from "./interfaces";
 import { PROJECT_DETAILS } from "./constants";
 
-export class InstagramProfileCache {
-  static cache: { [key: string]: IgProfileCacheItem } = {}
-  private static makePfpUrl = (igId: string) => `https://firebasestorage.googleapis.com/v0/b/${PROJECT_DETAILS.storageBucket}/o/profilePics%2F${igId}?alt=media`;
+export class ProfileCache {
+  static cache: { [key: string]: ProfileCacheItem } = {}
+  private static makePfpUrl = (orgId: string) => `https://firebasestorage.googleapis.com/v0/b/${PROJECT_DETAILS.storageBucket}/o/profilePics%2F${orgId}?alt=media`;
   private static userEmail: string | null = null;
 
   static setEmail(email: string) {
@@ -16,31 +16,31 @@ export class InstagramProfileCache {
     this.cache = {};
   }
 
-  static updateItem(igIg: string, item: IgProfileCacheItem) {
-    this.cache[igIg] = item;
+  static updateItem(orgId: string, item: ProfileCacheItem) {
+    this.cache[orgId] = item;
   }
 
-  static async getProfileById(igId: string, forceRefresh: boolean = false): Promise<IgProfileCacheItem | null> {
+  static async getProfileById(orgId: string, forceRefresh: boolean = false): Promise<ProfileCacheItem | null> {
     try {
       if (this.userEmail === null) throw new Error("Email not initialized");
-      if (!forceRefresh && this.cache.hasOwnProperty(igId)) {
-        return this.cache[igId];
+      if (!forceRefresh && this.cache.hasOwnProperty(orgId)) {
+        return this.cache[orgId];
       }
       const firestore = getFirestore();
       const [profileDoc, memberSnapshot] = await Promise.all([
-        firestore.collection("igProfileMappings").doc(igId).get(),
+        firestore.collection("profileMappings").doc(orgId).get(),
         firestore.collection("memberMappings")
           .where("by", "==", this.userEmail)
-          .where("on", "==", igId).get()
+          .where("on", "==", orgId).get()
       ]);
       if (memberSnapshot.docs.length > 1) throw new Error(`Inconsistent member mapping length ${memberSnapshot.docs.length}`);
       if (!profileDoc.exists) throw new Error("Profile does not exist");
       const res = {
-        ...profileDoc.data() as Partial<IgProfileCacheItem>,
-        profilePicUrl: this.makePfpUrl(igId),
+        ...profileDoc.data() as Partial<ProfileCacheItem>,
+        profilePicUrl: this.makePfpUrl(orgId),
         isMember: !memberSnapshot.empty
-      } as IgProfileCacheItem;
-      this.cache[igId] = res;
+      } as ProfileCacheItem;
+      this.cache[orgId] = res;
       return res;
     } catch (error) {
       handleError(error);
@@ -48,18 +48,18 @@ export class InstagramProfileCache {
     }
   };
 
-  static async getProfilesByIds(igIds: string[]): Promise<IgProfileCacheItem[] | null> {
+  static async getProfilesByIds(orgIds: string[]): Promise<ProfileCacheItem[] | null> {
     try {
-      if (igIds.length === 0) return [];
+      if (orgIds.length === 0) return [];
       if (this.userEmail === null) throw new Error("Email not initialized");
-      if (igIds.length > 30) throw new Error("Search query too long");
+      if (orgIds.length > 30) throw new Error("Search query too long");
       const joinedIds = new Set<string>();
-      const igProfilePartialMappings: { [key: string]: Partial<IgProfileCacheItem> } = {};
-      const nonCachedIds = igIds.filter((igId) => !this.cache.hasOwnProperty(igId));
+      const profilePartialMappings: { [key: string]: Partial<ProfileCacheItem> } = {};
+      const nonCachedIds = orgIds.filter((orgId) => !this.cache.hasOwnProperty(orgId));
       const firestore = getFirestore();
       if (nonCachedIds.length > 0) {
         const [profileSnapshot, memberSnapshot] = await Promise.all([
-          firestore.collection("igProfileMappings")
+          firestore.collection("profileMappings")
             .where("__name__", "in", nonCachedIds)
             .get(),
           firestore.collection("memberMappings")
@@ -71,19 +71,19 @@ export class InstagramProfileCache {
         if (profileSnapshot.docs.length !== new Set(nonCachedIds).size) throw new Error("At least one profile does not exist");
         memberSnapshot.docs.forEach((doc) => { joinedIds.add(doc.data().on); });
         profileSnapshot.docs.forEach((doc) => {
-          igProfilePartialMappings[doc.id] = doc.data() as Partial<IgProfileCacheItem>;
+          profilePartialMappings[doc.id] = doc.data() as Partial<ProfileCacheItem>;
         });
       }
-      return igIds.map((igId) => {
-        if (this.cache.hasOwnProperty(igId)) {
-          return this.cache[igId];
+      return orgIds.map((orgId) => {
+        if (this.cache.hasOwnProperty(orgId)) {
+          return this.cache[orgId];
         } else {
           const cacheItem = {
-            ...igProfilePartialMappings[igId],
-            profilePicUrl: this.makePfpUrl(igId),
-            isMember: joinedIds.has(igId),
-          } as IgProfileCacheItem;
-          this.cache[igId] = cacheItem;
+            ...profilePartialMappings[orgId],
+            profilePicUrl: this.makePfpUrl(orgId),
+            isMember: joinedIds.has(orgId),
+          } as ProfileCacheItem;
+          this.cache[orgId] = cacheItem;
           return cacheItem;
         }
       });
@@ -93,12 +93,12 @@ export class InstagramProfileCache {
     }
   }
 
-  static async getProfilesBySnapshot(snapshot: FirebaseFirestoreTypes.QuerySnapshot): Promise<IgProfileCacheItem[] | null> {
+  static async getProfilesBySnapshot(snapshot: FirebaseFirestoreTypes.QuerySnapshot): Promise<ProfileCacheItem[] | null> {
     try {
       if (snapshot.empty) return [];
       if (this.userEmail === null) throw new Error("Email not initialized");
       const joinedIds = new Set<string>();
-      const igProfilePartialMappings: { [key: string]: Partial<IgProfileCacheItem> } = {};
+      const profilePartialMappings: { [key: string]: Partial<ProfileCacheItem> } = {};
       const nonCachedData = snapshot.docs.filter((doc) => !this.cache.hasOwnProperty(doc.id));
       const nonCachedIds = snapshot.docs.map((doc) => doc.id).filter((id) => !this.cache.hasOwnProperty(id));
       const firestore = getFirestore();
@@ -110,20 +110,20 @@ export class InstagramProfileCache {
         if (memberSnapshot.docs.length > nonCachedIds.length) throw new Error(`Inconsistent member mapping length ${memberSnapshot.docs.length}`);
         memberSnapshot.docs.forEach((doc) => { joinedIds.add(doc.data().on); });
         nonCachedData.forEach((doc) => {
-          igProfilePartialMappings[doc.id] = doc.data() as Partial<IgProfileCacheItem>;
+          profilePartialMappings[doc.id] = doc.data() as Partial<ProfileCacheItem>;
         });
       }
       return snapshot.docs.map((doc) => {
-        const igId = doc.id;
-        if (this.cache.hasOwnProperty(igId)) {
-          return this.cache[igId];
+        const orgId = doc.id;
+        if (this.cache.hasOwnProperty(orgId)) {
+          return this.cache[orgId];
         } else {
           const cacheItem = {
-            ...igProfilePartialMappings[igId],
-            profilePicUrl: this.makePfpUrl(igId),
-            isMember: joinedIds.has(igId),
-          } as IgProfileCacheItem;
-          this.cache[igId] = cacheItem;
+            ...profilePartialMappings[orgId],
+            profilePicUrl: this.makePfpUrl(orgId),
+            isMember: joinedIds.has(orgId),
+          } as ProfileCacheItem;
+          this.cache[orgId] = cacheItem;
           return cacheItem;
         }
       });
@@ -134,26 +134,26 @@ export class InstagramProfileCache {
   }
 };
 
-export class InstagramMemberListCache {
+export class MemberListCache {
   static cache: Record<string, string[]> = {};
-  static igId: string | null = null;
+  static orgId: string | null = null;
 
-  static setCredentials(igId: string) {
-    this.igId = igId;
+  static setCredentials(orgId: string) {
+    this.orgId = orgId;
   };
 
-  static async getMemberList(overrideIgId?: string): Promise<string[]> {
-    if (overrideIgId === undefined && this.igId === null) throw new Error("ID not initialized");
-    const targetIgId = overrideIgId ?? this.igId!;
-    if (this.cache.hasOwnProperty(targetIgId)) {
-      return this.cache[targetIgId];
+  static async getMemberList(overrideOrgId?: string): Promise<string[]> {
+    if (overrideOrgId === undefined && this.orgId === null) throw new Error("ID not initialized");
+    const targetOrgId = overrideOrgId ?? this.orgId!;
+    if (this.cache.hasOwnProperty(targetOrgId)) {
+      return this.cache[targetOrgId];
     };
-    const memberDoc = await getFirestore().collection("memberLists").doc(targetIgId).get();
+    const memberDoc = await getFirestore().collection("memberLists").doc(targetOrgId).get();
     const memberList = memberDoc.data()?.memberList;
     if (!Array.isArray(memberList)) {
       throw new Error("Received invalid value for member list");
     }
-    this.cache[targetIgId] = memberList;
+    this.cache[targetOrgId] = memberList;
     return memberList;
   }
 };

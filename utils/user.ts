@@ -1,9 +1,9 @@
 import { FirebaseAuthTypes } from "@react-native-firebase/auth";
 import { handleError } from "./helpers";
-import { InstagramDetails, UserProps, UserRemoteDetails } from "./interfaces";
+import { InstagramDetails, ProfileCacheItem, UserProps, UserRemoteDetails } from "./interfaces";
 import { retrieveInstagramProfile } from "./api/instagram";
-import { TokenResponse } from "expo-auth-session";
 import { getFirestore } from "@react-native-firebase/firestore";
+import { ProfileCache } from "./cache";
 
 const getUserRemoteDetails = async (authUser: FirebaseAuthTypes.User): Promise<UserRemoteDetails | null> => {
   try {
@@ -32,7 +32,7 @@ const getUserRemoteDetails = async (authUser: FirebaseAuthTypes.User): Promise<U
     handleError(error);
     return null;
   }
-}
+};
 
 export const setUserFromAuthUser: (authUser: FirebaseAuthTypes.User, setUserState: React.Dispatch<React.SetStateAction<UserProps>>) => Promise<void> = async (authUser, setUserState) => {
   const email = authUser?.email;
@@ -43,16 +43,14 @@ export const setUserFromAuthUser: (authUser: FirebaseAuthTypes.User, setUserStat
   }
   const idToken = await authUser.getIdTokenResult();
   const igToken = idToken.claims?.ig as string | undefined;
-  let igDetails: InstagramDetails | null = null;
-  let userDetails: UserRemoteDetails | null;
-  if (igToken !== undefined) {
-    [igDetails, userDetails] = await Promise.all([
-      retrieveInstagramProfile(igToken),
-      getUserRemoteDetails(authUser),
-    ]);
-  } else {
-    userDetails = await getUserRemoteDetails(authUser);
-  }
+  const orgId = idToken.claims?.o as string | undefined;
+  const retrieveInstagramProfilePromise = igToken !== undefined ? retrieveInstagramProfile(igToken) : Promise.resolve(null);
+  const getOrgDetailsPromise = orgId !== undefined ? ProfileCache.getProfileById(orgId) : Promise.resolve(null);
+  const [igDetails, orgDetails, userDetails] = await Promise.all([
+    retrieveInstagramProfilePromise,
+    getOrgDetailsPromise,
+    getUserRemoteDetails(authUser),
+  ]);
   if (userDetails === null) return;
   setUserState((current) => {
     return {
@@ -63,6 +61,10 @@ export const setUserFromAuthUser: (authUser: FirebaseAuthTypes.User, setUserStat
       major: userDetails.major,
       tags: userDetails.tags,
       following: userDetails.following,
+      orgId: orgId ?? null,
+      username: orgDetails?.username ?? null,
+      displayName: orgDetails?.name ?? null,
+      pictureUrl: orgDetails?.profilePicUrl ?? null,
       igToken: igToken ?? null,
       igPictureUrl: igDetails?.profilePictureUrl ?? null,
       igUserId: igDetails?.userId ?? null,

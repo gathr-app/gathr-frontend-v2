@@ -37,7 +37,7 @@ const SemesterSummaryItem: React.FC<{ postData: { gathrPostData: GathrPostData, 
     }}>
       <Image
         className="rounded mr-2"
-        source={postData.gathrPostData.imageUrls[0]}
+        source={postData.gathrPostData.mediaUrls[0]}
         style={{width: 120, height: 120}}
       />
       <View className="flex-1">

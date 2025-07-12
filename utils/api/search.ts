@@ -1,7 +1,7 @@
 import { FirebaseFirestoreTypes, getFirestore } from "@react-native-firebase/firestore";
-import { InstagramProfileCache } from "../cache";
+import { ProfileCache } from "../cache";
 import { getUniversityDomain, handleError } from "../helpers";
-import { IgProfileCacheItem } from "../interfaces";
+import { ProfileCacheItem } from "../interfaces";
 import { fuzzy } from "fast-fuzzy";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
@@ -15,7 +15,7 @@ export class SearchPaginator {
   noMoreLeft: boolean;
   firestore: FirebaseFirestoreTypes.Module;
   batchSize: number;
-  searchResults: { igId: string, profileCache: IgProfileCacheItem }[];
+  searchResults: { orgId: string, profileCache: ProfileCacheItem }[];
   
   constructor(tagFilter: string, email: string) {
     this.domain = getUniversityDomain(email);
@@ -29,7 +29,7 @@ export class SearchPaginator {
 
   fetchOrgs = async () => {
     if (this.noMoreLeft) return;
-    let query = this.firestore.collection("igProfileMappings")
+    let query = this.firestore.collection("profileMappings")
       .where("universityDomain", "==", this.domain)
       .where("tags", "array-contains", this.tagFilter)
       .orderBy("memberCount", "desc")
@@ -42,10 +42,10 @@ export class SearchPaginator {
       this.noMoreLeft = true;
       return;
     }
-    const cacheItems = await InstagramProfileCache.getProfilesBySnapshot(snapshot);
+    const cacheItems = await ProfileCache.getProfilesBySnapshot(snapshot);
     if (cacheItems === null) return;
     const newResults = snapshot.docs.map((doc, idx) => ({
-      igId: doc.id as string,
+      orgId: doc.id as string,
       profileCache: cacheItems[idx]
     }));
     this.lastItem = {
@@ -105,21 +105,21 @@ export class SearchManager {
   };
 
   private static getIdsWithSimilarityThreshold = (search: string, threshold: number): string[] => {
-    const keysWithDistances = Object.entries(this.orgMappings).map(([igId, { username, bio, name }]) => {
+    const keysWithDistances = Object.entries(this.orgMappings).map(([orgId, { username, bio, name }]) => {
       const nameScore = fuzzy(search, name ?? "");
       const bioScore = fuzzy(search, bio ?? "");
       const usernameScore = fuzzy(search, username);
       return {
-        igId,
+        orgId,
         score: 0.4 * nameScore + 0.3 * usernameScore + 0.3 * bioScore,
       }
     });
     keysWithDistances.sort((a, b) => b.score - a.score);
     // firestore restriction of 30 for "in" query
-    return keysWithDistances.slice(0, 30).map((item) => item.igId);
+    return keysWithDistances.slice(0, 30).map((item) => item.orgId);
   };
 
-  static fetchOrgsByFilter = async (tagFilter: string): Promise<{ igId: string, profileCache: IgProfileCacheItem }[]> => {
+  static fetchOrgsByFilter = async (tagFilter: string): Promise<{ orgId: string, profileCache: ProfileCacheItem }[]> => {
     try {
       if (this.email === null) {
         throw new Error("Null email");
@@ -142,17 +142,17 @@ export class SearchManager {
     }
   };
 
-  static fetchOrgsByQuery = async (search: string): Promise<{ igId: string, profileCache: IgProfileCacheItem }[]> => {
+  static fetchOrgsByQuery = async (search: string): Promise<{ orgId: string, profileCache: ProfileCacheItem }[]> => {
     if (search === "") return [];
 
-    const igIds = this.getIdsWithSimilarityThreshold(search, 5);
-    if (igIds.length === 0) return [];
+    const orgIds = this.getIdsWithSimilarityThreshold(search, 5);
+    if (orgIds.length === 0) return [];
 
-    const profiles = await InstagramProfileCache.getProfilesByIds(igIds);
+    const profiles = await ProfileCache.getProfilesByIds(orgIds);
     if (profiles === null) return [];
 
-    return igIds.map((igId, index) => ({
-      igId,
+    return orgIds.map((orgId, index) => ({
+      orgId,
       profileCache: profiles[index]
     }));
   };

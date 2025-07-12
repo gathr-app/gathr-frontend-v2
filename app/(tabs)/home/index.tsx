@@ -1,6 +1,6 @@
 import HomeView from "@/components/homeView";
 import { goToBasePost } from "@/utils/api/feed";
-import { InstagramProfileCache } from "@/utils/cache";
+import { ProfileCache } from "@/utils/cache";
 import { backgroundToActiveOrUnknown } from "@/utils/helpers";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect } from "react";
@@ -26,7 +26,7 @@ const Home = () => {
         goToBasePost(params.post as string, user.email);
       } else if (params.userId) {
         router.dismissTo("home");
-        InstagramProfileCache.getProfileById(params.userId as string).then((cacheItem) => {
+        ProfileCache.getProfileById(params.userId as string).then((cacheItem) => {
           if (cacheItem === null) return;
           router.push({
             pathname: `/home/orgPage`,

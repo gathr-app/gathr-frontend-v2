@@ -16,7 +16,7 @@ import * as NavigationBar from 'expo-navigation-bar';
 import { goToBasePost, UpcomingEventPostLoader } from "@/utils/api/feed";
 import { JoinedOrgLoader } from "@/utils/api/org";
 import { uploadFcm } from "@/utils/api/user";
-import { InstagramProfileCache } from "@/utils/cache";
+import { ProfileCache } from "@/utils/cache";
 import { GlobalData } from "@/utils/globalData";
 import { createEventFromGathrPostData, findEventInCalendar, handlePushBackgroundOperation } from "@/utils/helpers";
 import { GlobalContextProps, IsLoggedIn, UserProps } from "@/utils/interfaces";
@@ -82,6 +82,10 @@ const RootLayout: React.FC = () => {
     major: "",
     tags: [],
     following: [],
+    orgId: null,
+    username: null,
+    displayName: null,
+    pictureUrl: null,
     igUserId: null,
     igToken: null,
     igPictureUrl: null,
@@ -107,7 +111,7 @@ const RootLayout: React.FC = () => {
       return;
     }
     // the below to loaders are used across many views and need to be initialzed with email at root level
-    InstagramProfileCache.setEmail(user.email);
+    ProfileCache.setEmail(user.email);
     JoinedOrgLoader.setEmail(user.email);
     UpcomingEventPostLoader.setEmail(user.email);
     SearchManager.setEmail(user.email);

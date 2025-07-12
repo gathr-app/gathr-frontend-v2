@@ -141,7 +141,7 @@ const Calendar = () => {
                       pathname: "/calendar/orgPage",
                       params: {
                         filterType: "_org",
-                        filterKey: item.gathrPostData.igUserId,
+                        filterKey: item.gathrPostData.orgId,
                         username: item.profileCache.username,
                         description: item.profileCache.bio,
                         pfpUrl: encodeURI(item.profileCache.profilePicUrl),

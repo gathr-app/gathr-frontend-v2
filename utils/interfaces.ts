@@ -16,6 +16,10 @@ export interface UserProps {
   major: string;
   tags: string[];
   following: string[];
+  orgId: string | null;
+  displayName: string | null;
+  username: string | null;
+  pictureUrl: string | null;
   igUserId: string | null;
   igDisplayName: string | null;
   igUsername: string | null;
@@ -72,7 +76,7 @@ export interface FixedSafeAreaViewProps extends ViewProps {
 }
 
 export interface IgPostData {
-  igId: string;
+  igMediaId: string;
   igCaption: string | null;
   igMediaProductType: "AD" | "FEED" | "STORY" | "REELS";
   igMediaType: "CAROUSEL_ALBUM" | "IMAGE" | "VIDEO";
@@ -81,11 +85,11 @@ export interface IgPostData {
 }
 
 export interface GathrPostData {
-  igMediaId: string;
-  igUserId: string;
+  mediaId: string;
+  orgId: string;
   title: string;
   description: string | null;
-  imageUrls: string[];
+  mediaUrls: string[];
   startDate: number;
   endDate: number;
   location: string;
@@ -108,7 +112,7 @@ export interface BasePostInternalProps {
 }
 
 export interface BasePostExternalProps {
-  profileCache: IgProfileCacheItem;
+  profileCache: ProfileCacheItem;
   gathrPostData: GathrPostData;
   attendanceStatus: AttendanceStatus;
 }
@@ -134,7 +138,7 @@ export interface OrgProps {
   injectedPost?: string;
 }
 
-export interface IgProfileCacheItem {
+export interface ProfileCacheItem {
   username: string;
   bio: string | null;
   name: string | null;
@@ -144,11 +148,7 @@ export interface IgProfileCacheItem {
   majors: string[];
   isMember: boolean;
   mostRecentAdmin: string;
-}
-
-export interface IcsParticipant {
-  name: string
-  email: string
+  igUserId: string | null;
 }
 
 export interface FeedFilter {

@@ -1,8 +1,8 @@
 import { FirebaseFirestoreTypes, getFirestore } from "@react-native-firebase/firestore";
 import { FirebaseStorageTypes, getStorage } from "@react-native-firebase/storage";
-import { AttendanceCache, InstagramMemberListCache, InstagramProfileCache } from "../cache";
+import { AttendanceCache, MemberListCache, ProfileCache } from "../cache";
 import { formatDateLocal, getSemesterDates, handleError } from "../helpers";
-import { AttendanceItem, AttendancePerson, AttendanceStatus, BasePostExternalProps, GathrPostData, IgGathrPostData, IgProfileCacheItem, ShowedUpItem } from "../interfaces";
+import { AttendanceItem, AttendancePerson, AttendanceStatus, GathrPostData, ProfileCacheItem, ShowedUpItem } from "../interfaces";
 import { getFunctions, httpsCallable } from "@react-native-firebase/functions";
 
 export const updateOrg = async (obj: {[key: string]: any }): Promise<boolean> => {
@@ -70,7 +70,7 @@ export const sendAnalyticsMail = async (title: string, csvContent: string): Prom
 };
 
 export class JoinedOrgLoader {
-  static orgs: IgProfileCacheItem[] = [];
+  static orgs: ProfileCacheItem[] = [];
   static orgIds: string[] = [];
   static batchSize = 12;
   static noMoreLeft = false;
@@ -108,10 +108,10 @@ export class JoinedOrgLoader {
         return;
       }
       const ids = snapshot.docs.map((doc) => doc.data().on as string);
-      const orgPromises: Promise<IgProfileCacheItem[] | null>[] = [];
+      const orgPromises: Promise<ProfileCacheItem[] | null>[] = [];
       for (let i = 0; i < ids.length; i = i + 30) {
         const idChunk = ids.slice(i, i + 30);
-        orgPromises.push(InstagramProfileCache.getProfilesByIds(idChunk));
+        orgPromises.push(ProfileCache.getProfilesByIds(idChunk));
       }
       const orgData = await Promise.all(orgPromises);
       this.lastDate = snapshot.docs[snapshot.docs.length - 1].data().at;
@@ -185,7 +185,7 @@ class FormResponseIndividualHandler {
   };
 
   refresh = async () => {
-    const memberList = await InstagramMemberListCache.getMemberList();
+    const memberList = await MemberListCache.getMemberList();
     const memberSet = new Set(memberList);
     await saveFormResponsesManual(this.attendanceItem.formId);
     const showedUpList = await this.getShowedUp();
@@ -331,7 +331,7 @@ class FormResponseIndividualHandler {
 export class FormResponseHandler {
   private static handlers: Record<string, FormResponseIndividualHandler> = {};
   private static firestore = getFirestore();
-  private static igUserId: string;
+  private static orgId: string;
   static semesterMappings: Record<string, { gathrPostData: GathrPostData, attendanceItem: AttendanceItem }[]> = {};
   static stats: Record<string, {
     eventCount: number;
@@ -345,8 +345,8 @@ export class FormResponseHandler {
     guestAbsent: number;
   }> = {};
 
-  static setCredentials = (igUserId: string) => {
-    this.igUserId = igUserId;
+  static setCredentials = (orgId: string) => {
+    this.orgId = orgId;
   };
 
   static getHandlerFromAttendanceCache = (attendanceItem: AttendanceItem) => {
@@ -368,7 +368,7 @@ export class FormResponseHandler {
   static refreshAll = async (semester: string, force: boolean = false) => {
     const { start, end } = getSemesterDates(semester);
     const snapshot = await this.firestore.collection("posts")
-      .where("igUserId", "==", this.igUserId)
+      .where("orgId", "==", this.orgId)
       .where("startDate", ">=", start.getTime())
       .where("startDate", "<=", end.getTime())
       .get();
