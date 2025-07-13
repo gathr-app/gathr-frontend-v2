@@ -111,7 +111,8 @@ const config: ExpoConfig = {
       }
     ],
     "expo-secure-store",
-    "expo-font"
+    "expo-font",
+    "expo-video",
   ],
   extra: {
     eas: {

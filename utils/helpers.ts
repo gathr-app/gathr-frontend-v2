@@ -35,7 +35,7 @@ export const handleError: (err: unknown) => void = (err) => {
     console.error(err);
     showAlert(err, "danger");
   } else if (err instanceof Error) {
-    console.error(err.message);
+    console.error(err.stack);
     showAlert(err.message, "danger");
   }
 };

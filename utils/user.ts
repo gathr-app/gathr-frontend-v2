@@ -34,7 +34,7 @@ const getUserRemoteDetails = async (authUser: FirebaseAuthTypes.User): Promise<U
   }
 };
 
-export const setUserFromAuthUser: (authUser: FirebaseAuthTypes.User, setUserState: React.Dispatch<React.SetStateAction<UserProps>>) => Promise<void> = async (authUser, setUserState) => {
+export const setUserFromAuthUser = async (authUser: FirebaseAuthTypes.User, setUserState: React.Dispatch<React.SetStateAction<UserProps>>) => {
   const email = authUser?.email;
   const name = authUser?.displayName ?? "User, User"; // default for app store verification
   if (!email) {

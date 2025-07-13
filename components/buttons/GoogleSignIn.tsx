@@ -9,6 +9,7 @@ import { IsLoggedIn, UserProps } from "@/utils/interfaces";
 import { setUserFromAuthUser } from "@/utils/user";
 import PossiblyDisabledButton from "./PossiblyDisabledButton";
 import { createUser } from "@/utils/api/user";
+import { getFunctions } from "@react-native-firebase/functions";
 
 const buttonTexts = [
   "Continue",
@@ -56,7 +57,10 @@ const GoogleSignIn: React.FC<{ textIdx: number | null }> = ({ textIdx }) => {
           throw new Error(`Please sign in with an account from ${domains[textIdx!]}!`);
         }
         const googleCredential = auth.GoogleAuthProvider.credential(idToken);
-        await auth().signInWithCredential(googleCredential);
+        const userCredential = await auth().signInWithCredential(googleCredential);
+        if (userCredential.additionalUserInfo?.isNewUser) {
+          await getFunctions().httpsCallable("setOrgClaimsIfPresent")();
+        }
       }
       const currentUser = auth().currentUser;
       if (currentUser === null) {

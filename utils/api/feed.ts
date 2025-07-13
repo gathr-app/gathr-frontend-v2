@@ -101,7 +101,7 @@ export class GathrPostLoader {
   };
 
   async getPosts() {
-    try {
+    // try {
       if (this.noMoreLeft || this.isLoading) { return; }
       this.isLoading = true;
       const collection = this.firestore.collection("posts");
@@ -173,11 +173,11 @@ export class GathrPostLoader {
         attendanceStatus: postItem.attendanceStatus,
       }));
       this.postPropsList = [...this.postPropsList, ...newPosts];
-    } catch (error) {
-      handleError(error);
-    } finally {
-      this.isLoading = false;
-    }
+    // } catch (error) {
+    //   handleError(error);
+    // } finally {
+    //   this.isLoading = false;
+    // }
   };
 };
 
