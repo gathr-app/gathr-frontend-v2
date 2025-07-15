@@ -1,7 +1,7 @@
 import { View, Text, TouchableOpacity } from "react-native";
 import React, { useEffect, useState } from "react";
 import { Image } from "expo-image";
-import { AttendanceItem, GathrPostData } from "@/utils/interfaces";
+import { RsvpItem, GathrPostData } from "@/utils/interfaces";
 import { useRouter } from "expo-router";
 import { useIsFocused } from "@react-navigation/native";
 import { GlobalData } from "@/utils/globalData";
@@ -10,19 +10,19 @@ import { formatDateRangeLocal, formatPercentage } from "@/utils/helpers";
 import { summaryBarColors } from "@/utils/constants";
 import { BarChartItem } from "./barChartItem";
 
-const SemesterSummaryItem: React.FC<{ postData: { gathrPostData: GathrPostData, attendanceItem: AttendanceItem }; isPointMode: boolean }> = ({ postData, isPointMode }) => {
+const SemesterSummaryItem: React.FC<{ postData: { gathrPostData: GathrPostData, rsvpItem: RsvpItem }; isPointMode: boolean }> = ({ postData, isPointMode }) => {
 
-  const [points, setPoints] = useState(postData.attendanceItem.points);
+  const [points, setPoints] = useState(postData.rsvpItem.points);
   const [isSaveButtonDisabled, setIsSaveButtonDisabled] = useState(false);
 
   const router = useRouter();
   const isFocused = useIsFocused();
   useEffect(() => {
     if (!isFocused) return;
-    GlobalData.gathrAttendancePostData = null;
+    GlobalData.gathrSummaryPostData = null;
   }, [isFocused]);
 
-  const handler = FormResponseHandler.getHandlerFromAttendanceCache(postData.attendanceItem);
+  const handler = FormResponseHandler.getHandlerFromRsvpCache(postData.rsvpItem);
 
   const metrics = [
     formatPercentage((handler.memberPresent + handler.guestPresent) / (handler.memberPresent + handler.guestPresent + handler.memberAbsent + handler.guestAbsent)),
@@ -32,7 +32,7 @@ const SemesterSummaryItem: React.FC<{ postData: { gathrPostData: GathrPostData, 
 
   return (
     <TouchableOpacity className="m-2 flex-row" onPress={() => {
-      GlobalData.gathrAttendancePostData = postData;
+      GlobalData.gathrSummaryPostData = postData;
       router.push("summaryIndividual");
     }}>
       <Image

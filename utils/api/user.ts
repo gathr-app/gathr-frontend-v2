@@ -1,6 +1,6 @@
 import { getFunctions, httpsCallable } from "@react-native-firebase/functions";
 import { handleError } from "../helpers";
-import { AttendanceStatus } from "../interfaces";
+import { RsvpStatus } from "../interfaces";
 
 export const createUser = async (): Promise<boolean> => {
   const functions = getFunctions();
@@ -48,11 +48,11 @@ export const joinLeaveOrg = async (isJoining: boolean, on: string): Promise<bool
   }
 };
 
-export const addEvent = async (docId: string, newAttendanceStatus: AttendanceStatus): Promise<boolean> => {
+export const addEvent = async (docId: string, newRsvpStatus: RsvpStatus): Promise<boolean> => {
   const functions = getFunctions();
   const addEventFunc = httpsCallable(functions, "addEvent");
   try {
-    await addEventFunc({ docId, rsvpMode: newAttendanceStatus });
+    await addEventFunc({ docId, rsvpMode: newRsvpStatus });
     return true;
   } catch (error) {
     handleError(error);

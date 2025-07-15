@@ -15,9 +15,9 @@ import { FixedSafeAreaView } from "@/components/fixedSafeAreaView";
 import { Spinner } from "@/components/progress";
 import { UpcomingEventPostLoader } from "@/utils/api/feed";
 import { addEvent } from "@/utils/api/user";
-import { AttendanceCache } from "@/utils/cache";
+import { RsvpCache } from "@/utils/cache";
 import { backgroundToActiveOrUnknown, createEventFromGathrPostData, findEventInCalendar, formatDateRangeLocal, showTutorialMessage } from "@/utils/helpers";
-import { AttendanceStatus, BasePostExternalProps } from "@/utils/interfaces";
+import { RsvpStatus, BasePostExternalProps } from "@/utils/interfaces";
 import { GlobalData } from "@/utils/globalData";
 
 
@@ -25,7 +25,7 @@ const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
 
 // [status, display text] mapping
-const attendanceStatuses: [AttendanceStatus, string][] = [
+const rsvpStatuses: [RsvpStatus, string][] = [
   ["accepted", "Attending"],
   ["tentative", "Maybe"],
   ["declined", "Not Attending"],
@@ -53,29 +53,29 @@ const Calendar = () => {
     }
   };
 
-  const acceptOrTentativeOrDeclineEvent = async (index: number, attendanceStatus: AttendanceStatus) => {
+  const acceptOrTentativeOrDeclineEvent = async (index: number, rsvpStatus: RsvpStatus) => {
     const oldPostProps = UpcomingEventPostLoader.postPropsList;
     const docId = (oldPostProps[index] as BasePostExternalProps).gathrPostData.docId;
-    const oldAttendanceStatus = (oldPostProps[index] as BasePostExternalProps).attendanceStatus;
+    const oldRsvpStatus = (oldPostProps[index] as BasePostExternalProps).rsvpStatus;
     const newPostProps = [...oldPostProps]; // need to create deep copy or set state fails
-    (newPostProps[index] as BasePostExternalProps).attendanceStatus = attendanceStatus;
+    (newPostProps[index] as BasePostExternalProps).rsvpStatus = rsvpStatus;
     UpcomingEventPostLoader.postPropsList = newPostProps; // reassign data in the loader
-    AttendanceCache.setAttendanceCacheForEmail(docId, user.email, attendanceStatus); // need to update cached attendance state
+    RsvpCache.setRsvpCacheForEmail(docId, user.email, rsvpStatus); // need to update cached rsvp state
     setPostProps(newPostProps); // and then set it to the state
-    const isSuccess = await addEvent(docId, attendanceStatus);
+    const isSuccess = await addEvent(docId, rsvpStatus);
     if (!isSuccess) { // fallback if failed
       UpcomingEventPostLoader.postPropsList = oldPostProps; // reassign data in the loader
-      AttendanceCache.setAttendanceCacheForEmail(docId, user.email, oldAttendanceStatus); // need to update cached attendance state
+      RsvpCache.setRsvpCacheForEmail(docId, user.email, oldRsvpStatus); // need to update cached rsvp state
       setPostProps(oldPostProps); // and then set it to the state
     } else { // after api call success safely add/delete event if needed (for deletion, this is necessary, but for other 2 cases this is a fail-safe)
       const gathrPostData = (oldPostProps[index] as BasePostExternalProps).gathrPostData;
       const evt = await findEventInCalendar(gathrPostData);
       if (evt !== null) {
-        if (attendanceStatus === "declined") {
+        if (rsvpStatus === "declined") {
           await deleteEventAsync(evt.id);
         }
       } else {
-        if (attendanceStatus === "accepted" || attendanceStatus === "tentative") {
+        if (rsvpStatus === "accepted" || rsvpStatus === "tentative") {
           await createEventFromGathrPostData(gathrPostData);
         }
       }
@@ -91,7 +91,7 @@ const Calendar = () => {
   useEffect(() => {
     // if the user changes rsvp in home tab it needs to be reflected here
     if (UpcomingEventPostLoader.postPropsList.length === 0) return;
-    UpcomingEventPostLoader.propagateAttendanceCache().then(() => {
+    UpcomingEventPostLoader.propagateRsvpCache().then(() => {
       setPostProps(UpcomingEventPostLoader.postPropsList);
     });
   }, [isFocused]);
@@ -127,7 +127,7 @@ const Calendar = () => {
             <View>
               <Text className="text-appSecondary font-bold mt-2 mb-4">{item}</Text>
             </View> :
-            <View className={`overflow-hidden ${item.attendanceStatus === "declined" ? "h-0" : "h-auto"}`}>
+            <View className={`overflow-hidden ${item.rsvpStatus === "declined" ? "h-0" : "h-auto"}`}>
               <View className="flex-row">
                 <Image
                   className="rounded-full mr-2 mt-2"
@@ -172,12 +172,12 @@ const Calendar = () => {
                     <Text className="text-appSecondary font-light mb-2">{formatDateRangeLocal(item.gathrPostData.startDate, item.gathrPostData.endDate)}</Text>
                   </TouchableOpacity>
                   <View className="flex-row gap-2 mb-4 h-7">{/* Allow user to change their RSVP status */}
-                    {attendanceStatuses.map(([attendanceStatus, attendanceButtonText], idx) =>
-                      <TouchableOpacity disabled={now.current.getTime() > item.gathrPostData.startDate} key={idx} className={`my-auto ${attendanceStatus === item.attendanceStatus ? "bg-appForeground" : ""} border-appForeground rounded-md px-2 py-1 border ${now.current.getTime() > item.gathrPostData.startDate ? "opacity-50" : ""}`} onPress={() => {
+                    {rsvpStatuses.map(([rsvpStatus, rsvpButtonText], idx) =>
+                      <TouchableOpacity disabled={now.current.getTime() > item.gathrPostData.startDate} key={idx} className={`my-auto ${rsvpStatus === item.rsvpStatus ? "bg-appForeground" : ""} border-appForeground rounded-md px-2 py-1 border ${now.current.getTime() > item.gathrPostData.startDate ? "opacity-50" : ""}`} onPress={() => {
                         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
-                        acceptOrTentativeOrDeclineEvent(index, attendanceStatus);
+                        acceptOrTentativeOrDeclineEvent(index, rsvpStatus);
                       }}>
-                        <Text className={attendanceStatus === item.attendanceStatus ? "text-appPrimary" : "text-appForeground"}>{attendanceButtonText}</Text>
+                        <Text className={rsvpStatus === item.rsvpStatus ? "text-appPrimary" : "text-appForeground"}>{rsvpButtonText}</Text>
                       </TouchableOpacity>
                     )}
                   </View>

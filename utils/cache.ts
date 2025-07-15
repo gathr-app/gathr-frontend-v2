@@ -1,6 +1,6 @@
 import { FirebaseFirestoreTypes, getFirestore } from "@react-native-firebase/firestore";
-import { attendanceStatusFromAttendanceItem, handleError } from "./helpers";
-import { AttendanceItem, AttendanceStatus, ProfileCacheItem } from "./interfaces";
+import { rsvpStatusFromRsvpItem, handleError } from "./helpers";
+import { ProfileCacheItem, RsvpItem, RsvpStatus } from "./interfaces";
 import { PROJECT_DETAILS } from "./constants";
 
 export class ProfileCache {
@@ -158,39 +158,39 @@ export class MemberListCache {
   }
 };
 
-export class AttendanceCache {
+export class RsvpCache {
   private static firestore = getFirestore();
-  static attendances: { [key: string]: AttendanceItem } = {};
+  static rsvps: { [key: string]: RsvpItem } = {};
 
-  static fetchAttendanceItem = async (id: string, forceRefresh?: boolean) => {
-    if (!forceRefresh && this.attendances.hasOwnProperty(id)) {
-      return this.attendances[id];
+  static fetchRsvpItem = async (id: string, forceRefresh?: boolean) => {
+    if (!forceRefresh && this.rsvps.hasOwnProperty(id)) {
+      return this.rsvps[id];
     }
-    const doc = await this.firestore.collection("attendances").doc(id).get();
+    const doc = await this.firestore.collection("rsvps").doc(id).get();
     const data = doc.data();
-    if (data === undefined) throw new Error("Failed to retrieve attendance data")
-    const attendanceItem = data as AttendanceItem;
-    this.attendances[id] = attendanceItem;
-    return attendanceItem;
+    if (data === undefined) throw new Error("Failed to retrieve rsvp data")
+    const rsvpItem = data as RsvpItem;
+    this.rsvps[id] = rsvpItem;
+    return rsvpItem;
   };
 
-  static getAttendanceStatusForEmail = async (id: string, email: string, forceRefresh?: boolean): Promise<AttendanceStatus | null> => {
+  static getRsvpStatusForEmail = async (id: string, email: string, forceRefresh?: boolean): Promise<RsvpStatus | null> => {
     try {
-      const attendanceItem = await this.fetchAttendanceItem(id, forceRefresh);
-      return attendanceStatusFromAttendanceItem(email, attendanceItem);
+      const rsvpItem = await this.fetchRsvpItem(id, forceRefresh);
+      return rsvpStatusFromRsvpItem(email, rsvpItem);
     } catch {
       return null;
     }
   };
 
-  static setAttendanceCacheForEmail = async (id: string, email: string, newStatus: AttendanceStatus) => {
-    const attendanceStatus = await this.getAttendanceStatusForEmail(id, email);
-    if (attendanceStatus === null || newStatus === "notInvited") {
+  static setRsvpCacheForEmail = async (id: string, email: string, newStatus: RsvpStatus) => {
+    const rsvpStatus = await this.getRsvpStatusForEmail(id, email);
+    if (rsvpStatus === null || newStatus === "notInvited") {
       return;
     }
-    if (attendanceStatus !== "notInvited") {
-      this.attendances[id][attendanceStatus] = this.attendances[id][attendanceStatus].filter((item) => item !== email);
+    if (rsvpStatus !== "notInvited") {
+      this.rsvps[id][rsvpStatus] = this.rsvps[id][rsvpStatus].filter((item) => item !== email);
     }
-    this.attendances[id][newStatus].push(email);
+    this.rsvps[id][newStatus].push(email);
   };
 };

@@ -191,7 +191,7 @@ const HomeView: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHo
 
   useEffect(() => { // changing rsvp on calendar tab should propagate changes in this view
     if (postLoader.postPropsList.length === 0) return;
-    postLoader.propagateAttendanceCache().then(() => {
+    postLoader.propagateRsvpCache().then(() => {
       setPostPropsList(postLoader.postPropsList);
     });
   }, [isFocused]);

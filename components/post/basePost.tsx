@@ -6,12 +6,12 @@ import { Image, ImageSource } from "expo-image";
 import * as Haptics from "expo-haptics";
 import { Notifier, NotifierComponents } from "react-native-notifier";
 
-import { AttendanceStatus, BasePostProps } from "@/utils/interfaces";
+import { RsvpStatus, BasePostProps } from "@/utils/interfaces";
 import { useGlobalContext } from "@/app/_layout";
 import DynamicImage from "../dynamicImage";
 import Carousel from "../Carousel";
 import { addEvent } from "@/utils/api/user";
-import { AttendanceCache } from "@/utils/cache";
+import { RsvpCache } from "@/utils/cache";
 import ContextMenu from "react-native-context-menu-view";
 import { useIsFocused } from "@react-navigation/native";
 import { createEventFromGathrPostData, findEventInCalendar, formatDateLocal, showTutorialMessage } from "@/utils/helpers";
@@ -21,7 +21,7 @@ const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
 
 // [status, display text] mapping
-export const attendanceStatusText: Record<AttendanceStatus, [string, string, string]> = {
+export const rsvpStatusText: Record<RsvpStatus, [string, string, string]> = {
   accepted: [
     "Attending",
     colors.appPrimary,
@@ -49,13 +49,13 @@ export const attendanceStatusText: Record<AttendanceStatus, [string, string, str
   ],
 };
 
-const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, profileCache, gathrPostData, attendanceStatus }) => {
+const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, profileCache, gathrPostData, rsvpStatus }) => {
 
   const { user } = useGlobalContext();
 
   const [isDescriptionShown, setIsDescriptionShown] = useState(false);
   const [carouselIdx, setCarouselIdx] = useState(0);
-  const [attendanceStatusState, setAttendanceStatusState] = useState<AttendanceStatus>(attendanceStatus);
+  const [rsvpStatusState, setRsvpStatusState] = useState<RsvpStatus>(rsvpStatus);
 
   const carouselSelectionIndication = useMemo(() => {
     const selection = Array(gathrPostData.mediaUrls.length).fill(false) as boolean[];
@@ -86,26 +86,26 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, pro
     };
   }, []);
 
-  useEffect(() => { // when postloader propagates attendance cache change, need to reflect
-    setAttendanceStatusState(attendanceStatus)
-  }, [attendanceStatus]);
+  useEffect(() => { // when postloader propagates rsvp cache change, need to reflect
+    setRsvpStatusState(rsvpStatus)
+  }, [rsvpStatus]);
 
-  const eventAddHelper = async (newAttendanceStatus: AttendanceStatus) => {
+  const eventAddHelper = async (newRsvpStatus: RsvpStatus) => {
     if (isExpired.current) return;
-    const oldAttendanceStatus = attendanceStatusState;
-    if (oldAttendanceStatus === newAttendanceStatus) return;
-    setAttendanceStatusState(newAttendanceStatus);
-    AttendanceCache.setAttendanceCacheForEmail(gathrPostData.docId, user.email, newAttendanceStatus);
+    const oldRsvpStatus = rsvpStatusState;
+    if (oldRsvpStatus === newRsvpStatus) return;
+    setRsvpStatusState(newRsvpStatus);
+    RsvpCache.setRsvpCacheForEmail(gathrPostData.docId, user.email, newRsvpStatus);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
     let createdEvtId: string | null = null;
     let deletedEvt: Event | null = null;
-    if ((newAttendanceStatus === "accepted" || newAttendanceStatus === "tentative") && (oldAttendanceStatus === "notInvited" || oldAttendanceStatus === "declined")) {
+    if ((newRsvpStatus === "accepted" || newRsvpStatus === "tentative") && (oldRsvpStatus === "notInvited" || oldRsvpStatus === "declined")) {
       createdEvtId = await createEventFromGathrPostData(gathrPostData);
-    } else if (newAttendanceStatus === "declined") {
+    } else if (newRsvpStatus === "declined") {
       deletedEvt = await findEventInCalendar(gathrPostData);
       if (deletedEvt === null) return;
       await deleteEventAsync(deletedEvt.id);
-    } else if ((newAttendanceStatus === "accepted" || newAttendanceStatus === "tentative") && (oldAttendanceStatus === "notResponded")) {
+    } else if ((newRsvpStatus === "accepted" || newRsvpStatus === "tentative") && (oldRsvpStatus === "notResponded")) {
       // This is a fail-safe, as rsvp pending events should already be on the calendar.
       // But Apple says that background tasks are "not guaranteed to be delivered"
       // so there is a chance the calendar notif never arrives due to low battery, etc
@@ -115,12 +115,12 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, pro
         await createEventFromGathrPostData(gathrPostData);
       }
     }
-    const isSuccess = await addEvent(gathrPostData.docId, newAttendanceStatus);
+    const isSuccess = await addEvent(gathrPostData.docId, newRsvpStatus);
     if (isSuccess) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       Notifier.showNotification({
         title: "Success!",
-        description: oldAttendanceStatus === "notInvited" ? `${gathrPostData.title} was added to your calendar.` : "Your response was updated.",
+        description: oldRsvpStatus === "notInvited" ? `${gathrPostData.title} was added to your calendar.` : "Your response was updated.",
         Component: NotifierComponents.Notification,
         componentProps: {
           titleStyle: {
@@ -135,7 +135,7 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, pro
           },
         },
         onPress: async () => {
-          if (newAttendanceStatus === "declined") return;
+          if (newRsvpStatus === "declined") return;
           const evt = await findEventInCalendar(gathrPostData);
           if (evt === null) return;
           openEventInCalendarAsync({ id: evt.id });
@@ -146,8 +146,8 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, pro
         showTutorialMessage("firstCalendarAdd", `Interested in ${profileCache.fullName}? Click on their logo in the top-left to join them and get notified when they post!`);
       }, 1000);
     } else { // fallback if failed
-      AttendanceCache.setAttendanceCacheForEmail(gathrPostData.docId, user.email, oldAttendanceStatus);
-      setAttendanceStatusState(oldAttendanceStatus);
+      RsvpCache.setRsvpCacheForEmail(gathrPostData.docId, user.email, oldRsvpStatus);
+      setRsvpStatusState(oldRsvpStatus);
       if (createdEvtId !== null) {
         await deleteEventAsync(createdEvtId);
       } else if (deletedEvt !== null) {
@@ -204,10 +204,10 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, pro
         </TouchableOpacity>
         <View className="absolute bottom-0 flex-row items-baseline justify-between w-full">
           <ContextMenu
-            disabled={attendanceStatusState === "notInvited" || isExpired.current}
+            disabled={rsvpStatusState === "notInvited" || isExpired.current}
             dropdownMenuMode
             className=""
-            actions={attendanceStatusState === "notInvited" ? [
+            actions={rsvpStatusState === "notInvited" ? [
               {title: "Attending"},
               {title: "Maybe"},
             ] : [
@@ -216,23 +216,23 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, pro
               {title: "Not Attending"},
             ]}
             onPress={(e) => { eventAddHelper(
-              (["accepted", "tentative", "declined"] as AttendanceStatus[])[e.nativeEvent.index]
+              (["accepted", "tentative", "declined"] as RsvpStatus[])[e.nativeEvent.index]
             )}}
           >
             <TouchableOpacity
               className="p-2"
-              disabled={attendanceStatusState !== "notInvited" || isExpired.current}
+              disabled={rsvpStatusState !== "notInvited" || isExpired.current}
               onPress={() => { eventAddHelper("accepted"); }}
             >
               <View className="rounded-full p-1 mr-3 mt-3 flex-row items-center bg-appBackground2/40">
                 <MaterialIcons
-                  color={isExpired.current ? colors.appSecondary : attendanceStatusText[attendanceStatusState][1]}
-                  name={isExpired.current ? "event-busy" : attendanceStatusText[attendanceStatusState][2] as any}
+                  color={isExpired.current ? colors.appSecondary : rsvpStatusText[rsvpStatusState][1]}
+                  name={isExpired.current ? "event-busy" : rsvpStatusText[rsvpStatusState][2] as any}
                   size={25}
                 />
                 {isExpired.current ?
                   <Text className="text-appSecondary mx-1 font-semibold">Expired</Text> :
-                  <Text style={{color: attendanceStatusText[attendanceStatusState][1]}} className="mx-1 font-semibold">{attendanceStatusText[attendanceStatusState][0]}</Text>
+                  <Text style={{color: rsvpStatusText[rsvpStatusState][1]}} className="mx-1 font-semibold">{rsvpStatusText[rsvpStatusState][0]}</Text>
                 }
               </View>
             </TouchableOpacity>

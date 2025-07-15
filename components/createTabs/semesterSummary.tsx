@@ -5,7 +5,7 @@ import { FormResponseHandler, sendAnalyticsMail } from "@/utils/api/org";
 import ContextMenu from "react-native-context-menu-view";
 import { MaterialIcons } from "@expo/vector-icons";
 import SemesterSummaryItem from "../semesterSummaryItem";
-import { AttendanceItem, GathrPostData } from "@/utils/interfaces";
+import { RsvpItem, GathrPostData } from "@/utils/interfaces";
 import { Spinner } from "../progress";
 import { summaryBarColors } from "@/utils/constants";
 import { BarChartItem } from "../barChartItem";
@@ -37,7 +37,7 @@ const SemesterSummary = () => {
   const [isPullRefreshing, setIsPullRefreshing] = useState(false);
   const [segmentedSelectedIdx, setSegmentedSelectedIdx] = useState(0);
   const [summaryData, setSummaryData] = useState<{
-    postData: { gathrPostData: GathrPostData, attendanceItem: AttendanceItem }[];
+    postData: { gathrPostData: GathrPostData, rsvpItem: RsvpItem }[];
     stats: {
       eventCount: number;
       accepted: number;

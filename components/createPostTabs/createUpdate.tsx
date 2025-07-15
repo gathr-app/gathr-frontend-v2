@@ -10,7 +10,7 @@ import { useRouter } from "expo-router";
 import { IgGathrPostData } from "@/utils/interfaces";
 import { useGlobalContext } from "@/app/_layout";
 import { GlobalData } from "@/utils/globalData";
-import { AttendanceCache } from "@/utils/cache";
+import { RsvpCache } from "@/utils/cache";
 import { createOrUpdatePost } from "@/utils/api/feed";
 import * as Haptics from "expo-haptics";
 
@@ -210,23 +210,6 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean }> = ({ textInput
             {tags.map((tag, idx) => <TagsPill key={idx} idx={idx} isSelected={tagSelectionState[idx]} text={tag[0]} icon={tag[1]} setSelection={setTagSelectionState} />)}
           </View>
         </View>
-        {/* TODO: Automatic check-in */}
-        {/* <View className="flex-row px-4 items-center mb-2">
-          <View className="mr-auto">
-            <Text className="text-appPrimary text-lg mb-[-0.25rem]">One-Tap Sign In</Text>
-            <Text className="text-appSecondary italic text-sm" onPress={() => {
-              Alert.alert("", "When enabed, users with Gathr installed can scan your attendance QR code to automatically check into your event. Those without the app installed will automatically be sent to a Google Form that we create for you. In either case, responses will be tracked automatically and aggregated over the semester.\nHowever, if you need to collect additional information apart from name and email at the time of checking in, it may be advisable to disable this option so that everyone is directed to your Google Form.",
-                [{ text: "Got It", style: "cancel" }],
-                { cancelable: true }
-              );
-            }}>Learn More</Text>
-          </View>
-          <Switch
-            value={oneTapAttendanceEnabled}
-            onChange={() => { setOneTapAttendanceEnabled(!oneTapAttendanceEnabled); }}
-            trackColor={{true: colors.appForeground, false: colors.appBackground2}}
-          />
-        </View> */}
       </ScrollView>
       <View className="w-full">
         <PossiblyDisabledButton
@@ -261,7 +244,7 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean }> = ({ textInput
             await new Promise((resolve) => setTimeout(resolve, 2000));
             const docId = await createOrUpdatePost(isCreating ? "create" : "update", `instagram_${igMediaId}`, eventTitle, igCaption, igMediaUrls, startDate.getTime(), endDate.getTime(), location, selectedTags, igPermalink, updateMessage);
             if (docId === null) return;
-            const newattendanceItem = await AttendanceCache.fetchAttendanceItem(docId, true);
+            const newRsvpItem = await RsvpCache.fetchRsvpItem(docId, true);
             const newPosts: IgGathrPostData[] = IgPostLoader.postData.map((post) => {
               if (post.igPostData.igMediaId === igMediaId) {
                 return {
@@ -279,7 +262,7 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean }> = ({ textInput
                     permalink: igPermalink,
                     docId: docId,
                   },
-                  attendanceItem: newattendanceItem,
+                  rsvpItem: newRsvpItem,
                 }
               }
               return post;

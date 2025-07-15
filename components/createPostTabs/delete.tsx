@@ -61,7 +61,7 @@ const DeletePost: React.FC<{ textInputsDisabled: boolean }> = ({ textInputsDisab
                         return {
                           igPostData: post.igPostData,
                           gathrPostData: null,
-                          attendanceItem: null,
+                          rsvpItem: null,
                         }
                       }
                       return post;

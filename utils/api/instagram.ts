@@ -1,9 +1,9 @@
 import { getFunctions, httpsCallable } from "@react-native-firebase/functions";
 import { fetchJson, handleError } from "../helpers";
-import { AttendanceItem, GathrPostData, IgGathrPostData, IgPostData, InstagramDetails } from "../interfaces";
+import { RsvpItem, GathrPostData, IgGathrPostData, IgPostData, InstagramDetails } from "../interfaces";
 import { FirebaseAuthTypes } from "@react-native-firebase/auth";
 import { getFirestore } from "@react-native-firebase/firestore";
-import { AttendanceCache } from "../cache";
+import { RsvpCache } from "../cache";
 
 export const retrieveInstagramProfile: (igTok: string) => Promise<InstagramDetails | null> = async (igTok) => {
   try {
@@ -82,26 +82,26 @@ export class IgPostLoader {
     return {
       igPostData,
       gathrPostData: null,
-      attendanceItem: null,
+      rsvpItem: null,
     };
   }
 
   static async getPosts(): Promise<void> {
 
-    const fetchGathrPostData = async (igMediaId: string): Promise<[GathrPostData | null, AttendanceItem | null]> => {
+    const fetchGathrPostData = async (igMediaId: string): Promise<[GathrPostData | null, RsvpItem | null]> => {
       const snapshot = await this.firestore.collection("posts").where("mediaId", "==", `instagram_${igMediaId}`).get();
       if (snapshot.docs.length !== 1) return [null, null];
       const gathrPostData = {
         ...snapshot.docs[0].data(),
         docId: snapshot.docs[0].id,
       } as GathrPostData;
-      const attendanceItem = await AttendanceCache.fetchAttendanceItem(snapshot.docs[0].id);
-      return [gathrPostData, attendanceItem];
+      const rsvpItem = await RsvpCache.fetchRsvpItem(snapshot.docs[0].id);
+      return [gathrPostData, rsvpItem];
     }
 
 
     const fetchPostAsync = async (igMediaId: string, igRespJson: any): Promise<IgGathrPostData> => {
-      const [gathrPostData, attendanceItem] = await fetchGathrPostData(igMediaId);
+      const [gathrPostData, rsvpItem] = await fetchGathrPostData(igMediaId);
       let igMediaUrls: string[] | undefined = igRespJson.children?.data?.map((child: any) => child.thumbnail_url ?? child.media_url);
       if (!igMediaUrls?.length) {
         igMediaUrls = [igRespJson.thumbnail_url ?? igRespJson.media_url];
@@ -114,7 +114,7 @@ export class IgPostLoader {
         igPermalink: igRespJson.permalink,
         igMediaUrls: igMediaUrls,
       };
-      return { igPostData, gathrPostData, attendanceItem };
+      return { igPostData, gathrPostData, rsvpItem };
     };
 
     try {

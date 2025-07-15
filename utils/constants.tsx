@@ -1,5 +1,4 @@
 import { getApp } from "@react-native-firebase/app";
-import { AttendanceStatus } from "./interfaces";
 
 export const PROJECT_DETAILS = {
   projectId: getApp().options.projectId,
@@ -12,11 +11,14 @@ export const instagram = {
   INSTAGRAM_PERMISSIONS: "instagram_business_basic",
 };
 
-// no longer using azure
-// export const azure = {
-//   TENANT_ID: "organizations",
-//   CLIENT_ID: "5fa04e46-5c9d-4b98-81c2-c467f81729a6",
-// };
+export const LICENSED_DOMAINS = [
+  "sfcollege.edu",
+  "gmail.com",
+];
+export const UNLICENSED_DOMAINS = [
+  "ufl.edu",
+];
+
 
 export const majors = [
   "Accounting",

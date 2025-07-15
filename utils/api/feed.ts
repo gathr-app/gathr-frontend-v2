@@ -1,7 +1,7 @@
 import { FirebaseFirestoreTypes, getFirestore } from "@react-native-firebase/firestore";
-import { AttendanceCache, ProfileCache } from "../cache";
-import { attendanceStatusFromAttendanceItem, formatMonthYearLocal, getUniversityDomain, handleError } from "../helpers";
-import { AttendanceItem, AttendanceStatus, BasePostExternalProps, FeedFilter, FeedFilterChoice, GathrPostData } from "../interfaces";
+import { ProfileCache, RsvpCache } from "../cache";
+import { rsvpStatusFromRsvpItem, formatMonthYearLocal, getUniversityDomain, handleError } from "../helpers";
+import { RsvpItem, RsvpStatus, BasePostExternalProps, FeedFilter, FeedFilterChoice, GathrPostData } from "../interfaces";
 import { getFunctions, httpsCallable } from "@react-native-firebase/functions";
 import { router } from "expo-router";
 import { FirebaseStorageTypes, getStorage } from "@react-native-firebase/storage";
@@ -14,14 +14,14 @@ export const getOneBasePost = async (docId: string, email: string): Promise<Base
       ...doc.data()!,
       docId,
     } as GathrPostData;
-    const [profileCache, attendanceStatus] = await Promise.all([
+    const [profileCache, rsvpStatus] = await Promise.all([
       ProfileCache.getProfileById(gathrPostData.orgId),
-      AttendanceCache.getAttendanceStatusForEmail(doc.id, email),
+      RsvpCache.getRsvpStatusForEmail(doc.id, email),
     ]);
-    if (profileCache === null || attendanceStatus === null) return null;
+    if (profileCache === null || rsvpStatus === null) return null;
     return {
       gathrPostData: gathrPostData,
-      attendanceStatus: attendanceStatus,
+      rsvpStatus: rsvpStatus,
       profileCache: profileCache,
     } as BasePostExternalProps;
   } catch {
@@ -88,13 +88,13 @@ export class GathrPostLoader {
     }
   }
 
-  async propagateAttendanceCache() {
+  async propagateRsvpCache() {
     const newPropsPromises = this.postPropsList.map(async (basePostProps) => {
-      const newStatus_ = await AttendanceCache.getAttendanceStatusForEmail(basePostProps.gathrPostData.docId, this.email);
-      const newStatus = newStatus_ ?? basePostProps.attendanceStatus;
+      const newStatus_ = await RsvpCache.getRsvpStatusForEmail(basePostProps.gathrPostData.docId, this.email);
+      const newStatus = newStatus_ ?? basePostProps.rsvpStatus;
       return {
         ...basePostProps,
-        attendanceStatus: newStatus,
+        rsvpStatus: newStatus,
       } as BasePostExternalProps;
     });
     this.postPropsList = await Promise.all(newPropsPromises);
@@ -157,20 +157,20 @@ export class GathrPostLoader {
           ...doc.data(),
           docId: doc.id,
         } as GathrPostData;
-        const [profileCache, attendanceStatus] = await Promise.all([
+        const [profileCache, rsvpStatus] = await Promise.all([
           ProfileCache.getProfileById(postData.orgId),
-          AttendanceCache.getAttendanceStatusForEmail(doc.id, this.email),
+          RsvpCache.getRsvpStatusForEmail(doc.id, this.email),
         ]);
-        if (!attendanceStatus) throw new Error("Failed to retrieve attendance status")
+        if (!rsvpStatus) throw new Error("Failed to retrieve rsvp status")
         if (!profileCache) throw new Error("Failed to retrieve profile");
-        return { docId: doc.id, profileCache, postData, attendanceStatus };
+        return { docId: doc.id, profileCache, postData, rsvpStatus };
       });
       const postItems = await Promise.all(postPromises);
       this.lastDate = postItems[postItems.length - 1].postData.createdAt!;
       const newPosts: BasePostExternalProps[] = postItems.map((postItem) => ({
         profileCache: postItem.profileCache,
         gathrPostData: postItem.postData,
-        attendanceStatus: postItem.attendanceStatus,
+        rsvpStatus: postItem.rsvpStatus,
       }));
       this.postPropsList = [...this.postPropsList, ...newPosts];
     // } catch (error) {
@@ -185,15 +185,15 @@ class UpcomingPostPaginator {
   lastDate: number | null;
   noMoreLeft: boolean;
   email: string;
-  attendanceStatus: AttendanceStatus;
+  rsvpStatus: RsvpStatus;
   batchSize: number;
   firestore: FirebaseFirestoreTypes.Module;
 
-  constructor(email: string, attendanceStatus: AttendanceStatus, batchSize: number) {
+  constructor(email: string, rsvpStatus: RsvpStatus, batchSize: number) {
     this.lastDate = null;
     this.noMoreLeft = false;
     this.email = email;
-    this.attendanceStatus = attendanceStatus;
+    this.rsvpStatus = rsvpStatus;
     this.batchSize = batchSize;
     this.firestore = getFirestore();
   }
@@ -203,11 +203,11 @@ class UpcomingPostPaginator {
     this.noMoreLeft = false;
   }
 
-  getAttendancePerAttendanceStatus = async (): Promise<Record<string, AttendanceItem>> => {
+  getRsvpsPerRsvpStatus = async (): Promise<Record<string, RsvpItem>> => {
     if (this.noMoreLeft) {
       return {};
     }
-    let query = this.firestore.collection("attendances").where(this.attendanceStatus, "array-contains", this.email).orderBy("startDateWithEntropy", "desc");
+    let query = this.firestore.collection("rsvps").where(this.rsvpStatus, "array-contains", this.email).orderBy("startDateWithEntropy", "desc");
     if (this.lastDate) {
       query = query.startAfter(this.lastDate);
     }
@@ -216,16 +216,16 @@ class UpcomingPostPaginator {
       this.noMoreLeft = true;
       return {};
     }
-    const attendanceItems: Record<string, AttendanceItem> = {};
+    const rsvpItems: Record<string, RsvpItem> = {};
     for (let i = 0; i < snapshot.docs.length; i++) {
       const doc = snapshot.docs[i];
-      const data = doc.data() as AttendanceItem;
-      attendanceItems[doc.id] = data;
+      const data = doc.data() as RsvpItem;
+      rsvpItems[doc.id] = data;
       if (i === snapshot.docs.length - 1) {
         this.lastDate = data.startDateWithEntropy;
       }
     }
-    return attendanceItems;
+    return rsvpItems;
   }
 }
 
@@ -255,14 +255,14 @@ export class UpcomingEventPostLoader {
     this.paginators.forEach((paginator) => { paginator.reset(); });
   }
 
-  static async propagateAttendanceCache() {
+  static async propagateRsvpCache() {
     const newPropsPromises = this.postPropsList.map(async (basePostProps) => {
       if (typeof basePostProps === "string") return basePostProps;
-      const newStatus_ = await AttendanceCache.getAttendanceStatusForEmail(basePostProps.gathrPostData.docId, this.email!);
-      const newStatus = newStatus_ ?? basePostProps.attendanceStatus;
+      const newStatus_ = await RsvpCache.getRsvpStatusForEmail(basePostProps.gathrPostData.docId, this.email!);
+      const newStatus = newStatus_ ?? basePostProps.rsvpStatus;
       return {
         ...basePostProps,
-        attendanceStatus: newStatus,
+        rsvpStatus: newStatus,
       } as BasePostExternalProps;
     });
     this.postPropsList = await Promise.all(newPropsPromises);
@@ -273,11 +273,11 @@ export class UpcomingEventPostLoader {
       if (this.email === null) throw new Error("Email null");
       if (this.noMoreLeft || this.isLoading) return;
       this.isLoading = true;
-      const attendancePerAttendanceStatus = await Promise.all(
-        this.paginators.map((paginator) => paginator.getAttendancePerAttendanceStatus())
+      const rsvpsPerRsvpStatus = await Promise.all(
+        this.paginators.map((paginator) => paginator.getRsvpsPerRsvpStatus())
       );
-      const allAttendance = attendancePerAttendanceStatus.reduce((acc, curr) => ({...acc, ...curr}), {});
-      const docIds = Object.keys(allAttendance);
+      const allRsvps = rsvpsPerRsvpStatus.reduce((acc, curr) => ({...acc, ...curr}), {});
+      const docIds = Object.keys(allRsvps);
       if (docIds.length === 0) {
         this.noMoreLeft = true;
         return;
@@ -293,11 +293,11 @@ export class UpcomingEventPostLoader {
           ...doc.data(),
           docId: doc.id,
         } as GathrPostData;
-        const attendanceItem = allAttendance[doc.id];
+        const rsvpItem = allRsvps[doc.id];
         const basePostProps = {
           profileCache: profileCaches[i],
           gathrPostData: gathrPostData,
-          attendanceStatus: attendanceStatusFromAttendanceItem(this.email, attendanceItem),
+          rsvpStatus: rsvpStatusFromRsvpItem(this.email, rsvpItem),
         } as BasePostExternalProps;
         postProps.push(basePostProps);
       }

@@ -1,14 +1,19 @@
 import { getFirestore } from "@react-native-firebase/firestore";
 import * as Application from "expo-application"
+import { IsFirstAppOpen } from "../helpers";
 
 export const isReviewMode = async (): Promise<boolean> => {
-  const reviewVer = await MetadataHandler.getMetadataItem("reviewVersion");
-  return reviewVer === Application.nativeApplicationVersion;
+  const isFirstAppOpen = await IsFirstAppOpen.check();
+  if (isFirstAppOpen) {
+    const reviewVer = await MetadataHandler.getMetadataItem("reviewVersion");
+    return reviewVer === Application.nativeApplicationVersion;
+  }
+  return false;
 };
 
 export class MetadataHandler {
   private static firestore = getFirestore();
-  private static metadata: {[key: string]: string} = {};
+  private static metadata: Record<string, string> = {};
   private static hasLoaded = false;
 
   static getMetadataItem = async (key: string): Promise<string | null> => {

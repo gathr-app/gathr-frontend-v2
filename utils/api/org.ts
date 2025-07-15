@@ -1,8 +1,7 @@
 import { FirebaseFirestoreTypes, getFirestore } from "@react-native-firebase/firestore";
-import { FirebaseStorageTypes, getStorage } from "@react-native-firebase/storage";
-import { AttendanceCache, MemberListCache, ProfileCache } from "../cache";
+import { RsvpCache, MemberListCache, ProfileCache } from "../cache";
 import { formatDateLocal, getSemesterDates, handleError } from "../helpers";
-import { AttendanceItem, AttendancePerson, AttendanceStatus, GathrPostData, ProfileCacheItem, ShowedUpItem } from "../interfaces";
+import { RsvpItem, AttendancePerson, RsvpStatus, GathrPostData, ProfileCacheItem, ShowedUpItem } from "../interfaces";
 import { getFunctions, httpsCallable } from "@react-native-firebase/functions";
 
 export const setOrgClaimsIfPresent = async (): Promise<boolean> => {
@@ -33,18 +32,6 @@ export const updatePoints = async (docId: string, points: number): Promise<boole
   const updatePointsFunc = httpsCallable(functions, "updatePoints");
   try {
     await updatePointsFunc({ docId, points });
-    return true;
-  } catch (error) {
-    handleError(error);
-    return false;
-  }
-};
-
-export const saveFormResponsesManual = async (formId: string): Promise<boolean> => {
-  const functions = getFunctions();
-  const saveFormResponsesManualFunc = httpsCallable(functions, "saveFormResponsesManual");
-  try {
-    await saveFormResponsesManualFunc({ formId });
     return true;
   } catch (error) {
     handleError(error);
@@ -139,7 +126,7 @@ export class JoinedOrgLoader {
 class FormResponseIndividualHandler {
 
   firestore: FirebaseFirestoreTypes.Module;
-  attendanceItem: AttendanceItem;
+  rsvpItem: RsvpItem;
   additionalDataAllKeysSet: Set<string>;
   memberPresent: number;
   memberAbsent: number;
@@ -148,9 +135,9 @@ class FormResponseIndividualHandler {
   attendanceList: AttendancePerson[];
   isLoaded: boolean;
 
-  constructor(attendanceItem: AttendanceItem) {
+  constructor(rsvpItem: RsvpItem) {
     this.firestore = getFirestore();
-    this.attendanceItem = attendanceItem;
+    this.rsvpItem = rsvpItem;
     this.additionalDataAllKeysSet = new Set();
     this.memberPresent = 0;
     this.memberAbsent = 0;
@@ -163,8 +150,8 @@ class FormResponseIndividualHandler {
   private getShowedUp = async () => {
     try {
       const snapshot = await this.firestore
-        .collection("formResponses")
-        .where("formId", "==", this.attendanceItem.formId)
+        .collection("attendanceFormResponses")
+        .where("formId", "==", this.rsvpItem.formId)
         .orderBy("createdAt", "desc")
         .get();
       const resp: ShowedUpItem[] = [];
@@ -192,7 +179,7 @@ class FormResponseIndividualHandler {
   };
 
   updatePoints = (points: number) => {
-    this.attendanceItem.points = points;
+    this.rsvpItem.points = points;
   };
 
   refreshIfNeeded = async () => {
@@ -203,15 +190,14 @@ class FormResponseIndividualHandler {
   refresh = async () => {
     const memberList = await MemberListCache.getMemberList();
     const memberSet = new Set(memberList);
-    await saveFormResponsesManual(this.attendanceItem.formId);
     const showedUpList = await this.getShowedUp();
     if (showedUpList === null) return;
     const allEmails = Array.from(new Set([
       ...memberList,
-      ...this.attendanceItem.accepted,
-      ...this.attendanceItem.declined,
-      ...this.attendanceItem.tentative,
-      ...this.attendanceItem.notResponded,
+      ...this.rsvpItem.accepted,
+      ...this.rsvpItem.declined,
+      ...this.rsvpItem.tentative,
+      ...this.rsvpItem.notResponded,
       ...showedUpList.map((showedUpItem) => showedUpItem.email)
     ]));
     const formEmailNameMappings: Record<string, string> = {};
@@ -240,16 +226,16 @@ class FormResponseIndividualHandler {
         emailNameMapping[allEmails[i]] = targetName;
       }
     }
-    const rsvpMappings: Record<string, AttendanceStatus> = {}
-    const constructRsvpMapping = (arr: string[], attendanceStatus: AttendanceStatus) => {
+    const rsvpMappings: Record<string, RsvpStatus> = {}
+    const constructRsvpMapping = (arr: string[], rsvpStatus: RsvpStatus) => {
       arr.forEach((email) => {
-        rsvpMappings[email] = attendanceStatus;
+        rsvpMappings[email] = rsvpStatus;
       });
     };
-    constructRsvpMapping(this.attendanceItem.accepted, "accepted");
-    constructRsvpMapping(this.attendanceItem.declined, "declined");
-    constructRsvpMapping(this.attendanceItem.tentative, "tentative");
-    constructRsvpMapping(this.attendanceItem.notResponded, "notResponded");
+    constructRsvpMapping(this.rsvpItem.accepted, "accepted");
+    constructRsvpMapping(this.rsvpItem.declined, "declined");
+    constructRsvpMapping(this.rsvpItem.tentative, "tentative");
+    constructRsvpMapping(this.rsvpItem.notResponded, "notResponded");
     let memberPresent = 0;
     let memberAbsent = 0;
     let guestPresent = 0;
@@ -264,7 +250,7 @@ class FormResponseIndividualHandler {
         name: name,
         showedUp: true,
         showedUpTime: showedUpItem.timestamp,
-        attendanceStatus: rsvp,
+        rsvpStatus: rsvp,
         isMember: isMember,
         additionalData: formAdditionalDataMappings[email],
       } as AttendancePerson;
@@ -286,7 +272,7 @@ class FormResponseIndividualHandler {
           name: name,
           showedUp: false,
           showedUpTime: null,
-          attendanceStatus: rsvpMappings[email] ?? "notInvited",
+          rsvpStatus: rsvpMappings[email] ?? "notInvited",
           isMember: true,
           additionalData: {},
         };
@@ -304,7 +290,7 @@ class FormResponseIndividualHandler {
           name: name,
           showedUp: false,
           showedUpTime: null,
-          attendanceStatus: val,
+          rsvpStatus: val,
           isMember: false,
           additionalData: {},
         } as AttendancePerson;
@@ -324,7 +310,7 @@ class FormResponseIndividualHandler {
     header: boolean;
   }): string => {
     const escapeCsvValue = (value: unknown) => `"${String(value).replace(/"/g, '""')}"`;
-    const attendanceTextMappings = {
+    const rsvpTextMappings = {
       accepted: "Accepted",
       declined: "Declined",
       tentative: "Tentative",
@@ -338,7 +324,7 @@ class FormResponseIndividualHandler {
     };
     let csvContent = overrideData?.header === false ? "" : `${overrideData ? "Event," : ""}Email,Name,RSVP,Member Status,Showed Up,Show-Up Time${additionalDataAllKeysList ? "," + additionalDataAllKeysList.join() : ""}\n`;
     this.attendanceList.forEach((attendancePerson) => {
-      csvContent += `${overrideData ? `${escapeCsvValue(overrideData.title)},` : ""}${attendancePerson.email},${escapeCsvValue(attendancePerson.name)},${attendanceTextMappings[attendancePerson.attendanceStatus]},${attendancePerson.isMember ? "Member" : "Guest"},Yes,"${attendancePerson.showedUpTime ? formatDateLocal(attendancePerson.showedUpTime) : "N/A"}"${formatAdditionalDataItem(attendancePerson.additionalData)}\n`;
+      csvContent += `${overrideData ? `${escapeCsvValue(overrideData.title)},` : ""}${attendancePerson.email},${escapeCsvValue(attendancePerson.name)},${rsvpTextMappings[attendancePerson.rsvpStatus]},${attendancePerson.isMember ? "Member" : "Guest"},Yes,"${attendancePerson.showedUpTime ? formatDateLocal(attendancePerson.showedUpTime) : "N/A"}"${formatAdditionalDataItem(attendancePerson.additionalData)}\n`;
     });
     return csvContent;
   };
@@ -348,7 +334,7 @@ export class FormResponseHandler {
   private static handlers: Record<string, FormResponseIndividualHandler> = {};
   private static firestore = getFirestore();
   private static orgId: string;
-  static semesterMappings: Record<string, { gathrPostData: GathrPostData, attendanceItem: AttendanceItem }[]> = {};
+  static semesterMappings: Record<string, { gathrPostData: GathrPostData, rsvpItem: RsvpItem }[]> = {};
   static stats: Record<string, {
     eventCount: number;
     accepted: number;
@@ -365,20 +351,20 @@ export class FormResponseHandler {
     this.orgId = orgId;
   };
 
-  static getHandlerFromAttendanceCache = (attendanceItem: AttendanceItem) => {
-    if (this.handlers.hasOwnProperty(attendanceItem.formId)) {
-      this.handlers[attendanceItem.formId].attendanceItem = attendanceItem;
-      return this.handlers[attendanceItem.formId];
+  static getHandlerFromRsvpCache = (rsvpItem: RsvpItem) => {
+    if (this.handlers.hasOwnProperty(rsvpItem.formId)) {
+      this.handlers[rsvpItem.formId].rsvpItem = rsvpItem;
+      return this.handlers[rsvpItem.formId];
     } else {
-      const handler = new FormResponseIndividualHandler(attendanceItem);
-      this.handlers[attendanceItem.formId] = handler;
+      const handler = new FormResponseIndividualHandler(rsvpItem);
+      this.handlers[rsvpItem.formId] = handler;
       return handler;
     }
   };
 
   static getHandlerFromRemote = async (docId: string) => {
-    const attendanceItem = await AttendanceCache.fetchAttendanceItem(docId, true);
-    return this.getHandlerFromAttendanceCache(attendanceItem);
+    const rsvpItem = await RsvpCache.fetchRsvpItem(docId, true);
+    return this.getHandlerFromRsvpCache(rsvpItem);
   }
 
   static refreshAll = async (semester: string, force: boolean = false) => {
@@ -393,11 +379,11 @@ export class FormResponseHandler {
       docId: doc.id,
     } as GathrPostData));
     gathrPosts.sort((a, b) => b.startDate - a.startDate);
-    const attendancePromises = gathrPosts.map((post) => AttendanceCache.fetchAttendanceItem(post.docId, true));
-    const attendanceItems = await Promise.all(attendancePromises);
+    const rsvpPromises = gathrPosts.map((post) => RsvpCache.fetchRsvpItem(post.docId, true));
+    const rsvpItems = await Promise.all(rsvpPromises);
     this.semesterMappings[semester] = gathrPosts.map((gathrPostData, idx) => ({
       gathrPostData: gathrPostData,
-      attendanceItem: attendanceItems[idx],
+      rsvpItem: rsvpItems[idx],
     }));
     this.stats[semester] = {
       eventCount: 0,
@@ -410,17 +396,17 @@ export class FormResponseHandler {
       guestPresent: 0,
       guestAbsent: 0,
     };
-    const promises = attendanceItems.map(async (attendanceItem) => {
-      const handler = this.getHandlerFromAttendanceCache(attendanceItem);
+    const promises = rsvpItems.map(async (rsvpItem) => {
+      const handler = this.getHandlerFromRsvpCache(rsvpItem);
       if (force) {
         await handler.refresh();
       } else {
         await handler.refreshIfNeeded();
       }
-      this.stats[semester].accepted += handler.attendanceItem.accepted.length;
-      this.stats[semester].declined += handler.attendanceItem.declined.length;
-      this.stats[semester].tentative += handler.attendanceItem.tentative.length;
-      this.stats[semester].notResponded += handler.attendanceItem.notResponded.length;
+      this.stats[semester].accepted += handler.rsvpItem.accepted.length;
+      this.stats[semester].declined += handler.rsvpItem.declined.length;
+      this.stats[semester].tentative += handler.rsvpItem.tentative.length;
+      this.stats[semester].notResponded += handler.rsvpItem.notResponded.length;
       this.stats[semester].memberPresent += handler.memberPresent;
       this.stats[semester].memberAbsent += handler.memberAbsent;
       this.stats[semester].guestPresent += handler.guestPresent;
@@ -432,7 +418,7 @@ export class FormResponseHandler {
   static constructFullCsv = (semester: string): string => {
     const titlesAndHandlers = this.semesterMappings[semester].map((postData) => ({
       title: postData.gathrPostData.title,
-      handler: this.getHandlerFromAttendanceCache(postData.attendanceItem),
+      handler: this.getHandlerFromRsvpCache(postData.rsvpItem),
     }));
     let additionalDataAllKeysFullSet = new Set<string>();
     titlesAndHandlers.forEach(({ handler }) => {

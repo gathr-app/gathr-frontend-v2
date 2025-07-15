@@ -7,7 +7,7 @@ import { StackAnimationTypes } from "react-native-screens";
 export type IsLoggedIn = "yes" | "no" | "unknown";
 export type FeedFilterChoice = "Your Interests" | "Your Orgs" | "Events Today" | "All" | "_org" | "_interest";
 export type ExtendedPermissionStatus = "granted" | "denied" | "undetermined" | "full";
-export type AttendanceStatus = "accepted" | "declined" | "tentative" | "notResponded" | "notInvited";
+export type RsvpStatus = "accepted" | "declined" | "tentative" | "notResponded" | "notInvited";
 
 export interface UserProps {
   name: string;
@@ -102,7 +102,7 @@ export interface GathrPostData {
 export interface IgGathrPostData {
   igPostData: IgPostData;
   gathrPostData: GathrPostData | null;
-  attendanceItem: AttendanceItem | null;
+  rsvpItem: RsvpItem | null;
 }
 
 export interface BasePostInternalProps {
@@ -114,7 +114,7 @@ export interface BasePostInternalProps {
 export interface BasePostExternalProps {
   profileCache: ProfileCacheItem;
   gathrPostData: GathrPostData;
-  attendanceStatus: AttendanceStatus;
+  rsvpStatus: RsvpStatus;
 }
 
 export interface BasePostProps extends BasePostInternalProps, BasePostExternalProps { }
@@ -170,11 +170,11 @@ export interface RemoteEventItem {
   end: Date;
   docId: string;
   id: string;
-  attendanceStatus: AttendanceStatus;
+  rsvpStatus: RsvpStatus;
   isCancelled: boolean;
 }
 
-export interface AttendanceItem {
+export interface RsvpItem {
   accepted: string[];
   declined: string[];
   tentative: string[];
@@ -192,7 +192,7 @@ export interface ShowedUpItem {
 }
 
 export interface AttendancePerson {
-  attendanceStatus: AttendanceStatus;
+  rsvpStatus: RsvpStatus;
   email: string;
   name: string;
   isMember: boolean;

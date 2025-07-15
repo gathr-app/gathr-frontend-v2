@@ -6,13 +6,13 @@ import ContextMenu from "react-native-context-menu-view";
 
 import { FormResponseHandler, sendAnalyticsMail } from "@/utils/api/org";
 import { formatTimeLocal, showAlert } from "@/utils/helpers";
-import { AttendanceItem, AttendancePerson, GathrPostData } from "@/utils/interfaces";
+import { RsvpItem, AttendancePerson, GathrPostData } from "@/utils/interfaces";
 import { Spinner } from "../progress";
 import { GlobalData } from "@/utils/globalData";
 import { IgPostLoader } from "@/utils/api/instagram";
 import { useGlobalContext } from "@/app/_layout";
 
-const attendanceTextMappings = {
+const rsvpTextMappings = {
   accepted: ["Accepted", "text-appSuccess"],
   declined: ["Declined", "text-appDanger"],
   tentative: ["Tentative", "text-appForeground"],
@@ -20,7 +20,7 @@ const attendanceTextMappings = {
   notInvited: ["No RSVP", "text-appSecondary"],
 };
 
-const Analytics: React.FC<{ gathrPostData: GathrPostData, attendanceItem: AttendanceItem | null }> = ({ gathrPostData, attendanceItem }) => {
+const Analytics: React.FC<{ gathrPostData: GathrPostData, rsvpItem: RsvpItem | null }> = ({ gathrPostData, rsvpItem }) => {
 
   const { user } = useGlobalContext();
 
@@ -38,20 +38,20 @@ const Analytics: React.FC<{ gathrPostData: GathrPostData, attendanceItem: Attend
   const [isRefreshing, setIsRefreshing] = useState(false);
 
   const runAttendanceUpdate = async () => {
-    if (attendanceItem === null) return;
-    const attendanceHandler = FormResponseHandler.getHandlerFromAttendanceCache(attendanceItem);
+    if (rsvpItem === null) return;
+    const handler = FormResponseHandler.getHandlerFromRsvpCache(rsvpItem);
     setAttendanceList(null);
-    await attendanceHandler.refreshIfNeeded()
+    await handler.refreshIfNeeded()
     setAttendanceList({
-      list: attendanceHandler.attendanceList,
-      accepted: attendanceItem.accepted.length,
-      declined: attendanceItem.declined.length,
-      tentative: attendanceItem.tentative.length,
-      notResponded: attendanceItem.notResponded.length,
-      memberPresent: attendanceHandler.memberPresent,
-      memberAbsent: attendanceHandler.memberAbsent,
-      guestPresent: attendanceHandler.guestPresent,
-      guestAbsent: attendanceHandler.guestAbsent,
+      list: handler.attendanceList,
+      accepted: rsvpItem.accepted.length,
+      declined: rsvpItem.declined.length,
+      tentative: rsvpItem.tentative.length,
+      notResponded: rsvpItem.notResponded.length,
+      memberPresent: handler.memberPresent,
+      memberAbsent: handler.memberAbsent,
+      guestPresent: handler.guestPresent,
+      guestAbsent: handler.guestAbsent,
     });
   };
 
@@ -59,7 +59,7 @@ const Analytics: React.FC<{ gathrPostData: GathrPostData, attendanceItem: Attend
     runAttendanceUpdate();
   }, []);
 
-  if (attendanceList === null || attendanceItem === null) return <Spinner />;
+  if (attendanceList === null || rsvpItem === null) return <Spinner />;
   if (attendanceList.list.length === 0) return (
     <Text className="text-appPrimary mx-auto mt-8 font-light italic">No attendance data</Text>
   );
@@ -76,7 +76,7 @@ const Analytics: React.FC<{ gathrPostData: GathrPostData, attendanceItem: Attend
                 if (post.gathrPostData?.docId === gathrPostData.docId) {
                   return {
                     ...post,
-                    attendanceItem: handler.attendanceItem,
+                    rsvpItem: handler.rsvpItem,
                   };
                 }
                 return post;
@@ -103,13 +103,13 @@ const Analytics: React.FC<{ gathrPostData: GathrPostData, attendanceItem: Attend
           { title: "Export attendance and RSVP data" },
         ]} onPress={(e) => {
           if (e.nativeEvent.index === 0) {
-            Clipboard.setUrlAsync(`https://getgathr.app/app/home?formId=${attendanceItem.formId}`);
+            Clipboard.setUrlAsync(`https://getgathr.app/app/home?formId=${rsvpItem.formId}`);
             showAlert("Link copied!");
           } else if (e.nativeEvent.index === 1) {
-            Linking.openURL(`https://accounts.google.com/AccountChooser?continue=https://docs.google.com/forms/d/${attendanceItem.formId}/edit&Email=${user.email}`);
+            Linking.openURL(`https://accounts.google.com/AccountChooser?continue=https://docs.google.com/forms/d/${rsvpItem.formId}/edit&Email=${user.email}`);
           } else if (e.nativeEvent.index === 2) {
             Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Rigid);
-            const csv = FormResponseHandler.getHandlerFromAttendanceCache(attendanceItem!).constructCsv();
+            const csv = FormResponseHandler.getHandlerFromRsvpCache(rsvpItem!).constructCsv();
             if (csv === "") {
               Alert.alert(
                 "",
@@ -179,7 +179,7 @@ const Analytics: React.FC<{ gathrPostData: GathrPostData, attendanceItem: Attend
             <Text className={`${person.isMember ? "text-appSecondary" : "text-appForeground"} italic`}>{person.isMember ? "Member" : "Guest"}</Text>
           </View>
           <View className="gap-1">
-            <Text className={`${attendanceTextMappings[person.attendanceStatus][1]} font-bold ml-auto`}>{attendanceTextMappings[person.attendanceStatus][0]}</Text>
+            <Text className={`${rsvpTextMappings[person.rsvpStatus][1]} font-bold ml-auto`}>{rsvpTextMappings[person.rsvpStatus][0]}</Text>
             <Text className={`${person.showedUp ? "text-appSuccess" : "text-appDanger"} font-bold ml-auto`}>{person.showedUp ? `Attended at ${formatTimeLocal(person.showedUpTime!)}` : "Not Showed Up"}</Text>
           </View>
         </TouchableOpacity>

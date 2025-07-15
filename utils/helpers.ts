@@ -6,7 +6,7 @@ import { Notifier, NotifierComponents } from "react-native-notifier";
 import * as Haptics from "expo-haptics";
 import { requestReview } from "expo-store-review";
 
-import { AttendanceItem, AttendanceStatus, GathrPostData } from "./interfaces";
+import { GathrPostData, RsvpItem, RsvpStatus } from "./interfaces";
 import { GlobalData } from "@/utils/globalData";
 import { PROJECT_DETAILS } from "@/utils/constants";
 
@@ -15,6 +15,22 @@ const { colors } = tailwindConfig.theme.extend;
 
 export const getCategoryImage = (fileName: string) => `https://firebasestorage.googleapis.com/v0/b/${PROJECT_DETAILS.storageBucket}/o/categories%2F${fileName}.jpg?alt=media`;
 export const getOnboardingImage = (id: number) => `https://firebasestorage.googleapis.com/v0/b/${PROJECT_DETAILS.storageBucket}/o/onboarding%2F${id}.png?alt=media`;
+
+export class IsFirstAppOpen {
+  private static currentStatus: boolean | null = null;
+  static async check() {
+    if (this.currentStatus === null) {
+      const isFirstAppOpenFlag = await AsyncStorage.getItem("isFirstAppOpenFlag");
+      if (!isFirstAppOpenFlag) {
+        await AsyncStorage.setItem("isFirstAppOpenFlag", "true");
+        this.currentStatus = true;
+      } else {
+        this.currentStatus = false;
+      }
+    }
+    return this.currentStatus;
+  }
+}
 
 export const showAlert = (message: string, color: string = "success") => {
   Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -137,11 +153,11 @@ export const backgroundToActiveOrUnknown = (appStates: { last: AppStateStatus, c
   (appStates.last === "unknown" && appStates.current === "unknown")
 );
 
-export const attendanceStatusFromAttendanceItem = (email: string, attendanceItem: AttendanceItem): AttendanceStatus => (
-  attendanceItem.accepted.includes(email) ? "accepted" :
-  attendanceItem.declined.includes(email) ? "declined" :
-  attendanceItem.tentative.includes(email) ? "tentative" :
-  attendanceItem.notResponded.includes(email) ? "notResponded" : "notInvited"
+export const rsvpStatusFromRsvpItem = (email: string, rsvpItem: RsvpItem): RsvpStatus => (
+  rsvpItem.accepted.includes(email) ? "accepted" :
+  rsvpItem.declined.includes(email) ? "declined" :
+  rsvpItem.tentative.includes(email) ? "tentative" :
+  rsvpItem.notResponded.includes(email) ? "notResponded" : "notInvited"
 );
 
 export const findEventInCalendar = async (gathrPostData: Partial<GathrPostData>): Promise<Event | null> => {
@@ -153,7 +169,7 @@ export const findEventInCalendar = async (gathrPostData: Partial<GathrPostData>)
   return foundEvents[0];
 };
 
-export const createEventFromGathrPostData = async (gathrPostData: Partial<GathrPostData>, attendanceStatus?: AttendanceStatus): Promise<string> => {
+export const createEventFromGathrPostData = async (gathrPostData: Partial<GathrPostData>, rsvpStatus?: RsvpStatus): Promise<string> => {
   let defaultCal: Calendar;
   if (Platform.OS === "ios") {
     defaultCal = await getDefaultCalendarAsync();
@@ -178,8 +194,8 @@ export const createEventFromGathrPostData = async (gathrPostData: Partial<GathrP
     endDate: new Date(gathrPostData.endDate!),
     location: gathrPostData.location!,
     notes: (
-      attendanceStatus === "accepted" ? `You responded that you're going.\n\nView the event or change your response on Gathr:\n${formattedUrl}` :
-      attendanceStatus === "tentative" ? `You responded that you might be going.\n\nView the event or change your response on Gathr:\n${formattedUrl}` :
+      rsvpStatus === "accepted" ? `You responded that you're going.\n\nView the event or change your response on Gathr:\n${formattedUrl}` :
+      rsvpStatus === "tentative" ? `You responded that you might be going.\n\nView the event or change your response on Gathr:\n${formattedUrl}` :
       `Please RSVP on Gathr:\n${formattedUrl}`
     ),
   };

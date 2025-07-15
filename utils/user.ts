@@ -1,5 +1,5 @@
 import { FirebaseAuthTypes } from "@react-native-firebase/auth";
-import { handleError } from "./helpers";
+import { getUniversityDomain, handleError } from "./helpers";
 import { UserProps, UserRemoteDetails } from "./interfaces";
 import { retrieveInstagramProfile } from "./api/instagram";
 import { getFirestore } from "@react-native-firebase/firestore";
@@ -8,6 +8,7 @@ import auth from "@react-native-firebase/auth";
 import { JoinedOrgLoader, setOrgClaimsIfPresent } from "./api/org";
 import { UpcomingEventPostLoader } from "./api/feed";
 import { SearchManager } from "./api/search";
+import { LICENSED_DOMAINS } from "./constants";
 
 
 const getUserRemoteDetails = async (authUser: FirebaseAuthTypes.User): Promise<UserRemoteDetails | null> => {
@@ -50,7 +51,7 @@ export const setUserFromAuthUser = async (authUser: FirebaseAuthTypes.User, setU
   console.warn(idToken.claims)
   const igToken = idToken.claims?.ig as string | undefined;
   let orgId = idToken.claims?.o as string | undefined;
-  if (!orgId) {
+  if (!orgId && LICENSED_DOMAINS.includes(getUniversityDomain(email))) {
     const isOrg = await setOrgClaimsIfPresent();
     if (isOrg) {
       const idToken_ = await auth().currentUser?.getIdTokenResult(true);
