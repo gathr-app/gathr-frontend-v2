@@ -33,7 +33,7 @@ const Home = () => {
             params: {
               filterType: "_org",
               filterKey: params.userId,
-              username: cacheItem.username,
+              shortName: cacheItem.shortName,
               description: cacheItem.bio,
               pfpUrl: encodeURI(cacheItem.profilePicUrl),
               memberCount: cacheItem.memberCount,

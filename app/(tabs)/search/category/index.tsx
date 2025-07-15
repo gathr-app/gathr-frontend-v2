@@ -56,7 +56,7 @@ const Category = () => {
               params: {
                 filterType: "_org",
                 filterKey: item.orgId,
-                username: item.profileCache.username,
+                shortName: item.profileCache.shortName,
                 description: item.profileCache.bio,
                 pfpUrl: encodeURI(item.profileCache.profilePicUrl),
                 memberCount: item.profileCache.memberCount,
@@ -67,7 +67,7 @@ const Category = () => {
               source={{ uri: item.profileCache.profilePicUrl }}
               className="w-24 h-24 rounded-xl border border-appBackground2"
             />
-            <Text className="text-center text-xs mt-2 font-semibold text-appPrimary">{item.profileCache.name}</Text>
+            <Text className="text-center text-xs mt-2 font-semibold text-appPrimary">{item.profileCache.fullName}</Text>
           </TouchableOpacity>
         )}
         numColumns={3}

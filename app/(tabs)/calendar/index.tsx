@@ -76,7 +76,6 @@ const Calendar = () => {
         }
       } else {
         if (attendanceStatus === "accepted" || attendanceStatus === "tentative") {
-          console.log("Creating event in calendar");
           await createEventFromGathrPostData(gathrPostData);
         }
       }
@@ -142,7 +141,7 @@ const Calendar = () => {
                       params: {
                         filterType: "_org",
                         filterKey: item.gathrPostData.orgId,
-                        username: item.profileCache.username,
+                        shortName: item.profileCache.shortName,
                         description: item.profileCache.bio,
                         pfpUrl: encodeURI(item.profileCache.profilePicUrl),
                         memberCount: item.profileCache.memberCount,

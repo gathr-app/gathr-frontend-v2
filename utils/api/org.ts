@@ -5,6 +5,17 @@ import { formatDateLocal, getSemesterDates, handleError } from "../helpers";
 import { AttendanceItem, AttendancePerson, AttendanceStatus, GathrPostData, ProfileCacheItem, ShowedUpItem } from "../interfaces";
 import { getFunctions, httpsCallable } from "@react-native-firebase/functions";
 
+export const setOrgClaimsIfPresent = async (): Promise<boolean> => {
+  const functions = getFunctions();
+  const setOrgClaimsIfPresentFunc = httpsCallable(functions, "setOrgClaimsIfPresent");
+  try {
+    await setOrgClaimsIfPresentFunc();
+    return true;
+  } catch {
+    return false; // error expected if not an org
+  }
+};
+
 export const updateOrg = async (obj: {[key: string]: any }): Promise<boolean> => {
   const functions = getFunctions();
   const updateOrgFunc = httpsCallable(functions, "updateOrg");
@@ -156,7 +167,9 @@ class FormResponseIndividualHandler {
         .where("formId", "==", this.attendanceItem.formId)
         .orderBy("createdAt", "desc")
         .get();
-      const resp: ShowedUpItem[] = snapshot.docs.map((doc) => {
+      const resp: ShowedUpItem[] = [];
+      const emailSet = new Set<string>();
+      for (const doc of snapshot.docs) {
         const data = doc.data();
         const formData: ShowedUpItem = {
           email: data.email,
@@ -166,8 +179,11 @@ class FormResponseIndividualHandler {
         if (data.additionalData) {
           formData.additionalData = data.additionalData;
         }
-        return formData;
-      });
+        if (!emailSet.has(formData.email)) {
+          resp.push(formData);
+        }
+        emailSet.add(formData.email);
+      }
       return resp;
     } catch (error) {
       handleError(error);

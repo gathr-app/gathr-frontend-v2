@@ -1,9 +1,14 @@
 import { FirebaseAuthTypes } from "@react-native-firebase/auth";
 import { handleError } from "./helpers";
-import { InstagramDetails, ProfileCacheItem, UserProps, UserRemoteDetails } from "./interfaces";
+import { UserProps, UserRemoteDetails } from "./interfaces";
 import { retrieveInstagramProfile } from "./api/instagram";
 import { getFirestore } from "@react-native-firebase/firestore";
 import { ProfileCache } from "./cache";
+import auth from "@react-native-firebase/auth";
+import { JoinedOrgLoader, setOrgClaimsIfPresent } from "./api/org";
+import { UpcomingEventPostLoader } from "./api/feed";
+import { SearchManager } from "./api/search";
+
 
 const getUserRemoteDetails = async (authUser: FirebaseAuthTypes.User): Promise<UserRemoteDetails | null> => {
   try {
@@ -42,8 +47,21 @@ export const setUserFromAuthUser = async (authUser: FirebaseAuthTypes.User, setU
     return;
   }
   const idToken = await authUser.getIdTokenResult();
+  console.warn(idToken.claims)
   const igToken = idToken.claims?.ig as string | undefined;
-  const orgId = idToken.claims?.o as string | undefined;
+  let orgId = idToken.claims?.o as string | undefined;
+  if (!orgId) {
+    const isOrg = await setOrgClaimsIfPresent();
+    if (isOrg) {
+      const idToken_ = await auth().currentUser?.getIdTokenResult(true);
+      orgId = idToken_?.claims?.o as string | undefined;
+    }
+  }
+  // the below to loaders are used across many views and need to be initialzed with email at as soon as user is authenticated
+  ProfileCache.setEmail(email);
+  JoinedOrgLoader.setEmail(email);
+  UpcomingEventPostLoader.setEmail(email);
+  SearchManager.setEmail(email);
   const retrieveInstagramProfilePromise = igToken !== undefined ? retrieveInstagramProfile(igToken) : Promise.resolve(null);
   const getOrgDetailsPromise = orgId !== undefined ? ProfileCache.getProfileById(orgId) : Promise.resolve(null);
   const [igDetails, orgDetails, userDetails] = await Promise.all([
@@ -62,8 +80,8 @@ export const setUserFromAuthUser = async (authUser: FirebaseAuthTypes.User, setU
       tags: userDetails.tags,
       following: userDetails.following,
       orgId: orgId ?? null,
-      username: orgDetails?.username ?? null,
-      displayName: orgDetails?.name ?? null,
+      orgShortName: orgDetails?.shortName ?? null,
+      orgFullName: orgDetails?.fullName ?? null,
       pictureUrl: orgDetails?.profilePicUrl ?? null,
       igToken: igToken ?? null,
       igPictureUrl: igDetails?.profilePictureUrl ?? null,

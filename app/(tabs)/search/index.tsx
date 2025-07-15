@@ -158,7 +158,7 @@ const SearchFocused: React.FC<{ isFocused: boolean, setIsFocused: React.Dispatch
                       params: {
                         filterType: "_org",
                         filterKey: item.orgId,
-                        username: item.profileCache.username,
+                        shortName: item.profileCache.shortName,
                         description: item.profileCache.bio,
                         pfpUrl: encodeURI(item.profileCache.profilePicUrl),
                         memberCount: item.profileCache.memberCount,
@@ -171,7 +171,7 @@ const SearchFocused: React.FC<{ isFocused: boolean, setIsFocused: React.Dispatch
                       source={{ uri: item.profileCache.profilePicUrl }}
                       className="w-10 h-10 rounded-full"
                     />
-                    <Text className="ml-2 text-appPrimary">{item.profileCache.name}</Text>
+                    <Text className="ml-2 text-appPrimary">{item.profileCache.fullName}</Text>
                   </View>
                   <View className="h-[1] bg-appBackground2" />
                 </TouchableOpacity>

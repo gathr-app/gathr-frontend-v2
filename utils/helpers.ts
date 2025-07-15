@@ -197,9 +197,7 @@ export const createEventFromGathrPostData = async (gathrPostData: Partial<GathrP
   if (alarms) {
     eventOptions.alarms = alarms;
   }
-  console.log("Creating event with options:", eventOptions);
   const res = await createEventAsync(defaultCal.id, eventOptions);
-  console.log("Created event with ID:", res);
   return res;
 };
 

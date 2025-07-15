@@ -259,7 +259,7 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean }> = ({ textInput
             }
             setNavigationDismissDisabled(true);
             await new Promise((resolve) => setTimeout(resolve, 2000));
-            const docId = await createOrUpdatePost(isCreating ? "create" : "update", igMediaId, eventTitle, igCaption, igMediaUrls, startDate.getTime(), endDate.getTime(), location, selectedTags, igPermalink, updateMessage);
+            const docId = await createOrUpdatePost(isCreating ? "create" : "update", `instagram_${igMediaId}`, eventTitle, igCaption, igMediaUrls, startDate.getTime(), endDate.getTime(), location, selectedTags, igPermalink, updateMessage);
             if (docId === null) return;
             const newattendanceItem = await AttendanceCache.fetchAttendanceItem(docId, true);
             const newPosts: IgGathrPostData[] = IgPostLoader.postData.map((post) => {
@@ -268,7 +268,7 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean }> = ({ textInput
                   igPostData: post.igPostData,
                   gathrPostData: {
                     orgId: orgId,
-                    mediaId: igMediaId,
+                    mediaId: `instagram_${igMediaId}`,
                     title: eventTitle,
                     description: igCaption,
                     mediaUrls: igMediaUrls,

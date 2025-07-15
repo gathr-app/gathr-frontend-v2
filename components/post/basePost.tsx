@@ -143,7 +143,7 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, pro
         duration: 7000
       });
       setTimeout(() => {
-        showTutorialMessage("firstCalendarAdd", `Interested in ${profileCache.name}? Click on their logo in the top-left to join them and get notified when they post!`);
+        showTutorialMessage("firstCalendarAdd", `Interested in ${profileCache.fullName}? Click on their logo in the top-left to join them and get notified when they post!`);
       }, 1000);
     } else { // fallback if failed
       AttendanceCache.setAttendanceCacheForEmail(gathrPostData.docId, user.email, oldAttendanceStatus);
@@ -191,7 +191,7 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, pro
               params: {
                 filterType: "_org",
                 filterKey: gathrPostData.orgId,
-                username: profileCache.username,
+                shortName: profileCache.shortName,
                 description: profileCache.bio,
                 pfpUrl: encodeURI(profileCache.profilePicUrl),
                 memberCount: profileCache.memberCount,
@@ -200,7 +200,7 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, pro
           }}
         >
           <Image className="rounded-full" style={{ width: 30, height: 30 }} source={{ uri: profileCache.profilePicUrl }} />
-          {/* <Text className="text-appPrimary font-bold mx-1">{profileCache.username}</Text> */}
+          {/* <Text className="text-appPrimary font-bold mx-1">{profileCache.shortName}</Text> */}
         </TouchableOpacity>
         <View className="absolute bottom-0 flex-row items-baseline justify-between w-full">
           <ContextMenu
@@ -297,7 +297,7 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, pro
                         params: {
                           filterType: "_interest",
                           filterKey: gathrPostData.tags[idx],
-                          username: profileCache.username,
+                          shortName: profileCache.shortName,
                           description: profileCache.bio,
                           pfpUrl: encodeURI(profileCache.profilePicUrl),
                         }

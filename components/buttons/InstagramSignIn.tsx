@@ -10,6 +10,7 @@ import { Spinner } from "../progress";
 import { IgGathrPostData } from "@/utils/interfaces";
 import { Image } from "expo-image";
 import { ProfileCache } from "@/utils/cache";
+import { setUserFromAuthUser } from "@/utils/user";
 
 const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
@@ -30,30 +31,15 @@ const InstagramSignIn: React.FC<{
           const handleAsync = async () => {
             Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
             setIsLoading(true);
-            const igOauthResponse = await handleInstagramOauth();
-            if (igOauthResponse === null) { return; }
-            const igProfileDetails = await retrieveInstagramProfile(igOauthResponse.access_token);
-            if (igProfileDetails === null) { return; }
-            const igProfileCache = await ProfileCache.getProfileById(igProfileDetails.userId);
-            if (igProfileCache === null) { return; }
-            ProfileCache.updateItem(igProfileDetails.userId, {
-              ...igProfileCache,
-              isMember: true,
-            });
+            await handleInstagramOauth();
+            const authUser = auth().currentUser;
+            if (authUser === null) return;
+            await authUser.getIdTokenResult(true); // force token update to get claims
+            await setUserFromAuthUser(authUser, setUser);
             setPostData([]);
-            setUser((current) => ({
-              ...current,
-              igUserId: igProfileDetails.userId,
-              igToken: igOauthResponse.access_token,
-              igPictureUrl: igProfileDetails.profilePictureUrl,
-              igUsername: igProfileDetails.username,
-              igDisplayName: igProfileDetails.name,
-            }));
-          };
-          handleAsync().then(() => {
             setIsLoading(false);
-            auth().currentUser?.getIdTokenResult(true); // force token update for next app load
-          });
+          };
+          handleAsync();
         }}
         className="relative flex-row w-4/5 h-12 bg-appForeground rounded-md items-center mx-auto "
       >

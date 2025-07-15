@@ -83,8 +83,8 @@ const ManageOrgs = () => {
           <View className="bg-appBackground2 rounded-lg px-4 py-2 mb-2">
             <View className="flex-row items-center">
               <View className="mr-auto">
-                <Text className="text-appPrimary font-bold">{item.name}</Text>
-                <Text className="text-appSecondary italic">{item.username}</Text>
+                <Text className="text-appPrimary font-bold">{item.fullName}</Text>
+                <Text className="text-appSecondary italic">{item.shortName}</Text>
               </View>
               <TouchableOpacity disabled={isOrgJoinLeaveDisabled} className={`rounded-lg ${item.isMember ? "bg-appSecondary" : "bg-appForeground"} px-4 py-2`} onPress={() => {
                 joinLeaveOrgHelper(index);

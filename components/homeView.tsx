@@ -234,7 +234,7 @@ const HomeView: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHo
                   <Image className="rounded-full mr-3" source={{ uri: orgProps.pfpUrl }} style={{ width: 60, height: 60 }} />
                 }
                 <View className="gap-1">
-                  <Text className="text-appPrimary font-semibold">{orgProps.username}</Text>
+                  <Text className="text-appPrimary font-semibold">{orgProps.shortName}</Text>
                   <Text className="text-appSecondary font-light">{`${memberCountState} member${memberCountState === 1 ? "" : "s"}`}</Text>
                 </View>
               </View>
@@ -245,7 +245,7 @@ const HomeView: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHo
                   LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
                   if (isJoined) {
                     Alert.alert(
-                      `Leave ${orgProps.username}?`,
+                      `Leave ${orgProps.shortName}?`,
                       "You will no longer receive notifications from this organization.",
                       [
                         { text: "Cancel", onPress: () => { }, style: "cancel" },
@@ -412,7 +412,7 @@ const HomeView: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHo
             <Text className="font-bold text-appSecondary mx-4 mb-3" onPress={() => {
               ProfileCache.getProfileById(filterKey).then((cacheItem) => {
                 if (cacheItem === null) return;
-                Linking.openURL(`mailto:${cacheItem.mostRecentAdmin}?subject=${cacheItem.username} - Reaching Out`);
+                Linking.openURL(`mailto:${cacheItem.mostRecentAdmin}?subject=${cacheItem.shortName} - Reaching Out`);
               })
             }}>Contact</Text>
           </View>

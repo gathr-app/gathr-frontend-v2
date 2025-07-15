@@ -17,8 +17,8 @@ export interface UserProps {
   tags: string[];
   following: string[];
   orgId: string | null;
-  displayName: string | null;
-  username: string | null;
+  orgFullName: string | null;
+  orgShortName: string | null;
   pictureUrl: string | null;
   igUserId: string | null;
   igDisplayName: string | null;
@@ -128,7 +128,7 @@ export interface ZoomImageProps {
 }
 
 export interface OrgProps {
-  username?: string;
+  shortName?: string;
   description?: string;
   memberCount?: string;
   pfpUrl?: string | null;
@@ -139,9 +139,9 @@ export interface OrgProps {
 }
 
 export interface ProfileCacheItem {
-  username: string;
+  shortName: string;
   bio: string | null;
-  name: string | null;
+  fullName: string;
   profilePicUrl: string;
   memberCount: number;
   tags: string[],

@@ -4,7 +4,7 @@ import auth from "@react-native-firebase/auth";
 import { MaterialIcons } from "@expo/vector-icons";
 import { Image } from "expo-image";
 import { useRouter } from "expo-router";
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Animated, Text, TouchableOpacity, useWindowDimensions, View } from "react-native";
 import PagerView from "react-native-pager-view";
 
@@ -17,6 +17,8 @@ import { unlinkInstagram } from "@/utils/api/instagram";
 import { IgGathrPostData } from "@/utils/interfaces";
 import { setUserFromAuthUser } from "@/utils/user";
 import SemesterSummary from "@/components/createTabs/semesterSummary";
+import { getFunctions } from "@react-native-firebase/functions";
+import { handleError } from "@/utils/helpers";
 
 const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
@@ -34,13 +36,17 @@ const Create = () => {
   const [isIgLoginLoading, setIsIgLoginLoading] = useState(false); // on IG auth, spinner on button
   const [memberCount, setMemberCount] = useState<number | null>(null);
 
+  useEffect(() => {
+    getFunctions().httpsCallable("testFunc")().then((res) => {console.warn(res)}).catch((error) => handleError(error));
+  }, [])
+
   return (
     <View className="bg-appBackground flex-1">
       {igLogoutLoading ?
         <>
           <BasicHeader headerName="Create Post" />
           <Spinner />
-        </> : (user.orgId === null) ?
+        </> : (user.igUserId === null || user.igToken === null) ?
         <>
           <BasicHeader headerName="Create Post" />
           <View className="my-auto" />
@@ -71,7 +77,7 @@ const Create = () => {
                 <Image className="rounded-full mr-4" source={{ uri: user.pictureUrl }} style={{width: 60, height: 60}} />
               }
               <View className="flex-1 gap-1">
-                <Text className="text-appPrimary font-semibold">{user.username}</Text>
+                <Text className="text-appPrimary font-semibold">{user.orgShortName}</Text>
                 {memberCount !== null &&
                   <Text
                     className="text-appForeground italic"

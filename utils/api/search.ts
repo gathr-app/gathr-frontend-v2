@@ -10,7 +10,7 @@ export class SearchPaginator {
   tagFilter: string;
   lastItem: {
     memberCount: number,
-    username: string,
+    shortName: string,
   } | null;
   noMoreLeft: boolean;
   firestore: FirebaseFirestoreTypes.Module;
@@ -33,9 +33,9 @@ export class SearchPaginator {
       .where("universityDomain", "==", this.domain)
       .where("tags", "array-contains", this.tagFilter)
       .orderBy("memberCount", "desc")
-      .orderBy("username", "desc");
+      .orderBy("shortName", "desc");
     if (this.lastItem) {
-      query = query.startAfter(this.lastItem.memberCount, this.lastItem.username);
+      query = query.startAfter(this.lastItem.memberCount, this.lastItem.shortName);
     }
     const snapshot = await query.limit(this.batchSize).get();
     if (snapshot.empty) {
@@ -50,7 +50,7 @@ export class SearchPaginator {
     }));
     this.lastItem = {
       memberCount: newResults[newResults.length - 1].profileCache.memberCount,
-      username: newResults[newResults.length - 1].profileCache.username,
+      shortName: newResults[newResults.length - 1].profileCache.shortName,
     }
     this.searchResults = [...this.searchResults, ...newResults];
   }
@@ -58,8 +58,8 @@ export class SearchPaginator {
 
 export class SearchManager {
   static orgMappings: Record<string, {
-    username: string;
-    name: string | null;
+    shortName: string;
+    fullName: string | null;
     bio: string | null;
   }> = {};
   private static isPreloaded = false;
@@ -105,13 +105,13 @@ export class SearchManager {
   };
 
   private static getIdsWithSimilarityThreshold = (search: string, threshold: number): string[] => {
-    const keysWithDistances = Object.entries(this.orgMappings).map(([orgId, { username, bio, name }]) => {
-      const nameScore = fuzzy(search, name ?? "");
+    const keysWithDistances = Object.entries(this.orgMappings).map(([orgId, { shortName, bio, fullName }]) => {
+      const fullNameScore = fuzzy(search, fullName ?? "");
       const bioScore = fuzzy(search, bio ?? "");
-      const usernameScore = fuzzy(search, username);
+      const shortNameScore = fuzzy(search, shortName);
       return {
         orgId,
-        score: 0.4 * nameScore + 0.3 * usernameScore + 0.3 * bioScore,
+        score: 0.4 * fullNameScore + 0.3 * shortNameScore + 0.3 * bioScore,
       }
     });
     keysWithDistances.sort((a, b) => b.score - a.score);

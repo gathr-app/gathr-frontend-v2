@@ -54,7 +54,7 @@ const DeletePost: React.FC<{ textInputsDisabled: boolean }> = ({ textInputsDisab
                   const runAsync = async () => {
                     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
                     setNavigationDismissDisabled(true);
-                    const isSuccess = await deletePost(igMediaId, updateMessage);
+                    const isSuccess = await deletePost(`instagram_${igMediaId}`, updateMessage);
                     if (!isSuccess) return;
                     const newPosts: IgGathrPostData[] = IgPostLoader.postData.map((post) => {
                       if (post.igPostData.igMediaId === igMediaId) {

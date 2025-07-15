@@ -38,7 +38,7 @@ export const goToBasePost = (docId: string, email: string, baseRoute: string = "
       params: {
         filterType: "_org",
         filterKey: injectedPost.gathrPostData.orgId,
-        username: injectedPost.profileCache.username,
+        shortName: injectedPost.profileCache.shortName,
         description: injectedPost.profileCache.bio,
         pfpUrl: encodeURI(injectedPost.profileCache.profilePicUrl),
         memberCount: injectedPost.profileCache.memberCount,
@@ -420,9 +420,9 @@ export class FileUploadManager {
 
 export const createOrUpdatePost = async (method: "create" | "update", mediaId: string, title: string, description: string | null, mediaFileNames: string[], startDate: number, endDate: number, location: string, tags: string[], permalink: string, updateMessage: string): Promise<string | null> => {
   const functions = getFunctions();
-  const createUpdatePostFunc = httpsCallable(functions, `${method}Post`);
+  const createUpdatePostFunc = httpsCallable(functions, "testFunc");//httpsCallable(functions, `${method}Post`);
   try {
-    const res = await createUpdatePostFunc({ mediaId, title, description, mediaFileNames, startDate, endDate, location, tags, permalink, updateMessage });
+    const res = await createUpdatePostFunc({ mediaId, title, description, mediaFileNames: ["image_0.jpg"], startDate, endDate, location, tags, permalink, updateMessage });
     return res.data as string;
   } catch (error) {
     handleError(error);

@@ -52,7 +52,7 @@ export const addEvent = async (docId: string, newAttendanceStatus: AttendanceSta
   const functions = getFunctions();
   const addEventFunc = httpsCallable(functions, "addEvent");
   try {
-    const res = await addEventFunc({ docId, rsvpMode: newAttendanceStatus });
+    await addEventFunc({ docId, rsvpMode: newAttendanceStatus });
     return true;
   } catch (error) {
     handleError(error);

@@ -83,8 +83,8 @@ const RootLayout: React.FC = () => {
     tags: [],
     following: [],
     orgId: null,
-    username: null,
-    displayName: null,
+    orgShortName: null,
+    orgFullName: null,
     pictureUrl: null,
     igUserId: null,
     igToken: null,
@@ -110,11 +110,6 @@ const RootLayout: React.FC = () => {
       router.dismissTo("auth"); // need to authenticate firebase
       return;
     }
-    // the below to loaders are used across many views and need to be initialzed with email at root level
-    ProfileCache.setEmail(user.email);
-    JoinedOrgLoader.setEmail(user.email);
-    UpcomingEventPostLoader.setEmail(user.email);
-    SearchManager.setEmail(user.email);
     const uid = auth().currentUser!.uid!;
     getFirestore().collection("users").doc(uid).get().then((doc) => {
       // if user had uninstalled app, we need to check from server whether onboarded
@@ -246,8 +241,8 @@ const RootLayout: React.FC = () => {
     if (isLoggedIn_ !== "yes") return;
     const data = message.data;
     if (data === undefined) return;
-    if (data.mode === "create" && typeof data.postId === "string") {
-      GlobalData.notifPressCode = data.postId;
+    if (data.mode === "create" && typeof data.igMediaId === "string") {
+      GlobalData.notifPressCode = data.igMediaId;
       if (router.canDismiss()) {
         router.dismissAll();
       }

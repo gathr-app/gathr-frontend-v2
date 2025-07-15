@@ -57,10 +57,7 @@ const GoogleSignIn: React.FC<{ textIdx: number | null }> = ({ textIdx }) => {
           throw new Error(`Please sign in with an account from ${domains[textIdx!]}!`);
         }
         const googleCredential = auth.GoogleAuthProvider.credential(idToken);
-        const userCredential = await auth().signInWithCredential(googleCredential);
-        if (userCredential.additionalUserInfo?.isNewUser) {
-          await getFunctions().httpsCallable("setOrgClaimsIfPresent")();
-        }
+        await auth().signInWithCredential(googleCredential);
       }
       const currentUser = auth().currentUser;
       if (currentUser === null) {
