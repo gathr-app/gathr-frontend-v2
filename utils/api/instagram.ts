@@ -4,6 +4,8 @@ import { RsvpItem, GathrPostData, IgGathrPostData, IgPostData, InstagramDetails 
 import { FirebaseAuthTypes } from "@react-native-firebase/auth";
 import { getFirestore } from "@react-native-firebase/firestore";
 import { RsvpCache } from "../cache";
+import { router } from "expo-router";
+import { DeviceEventEmitter } from "react-native";
 
 export const retrieveInstagramProfile: (igTok: string) => Promise<InstagramDetails | null> = async (igTok) => {
   try {

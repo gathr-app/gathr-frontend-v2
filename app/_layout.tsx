@@ -24,7 +24,7 @@ import "@/utils/interopCssHelper";
 import { setUserFromAuthUser } from "@/utils/user";
 import { getFirestore } from "@react-native-firebase/firestore";
 import { deleteEventAsync, getCalendarPermissionsAsync } from "expo-calendar";
-import { AppState, AppStateStatus, View } from "react-native";
+import { AppState, AppStateStatus, Platform, View } from "react-native";
 import "../global.css";
 import { SearchManager } from "@/utils/api/search";
 import { isReviewMode } from "@/utils/api/metadata";
@@ -208,9 +208,11 @@ const RootLayout: React.FC = () => {
         }
       });
     };
-    NavigationBar.setPositionAsync("absolute"); // edge-to-edge for android
-    NavigationBar.setBackgroundColorAsync("transparent");
-    NavigationBar.setButtonStyleAsync("dark");
+    if (Platform.OS === "android") {
+      NavigationBar.setPositionAsync("absolute"); // edge-to-edge for android
+      NavigationBar.setBackgroundColorAsync("transparent");
+      NavigationBar.setButtonStyleAsync("dark");
+    }
     onAppStart();
     return () => {
       if (removeAuthListener !== undefined) {
@@ -296,6 +298,7 @@ const RootLayout: React.FC = () => {
             animation: navigationAnimation,
             gestureEnabled: !navigationDismissDisabled,
           }}>
+            <Stack.Screen name="(modals)/igPostSelector" options={{ presentation: "modal" }} />
             <Stack.Screen name="(modals)/createPostFromIg" options={{ presentation: "modal" }} />
             <Stack.Screen name="(onboarding)/orgOnboarding" options={{
               presentation: "modal",

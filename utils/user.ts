@@ -48,7 +48,6 @@ export const setUserFromAuthUser = async (authUser: FirebaseAuthTypes.User, setU
     return;
   }
   const idToken = await authUser.getIdTokenResult();
-  console.warn(idToken.claims)
   const igToken = idToken.claims?.ig as string | undefined;
   let orgId = idToken.claims?.o as string | undefined;
   if (!orgId && LICENSED_DOMAINS.includes(getUniversityDomain(email))) {

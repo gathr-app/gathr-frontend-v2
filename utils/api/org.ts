@@ -1,8 +1,10 @@
 import { FirebaseFirestoreTypes, getFirestore } from "@react-native-firebase/firestore";
 import { RsvpCache, MemberListCache, ProfileCache } from "../cache";
 import { formatDateLocal, getSemesterDates, handleError } from "../helpers";
-import { RsvpItem, AttendancePerson, RsvpStatus, GathrPostData, ProfileCacheItem, ShowedUpItem } from "../interfaces";
+import { RsvpItem, AttendancePerson, RsvpStatus, GathrPostData, ProfileCacheItem, ShowedUpItem, IgGathrPostData, MediaUploadItem } from "../interfaces";
 import { getFunctions, httpsCallable } from "@react-native-firebase/functions";
+import auth from "@react-native-firebase/auth";
+import { FirebaseStorageTypes, getStorage } from "@react-native-firebase/storage";
 
 export const setOrgClaimsIfPresent = async (): Promise<boolean> => {
   const functions = getFunctions();
@@ -435,4 +437,174 @@ export class FormResponseHandler {
     });
     return csvContent;
   };
+};
+
+export class CreatedPostLoader {
+  static lastDate: FirebaseFirestoreTypes.Timestamp | null = null;
+  static noMoreLeft = false;
+  static batchSize = 9;
+  static postData: IgGathrPostData[];
+  static isLoading = false;
+  static firestore = getFirestore();
+  static orgId: string | null = null;
+
+  static reset() {
+    this.lastDate = null;
+    this.noMoreLeft = false;
+    this.postData.length = 0;
+    this.isLoading = false;
+  }
+
+  static async getPosts() {
+    try {
+      if (this.noMoreLeft || this.isLoading) { return; }
+      this.isLoading = true;
+      const orgId: string | undefined = (await auth().currentUser?.getIdTokenResult())?.claims?.o;
+      if (orgId === undefined) { return; }
+      let query = this.firestore.collection("posts").where("orgId", "==", orgId).orderBy("createdAt", "desc");
+      if (this.lastDate) {
+        query = query.startAfter(this.lastDate);
+      }
+      query = query.limit(this.batchSize);
+      const snapshot = await query.get();
+      if (snapshot.docs.length === 0) {
+        this.noMoreLeft = true;
+        return;
+      }
+      const postPromises: Promise<IgGathrPostData>[] = snapshot.docs.map(async (doc, idx) => {
+        const postData = {
+          ...doc.data(),
+          docId: doc.id,
+        } as GathrPostData;
+        const rsvpItem = await RsvpCache.fetchRsvpItem(doc.id);
+        if (!rsvpItem) throw new Error("Failed to retrieve rsvp item")
+        return { igPostData: null, gathrPostData: postData, rsvpItem: rsvpItem };
+      });
+      const postItems = await Promise.all(postPromises);
+      this.lastDate = postItems[postItems.length - 1].gathrPostData!.createdAt!;
+      this.postData = [...this.postData, ...postItems];
+    } catch (error) {
+      handleError(error);
+    } finally {
+      this.isLoading = false;
+    }
+  };
+};
+
+export class FileUploadManager {
+  private static MAX_MEDIA_COUNT = 20;
+  private static storage = getStorage();
+  static selectedMedia: MediaUploadItem[] = []; // may be either local or remote URIs
+  private static isUploading = false;
+  private static indicesLeft = this.newArr();
+  static uploadResult: { ready: boolean, fileNames: string[] } = { ready: false, fileNames: [] };
+
+  private static popIndex = () => {
+    if (this.indicesLeft.length === 0) throw new Error("No indices left to pop");
+    return this.indicesLeft.shift()!;
+  };
+
+  private static newArr() { return [...Array(this.MAX_MEDIA_COUNT).keys()]; };
+
+  static presetMediaItems = (uris: string[], assumeCompleted: boolean) => {
+    if (uris.length === 0) throw new Error("No media URLs provided");
+    if (uris.length > this.MAX_MEDIA_COUNT) throw new Error(`Selected URLs exceed maximum count of ${this.MAX_MEDIA_COUNT}`);
+    this.indicesLeft = this.newArr();
+    this.selectedMedia = uris.map((uri) => ({ uri, uploadStatus: assumeCompleted ? "completed" : "idle", uploadPercentage: assumeCompleted ? 1 : 0, uploadTask: null, storageIdx: this.popIndex() }));
+  };
+
+  static addMediaItem = (uri: string) => {
+    if (this.selectedMedia.length >= this.MAX_MEDIA_COUNT) throw new Error(`Cannot add more media items, maximum count of ${this.MAX_MEDIA_COUNT} reached`);
+    this.selectedMedia.push({ uri, uploadStatus: "idle", uploadPercentage: 0, uploadTask: null, storageIdx: this.popIndex() });
+  };
+
+  static removeMediaItem = (idx: number) => {
+    if (idx < 0 || idx >= this.selectedMedia.length) throw new Error("Index out of bounds");
+    const storageIdx = this.selectedMedia[idx].storageIdx;
+    this.indicesLeft.push(storageIdx);
+    this.selectedMedia.splice(idx, 1);
+  }
+
+  static startUploadMediaJob = async (orgId: string, handlers: { onEachUpdate: () => void }) => {
+    if (this.isUploading) return;
+    this.isUploading = true;
+    const storageIdxMediaTypeMappings: Record<number, "image" | "video"> = {};
+    const storageUploadTaskPromises = this.selectedMedia.map(async (mediaItem) => {
+      if (mediaItem.uploadStatus === "completed") { return null; }
+      const response = await fetch(mediaItem.uri);
+      if (!response.ok) {
+        throw new Error("Failed to fetch image from mediaUrl");
+      }
+      const blob = await response.blob();
+      let mediaType: "image" | "video";
+      if (blob.type.startsWith("image/")) {
+        mediaType = "image";
+      } else if (blob.type.startsWith("video/")) {
+        mediaType = "video";
+      } else {
+        throw new Error("Unknown media mime type.")
+      }
+      storageIdxMediaTypeMappings[mediaItem.storageIdx] = mediaType;
+      return () => this.storage.ref(`temppost/${orgId}/${mediaType}_${mediaItem.storageIdx}`).put(blob);
+    });
+    let storageUploadTasks;
+    try {
+      storageUploadTasks = await Promise.all(storageUploadTaskPromises);
+    } catch (error) {
+      handleError(error);
+      this.isUploading = false;
+      return;
+    }
+    const completionPromises = storageUploadTasks.map((taskSnapshotGetter, idx) => new Promise<void>((resolve) => {
+      if (taskSnapshotGetter === null) {
+        resolve();
+        return;
+      }
+      const task = taskSnapshotGetter();
+      this.selectedMedia[idx].uploadTask = task;
+      task.on("state_changed", (snapshot) => {
+        this.selectedMedia[idx].uploadPercentage = snapshot.bytesTransferred / snapshot.totalBytes;
+        this.selectedMedia[idx].uploadStatus = "uploading";
+        handlers.onEachUpdate();
+      }, (error) => {
+        handleError(error.message);
+        this.selectedMedia[idx].uploadStatus = "error";
+        handlers.onEachUpdate();
+        handleError(error.message);
+        resolve();
+      }, () => {
+        this.selectedMedia[idx].uploadStatus = "completed";
+        handlers.onEachUpdate();
+        resolve();
+      });
+    }));
+    await Promise.all(completionPromises);
+    const nonNullTasks = this.selectedMedia.filter((item) => item.uploadTask !== null);
+    this.isUploading = false;
+    this.uploadResult = {
+      ready: nonNullTasks.every((item) => item.uploadStatus === "completed"),
+      fileNames: nonNullTasks.map((item) => `temppost/${orgId}/${storageIdxMediaTypeMappings[item.storageIdx]}_${item.storageIdx}`),
+    }
+  };
+
+  static reset() {
+    this.isUploading = false;
+    this.indicesLeft = this.newArr();
+    this.selectedMedia.length = 0;
+    this.uploadResult = { ready: false, fileNames: [] };
+  }
+
+  static terminateAllUploads() {
+    for (let i = 0; i < this.selectedMedia.length; i++) {
+      const mediaItem = this.selectedMedia[i];
+      if (mediaItem.uploadTask) {
+        mediaItem.uploadTask.cancel();
+        mediaItem.uploadStatus = "idle";
+        mediaItem.uploadPercentage = 0;
+        mediaItem.uploadTask = null;
+      }
+    }
+    this.reset();
+  };
+
 };

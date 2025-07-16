@@ -67,7 +67,6 @@ const processInstagramRedirect = async (url: string): Promise<InstagramOAuthResp
 
     return await exchangeCodeForToken(code);
   } catch (error) {
-    console.error("Error processing redirect:", error);
     handleError(error);
     return null;
   }

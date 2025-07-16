@@ -5,6 +5,7 @@ import { useRouter } from "expo-router";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { RefreshControl, Text, TouchableOpacity, useWindowDimensions, View } from "react-native";
 import { ScrollView } from "react-native-gesture-handler";
+import { MaterialIcons } from "@expo/vector-icons";
 
 import InstagramPost from "@/components/instagram";
 import { Spinner } from "@/components/progress";
@@ -12,13 +13,12 @@ import { IgPostLoader } from "@/utils/api/instagram";
 import { MemberListCache, ProfileCache } from "@/utils/cache";
 import { backgroundToActiveOrUnknown, showTutorialMessage } from "@/utils/helpers";
 import { IgGathrPostData } from "@/utils/interfaces";
-import { FormResponseHandler } from "@/utils/api/org";
+import { CreatedPostLoader, FormResponseHandler } from "@/utils/api/org";
 
-const CreateTab: React.FC<{
-  postData: IgGathrPostData[],
-  setPostData: React.Dispatch<React.SetStateAction<IgGathrPostData[]>>,
-  setMemberCount: React.Dispatch<React.SetStateAction<number | null>>,
-}> = ({ postData, setPostData, setMemberCount }) => {
+const tailwindConfig = require("@/tailwind.config");
+const { colors } = tailwindConfig.theme.extend;
+
+const CreateTab = () => {
 
   const { width } = useWindowDimensions();
   const imgSize = useMemo(() => Math.floor((width - 35) / 3), [width]); // the 3 images' width together plus 35 padding add up to screen width
@@ -26,50 +26,31 @@ const CreateTab: React.FC<{
   const router = useRouter();
   const { user, appStates } = useGlobalContext();
 
-  const [isIgFetchLoading, setIsIgFetchLoading] = useState(true); // on load more button pressed
+  const [postData, setPostData] = useState<IgGathrPostData[]>([]);
+  const [isFetchLoading, setIsFetchLoading] = useState(true); // on load more button pressed
   const [isPullRefreshing, setIsPullRefreshing] = useState(false); // pull to refresh
 
-  const loadIgPosts = async (alterState: boolean = true) => { // load and set state (there is one case where we don't want to alter state though)
-    alterState && setIsIgFetchLoading(true);
-    await IgPostLoader.getPosts();
-    setPostData(IgPostLoader.postData);
-    alterState && setIsIgFetchLoading(false);
+  const loadPosts = async () => { // load and set state (there is one case where we don't want to alter state though)
+    setIsFetchLoading(true);
+    await CreatedPostLoader.getPosts();
+    setPostData(CreatedPostLoader.postData);
+    setIsFetchLoading(false);
   };
 
   useEffect(() => {
     const runAsync = async () => {
-      if (user.igUserId === null || user.igToken === null || user.orgId === null) return;
-      IgPostLoader.setCredentials(user.igUserId, user.igToken);
-      FormResponseHandler.setCredentials(user.orgId);
-      MemberListCache.setCredentials(user.orgId); // set credentials this class is used later down the navigation stack
-      const profile = await ProfileCache.getProfileById(user.orgId, true);
-      setMemberCount(profile?.memberCount ?? null);
-      if (!profile) return;
-      if (profile.tags.length === 0) {
-        router.push("orgOnboarding"); // need to onboard org if profile not set up
-      }
-      IgPostLoader.resetPosts();
-      await loadIgPosts(); // load posts on auth success
+      CreatedPostLoader.reset();
+      await loadPosts(); // load posts on auth success
     };
     runAsync();
-  }, [user.igUserId]);
+  }, [user.orgId]);
 
   useEffect(() => { // on view focus 1 of 3 things may happen
     if (user.igUserId === null || user.igToken === null || user.orgId === null) return;
     if (!isFocused) return;
     if (!backgroundToActiveOrUnknown(appStates)) return; // focus state does not fire when already on this view which breaks push notif flow, so use app state
-    if (GlobalData.writePostFlag) { // on create post view dismiss, we need to show an alert
-      // Below is removed and replaced with the onMessage handler in root _layout
-      // let message;
-      // if (GlobalData.writePostFlag === "delete") {
-      //   message = "Event successfully canceled";
-      // } else if (GlobalData.writePostFlag === "create") {
-      //   message = "Event successfully created";
-      // } else {
-      //   message = "Event successfully updated";
-      // }
-      // showAlert(message, "success");
-      setPostData(IgPostLoader.postData);
+    if (GlobalData.writePostFlag) { // on create post view dismiss
+      setPostData(CreatedPostLoader.postData);
       if (["create", "update", "delete"].includes(GlobalData.writePostFlag)) {
         setTimeout(() => {
           showTutorialMessage("firstPostCreate", "You can click on the event again to update, cancel, or view RSVP data.");
@@ -83,62 +64,71 @@ const CreateTab: React.FC<{
         GlobalData.postData = postItem;
         router.push("createPostFromIg");
       });
-    } else { // else reset flags and update member count if needed
+    } else { // else reset flags
       GlobalData.writePostFlag = null;
       GlobalData.notifPressCode = null;
-      ProfileCache.getProfileById(user.orgId).then((profile) => {
-        setMemberCount(profile?.memberCount ?? null);
-      });
     }
   }, [isFocused, appStates]);
 
   return (
-    <ScrollView
-      contentContainerStyle={{paddingBottom: 160}} // quirk with pager view
-      showsVerticalScrollIndicator={false}
-      refreshControl={
-        <RefreshControl
-          refreshing={isPullRefreshing}
-          onRefresh={() => {
-            setIsPullRefreshing(true);
-            setPostData([]);
-            IgPostLoader.resetPosts();
-            loadIgPosts().then(() => {
-              setIsPullRefreshing(false);
-              setPostData(IgPostLoader.postData);
-            });
-          }} 
-        />
-      }
-    >
-      <View className="flex-row flex-wrap py-1 px-2 justify-between">
-        {
-          postData.map((post, idx) => <InstagramPost key={idx} post={post} imgSize={imgSize} isDisabled={isIgFetchLoading} />)
+    <View className="flex-1 relative">
+      <ScrollView
+        contentContainerStyle={{paddingBottom: 160}} // quirk with pager view
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={isPullRefreshing}
+            onRefresh={() => {
+              setIsPullRefreshing(true);
+              setPostData([]);
+              CreatedPostLoader.reset();
+              loadPosts().then(() => {
+                setIsPullRefreshing(false);
+                setPostData(CreatedPostLoader.postData);
+              });
+            }} 
+          />
         }
-        {postData.length % 3 === 1 &&
-          <>
+      >
+        <View className="flex-row flex-wrap py-1 px-2 justify-between">
+          {
+            postData.map((post, idx) => <InstagramPost key={idx} post={post} imgSize={imgSize} isDisabled={isFetchLoading} />)
+          }
+          {postData.length % 3 === 1 &&
+            <>
+              <View style={{ width: imgSize }} />
+              <View style={{ width: imgSize }} />
+            </>
+          }
+          {postData.length % 3 === 2 &&
             <View style={{ width: imgSize }} />
-            <View style={{ width: imgSize }} />
-          </>
-        }
-        {postData.length % 3 === 2 &&
-          <View style={{ width: imgSize }} />
-        }
-      </View>
-      {isIgFetchLoading && !isPullRefreshing &&
-        <View className="h-10 mb-2">
-          <Spinner />
+          }
         </View>
-      }
-      {!isIgFetchLoading && !IgPostLoader.noMoreLeft &&
-        <TouchableOpacity
-          onPress={() => { loadIgPosts(); }}
-          className="h-10 bg-appForeground rounded-md items-center mx-2 mb-2"
-        >
-          <Text className="text-appPrimary m-auto">Load More</Text>
-        </TouchableOpacity>
-      }
-    </ScrollView>
+        {isFetchLoading && !isPullRefreshing &&
+          <View className="h-10 mb-2">
+            <Spinner />
+          </View>
+        }
+        {!isFetchLoading && !CreatedPostLoader.noMoreLeft &&
+          <TouchableOpacity
+            onPress={() => { loadPosts(); }}
+            className="h-10 bg-appForeground rounded-md items-center mx-2 mb-2"
+          >
+            <Text className="text-appPrimary m-auto">Load More</Text>
+          </TouchableOpacity>
+        }
+      </ScrollView>
+      <TouchableOpacity onPress={() => {
+        GlobalData.postData = { igPostData: null, gathrPostData: null, rsvpItem: null };
+        router.push("createPostFromIg");
+      }} className="absolute rounded-full bg-appForeground p-4 bottom-[11.25rem] right-5 shadow-lg">
+        <MaterialIcons
+          color={colors.appPrimary}
+          name="add"
+          size={25}
+        />
+      </TouchableOpacity>
+    </View>
   )
 }
 

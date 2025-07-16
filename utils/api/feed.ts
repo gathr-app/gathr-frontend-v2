@@ -101,7 +101,7 @@ export class GathrPostLoader {
   };
 
   async getPosts() {
-    // try {
+    try {
       if (this.noMoreLeft || this.isLoading) { return; }
       this.isLoading = true;
       const collection = this.firestore.collection("posts");
@@ -173,11 +173,11 @@ export class GathrPostLoader {
         rsvpStatus: postItem.rsvpStatus,
       }));
       this.postPropsList = [...this.postPropsList, ...newPosts];
-    // } catch (error) {
-    //   handleError(error);
-    // } finally {
-    //   this.isLoading = false;
-    // }
+    } catch (error) {
+      handleError(error);
+    } finally {
+      this.isLoading = false;
+    }
   };
 };
 
@@ -321,109 +321,12 @@ export class UpcomingEventPostLoader {
   };
 };
 
-type UploadMethod = "manual" | "instagram";
-type MediaUploadType = "photo" | "video";
-type UploadStatus = "idle" | "uploading" | "completed" | "error";
-type MediaItem = { uri: string; mediaType: MediaUploadType, uploadStatus: UploadStatus, uploadPercentage: number, uploadTask: FirebaseStorageTypes.Task | null, storageIdx: number };
-export class FileUploadManager {
-  private static MAX_MEDIA_COUNT = 20;
-  private static storage = getStorage();
-  private static uploadMethod: UploadMethod = "manual";
-  private static selectedMedia: MediaItem[] = []; // may be either local or remote URIs
-  private static isUploading = false;
-  private static indicesLeft = [...Array(this.MAX_MEDIA_COUNT).keys()];
-
-  private static popIndex = () => {
-    if (this.indicesLeft.length === 0) throw new Error("No indices left to pop");
-    return this.indicesLeft.pop()!;
-  };
-
-  static setSelectedMedia = (uploadMethod: UploadMethod, mediaId: string, uris: string[], mediaTypes: MediaUploadType[]) => {
-    if (uris.length === 0) throw new Error("No media URLs provided");
-    if (uris.length !== mediaTypes.length) throw new Error("URLs and media types length mismatch");
-    if (uris.length > this.MAX_MEDIA_COUNT) throw new Error(`Selected URLs exceed maximum count of ${this.MAX_MEDIA_COUNT}`);
-    this.uploadMethod = uploadMethod;
-    this.selectedMedia = uris.map((uri, idx) => ({ uri, mediaType: mediaTypes[idx], uploadStatus: "idle", uploadPercentage: 0, uploadTask: null, storageIdx: this.popIndex() }));
-  };
-
-  static addMediaItem = (uri: string, mediaType: MediaUploadType) => {
-    if (this.selectedMedia.length >= this.MAX_MEDIA_COUNT) throw new Error(`Cannot add more media items, maximum count of ${this.MAX_MEDIA_COUNT} reached`);
-    if (this.uploadMethod !== "manual") throw new Error("Cannot add media items when upload method is not manual");
-    this.selectedMedia.push({ uri, mediaType, uploadStatus: "idle", uploadPercentage: 0, uploadTask: null, storageIdx: this.popIndex() });
-  };
-
-  static removeMediaItem = (idx: number) => {
-    if (this.uploadMethod !== "manual") throw new Error("Cannot remove media items when upload method is not manual");
-    if (idx < 0 || idx >= this.selectedMedia.length) throw new Error("Index out of bounds");
-    const storageIdx = this.selectedMedia[idx].storageIdx;
-    this.indicesLeft.push(storageIdx);
-    this.selectedMedia.splice(idx, 1);
-  }
-
-  static startUploadMediaJob = async (orgId: string, targetIdx: "all" | number, handlers: { onEachUpdate: (mediaItem: MediaItem) => void, onAllComplete: (allSuccess: boolean) => void }) => {
-    if (this.isUploading) return;
-    this.isUploading = true;
-    const targetMedia = targetIdx === "all" ? this.selectedMedia : [this.selectedMedia[targetIdx]];
-    const storageUploadTaskPromises = targetMedia.map(async (mediaItem) => {
-      const response = await fetch(mediaItem.uri);
-      if (!response.ok) {
-        throw new Error("Failed to fetch image from mediaUrl");
-      }
-      const blob = await response.blob();
-      return this.storage.ref(`temppost/${orgId}/${mediaItem.mediaType}_${mediaItem.storageIdx}`).put(blob);
-    });
-    let storageUploadTasks;
-    try {
-      storageUploadTasks = await Promise.all(storageUploadTaskPromises);
-    } catch (error) {
-      handleError(error);
-      this.isUploading = false;
-      return;
-    }
-    const completionPromises = storageUploadTasks.map((taskSnapshot, idx) => new Promise<{ success: boolean, error?: string }>((resolve) => {
-      this.selectedMedia[idx].uploadTask = taskSnapshot.task;
-      taskSnapshot.task.on("state_changed", (snapshot) => {
-        this.selectedMedia[idx].uploadPercentage = snapshot.bytesTransferred / snapshot.totalBytes;
-        this.selectedMedia[idx].uploadStatus = "uploading";
-        handlers.onEachUpdate(this.selectedMedia[idx]);
-      }, (error) => {
-        handleError(error.message);
-        this.selectedMedia[idx].uploadStatus = "error";
-        handlers.onEachUpdate(this.selectedMedia[idx]);
-        handleError(error.message);
-        resolve({ success: false, error: error.message });
-      }, () => {
-        this.selectedMedia[idx].uploadStatus = "completed";
-        handlers.onEachUpdate(this.selectedMedia[idx]);
-        resolve({ success: true });
-      });
-    }));
-    const results = await Promise.all(completionPromises);
-    const allSuccessful = results.every(result => result.success);
-    this.isUploading = false;
-    handlers.onAllComplete(allSuccessful);
-  };
-
-  static terminateAllUploads = () => {
-    this.isUploading = false;
-    for (let i = 0; i < this.selectedMedia.length; i++) {
-      const mediaItem = this.selectedMedia[i];
-      if (mediaItem.uploadTask) {
-        mediaItem.uploadTask.cancel();
-        mediaItem.uploadStatus = "idle";
-        mediaItem.uploadPercentage = 0;
-        mediaItem.uploadTask = null;
-      }
-    }
-  };
-};
-
-export const createOrUpdatePost = async (method: "create" | "update", mediaId: string, title: string, description: string | null, mediaFileNames: string[], startDate: number, endDate: number, location: string, tags: string[], permalink: string, updateMessage: string): Promise<string | null> => {
+export const createOrUpdatePost = async (method: "create" | "update", mediaId: string, title: string, description: string | null, mediaFileNames: string[], startDate: number, endDate: number, location: string, tags: string[], permalink: string, updateMessage: string): Promise<{ docId: string, mediaUrls: string[] } | null> => {
   const functions = getFunctions();
-  const createUpdatePostFunc = httpsCallable(functions, "testFunc");//httpsCallable(functions, `${method}Post`);
+  const createUpdatePostFunc = httpsCallable(functions, `${method}Post`);
   try {
     const res = await createUpdatePostFunc({ mediaId, title, description, mediaFileNames: ["image_0.jpg"], startDate, endDate, location, tags, permalink, updateMessage });
-    return res.data as string;
+    return res.data as { docId: string, mediaUrls: string[] };
   } catch (error) {
     handleError(error);
     return null;

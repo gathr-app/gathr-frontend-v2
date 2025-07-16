@@ -1,18 +1,28 @@
 import { View, Text, TextInput, ScrollView, Alert, Keyboard, Platform, TouchableOpacity } from "react-native";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Image } from "expo-image";
+import { MaterialIcons } from "@expo/vector-icons";
 import DateTimePicker, { DateTimePickerEvent, DateTimePickerAndroid } from "@react-native-community/datetimepicker";
 import PossiblyDisabledButton from "../buttons/PossiblyDisabledButton";
-import { IgPostLoader } from "@/utils/api/instagram";
-import { TagsPill } from "../interestsPill";
+import { TagsPill } from "@/components/interestsPill";
 import { tags } from "@/utils/constants";
 import { useRouter } from "expo-router";
-import { IgGathrPostData } from "@/utils/interfaces";
+import { MediaUploadItem } from "@/utils/interfaces";
 import { useGlobalContext } from "@/app/_layout";
 import { GlobalData } from "@/utils/globalData";
 import { RsvpCache } from "@/utils/cache";
 import { createOrUpdatePost } from "@/utils/api/feed";
 import * as Haptics from "expo-haptics";
+import * as Crypto from "expo-crypto";
+import * as ImagePicker from "expo-image-picker";
+import { propagatePostUpdate } from "@/utils/helpers";
+import { FileUploadManager } from "@/utils/api/org";
+import { BottomSheetSelectorProps, SelectionItem, useBottomSheetHelper } from "@/components/bottomSheet";
+import ProgressRing from "../progressRing";
+import { useIsFocused } from "@react-navigation/native";
+import { Sortable, SortableItem, SortableRenderItemProps, SortableDirection } from "react-native-reanimated-dnd";
+
+const MEDIA_ITEM_SIZE = 70;
 
 const formatDateTime = (date: Date | number) => {
   const userTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -33,6 +43,103 @@ const formatDateTime = (date: Date | number) => {
     formattedTimeStr: timeFormatter.format(date)
   };
 };
+
+const HorizontalImageSelector: React.FC<{
+  mediaItems: MediaUploadItem[],
+  setMediaItems: React.Dispatch<React.SetStateAction<MediaUploadItem[]>>,
+  showBottomSheetSelector: (props: BottomSheetSelectorProps) => Promise<string | null>,
+  uploadSelectedFiles: () => Promise<void>
+}> = ({ mediaItems, setMediaItems, showBottomSheetSelector, uploadSelectedFiles }) => {
+  return (
+    <Sortable
+      data={mediaItems.map((item, idx) => ({ ...item, id: String(idx) }))}
+      renderItem={(renderProps: SortableRenderItemProps<MediaUploadItem>) => {
+        const {
+          item,
+          id,
+          positions,
+          leftBound,
+          autoScrollHorizontalDirection,
+          itemsCount,
+          itemWidth,
+          gap,
+          paddingHorizontal,
+        } = renderProps;
+        return (
+          <SortableItem
+            key={id}
+            data={item}
+            id={id}
+            positions={positions}
+            leftBound={leftBound}
+            autoScrollHorizontalDirection={autoScrollHorizontalDirection}
+            itemsCount={itemsCount}
+            direction={SortableDirection.Horizontal}
+            itemWidth={itemWidth}
+            gap={gap}
+            paddingHorizontal={paddingHorizontal}
+            onMove={(itemId, from, to) => {
+              const newMediaItems = [...mediaItems];
+              const [movedMediaItem] = newMediaItems.splice(from, 1);
+              newMediaItems.splice(to, 0, movedMediaItem);
+              setMediaItems(newMediaItems);
+              FileUploadManager.selectedMedia = newMediaItems;
+            }}
+          >
+            <TouchableOpacity onPress={() => {
+              const runAsync = async () => {
+                const items: SelectionItem[] = [
+                  { icon: "photo", title: "Preview" },
+                ];
+                if (item.uploadStatus === "error") {
+                  items.push({ icon: "refresh", title: "Retry Uploads" });
+                }
+                items.push({ icon: "close", title: "Remove" });
+                const sheetSelection = await showBottomSheetSelector({ items });
+                if (sheetSelection === null) { return; }
+                if (sheetSelection === "Retry Uploads") {
+                  await uploadSelectedFiles();
+                } else if (sheetSelection === "Remove") {
+                  FileUploadManager.removeMediaItem(Number(id));
+                }
+                setMediaItems([...FileUploadManager.selectedMedia]);
+              };
+              runAsync();
+            }}>
+              <Image
+                className={`rounded-md mr-4 ${item.uploadStatus !== "completed" ? "opacity-70" : ""}`}
+                source={{
+                  uri: item.uri,
+                }}
+                style={{ width: MEDIA_ITEM_SIZE, height: MEDIA_ITEM_SIZE }}
+              />
+              {item.uploadStatus === "uploading" &&
+                <View className="absolute" style={{ width: MEDIA_ITEM_SIZE, height: MEDIA_ITEM_SIZE }}>
+                  <ProgressRing progress={item.uploadPercentage} />
+                </View>
+              }
+              {
+                item.uploadStatus === "error" &&
+                <View className="absolute" style={{ width: MEDIA_ITEM_SIZE, height: MEDIA_ITEM_SIZE }}>
+                  <MaterialIcons
+                    className="m-auto"
+                    name="error"
+                    color={colors.appPrimary}
+                    size={30}
+                  />
+                </View>
+              }
+            </TouchableOpacity>
+          </SortableItem>
+        )
+      }}
+      direction={SortableDirection.Horizontal}
+      itemWidth={MEDIA_ITEM_SIZE}
+      gap={12}
+      style={{ backgroundColor: colors.appBackground }}
+    />
+  )
+}
 
 const DateTimePickerView: React.FC<{
   value: Date,
@@ -77,21 +184,42 @@ const DateTimePickerView: React.FC<{
 
 const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
+
 const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean }> = ({ textInputsDisabled }) => {
+
+  const postData = GlobalData.postData!;
+  const { igPostData, gathrPostData } = postData;
+  let mediaId: string, caption: string | null, mediaUrls: string[] | null, permalink: string;
+  if (igPostData === null) {
+    if (gathrPostData === null) {
+      mediaId = `manual_${Crypto.randomUUID()}`;
+      caption = null;
+      mediaUrls = null;
+      permalink = "manual";
+    } else {
+      mediaId = gathrPostData.mediaId;
+      caption = gathrPostData.description;
+      mediaUrls = gathrPostData.mediaUrls;
+      permalink = gathrPostData.permalink;
+    }
+  } else {
+    mediaId = `instagram_${igPostData.igMediaId}`;
+    caption = igPostData.igCaption;
+    mediaUrls = igPostData.igMediaUrls;
+    permalink = igPostData.igPermalink;
+  }
+  const isCreating = gathrPostData === null;
 
   const now = useRef(new Date()).current;
   const { navigationDismissDisabled, setNavigationDismissDisabled, user } = useGlobalContext();
-  const igUserId = user.igUserId!;
   const orgId = user.orgId!;
-  const postData = GlobalData.postData!;
-  const { igPostData, gathrPostData } = postData;
-  const { igMediaId, igCaption, igMediaUrls, igPermalink } = igPostData;
-
   const router = useRouter();
-
+  const [selectedMedia, setSelectedMedia] = useState<MediaUploadItem[]>([]);
+  const isMediaUploading = useMemo(() => selectedMedia.some((item) => item.uploadStatus === "uploading"), [selectedMedia]);
+  const [fileUploadResult, setFileUploadResult] = useState<{ ready: boolean, fileNames: string[] }>({ ready: false, fileNames: [] });
   const [eventTitle, setEventTitle] = useState(gathrPostData?.title ?? "");
   const [location, setLocation] = useState(gathrPostData?.location ?? "");
-  //const [description, setDescription] = useState((gathrPostData?.description ? gathrPostData.description : igCaption) ?? "");
+  const [description, setDescription] = useState(caption ?? "");
   const [updateMessage, setUpdateMessage] = useState("");
   const [startDate, setStartDate] = useState(gathrPostData?.startDate ? new Date(gathrPostData.startDate) : new Date());
   const [endDate, setEndDate] = useState(gathrPostData?.endDate ? new Date(gathrPostData.endDate) : new Date());
@@ -102,9 +230,9 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean }> = ({ textInput
     }
     return Array(tags.length).fill(false);
   });
-
   const isPostButtonDisabled = useMemo(() => eventTitle.trim().length === 0 || location.trim().length === 0, [eventTitle, location]);
-  const isCreating = gathrPostData === null;
+  const { showBottomSheetSelector, BottomSheetComponent } = useBottomSheetHelper();
+  const isFocused = useIsFocused();
 
   useEffect(() => {
     const minEndDate = new Date(startDate.getTime() + 15 * 60 * 1000);
@@ -113,25 +241,66 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean }> = ({ textInput
     }
   }, [startDate, endDate]);
 
+  useEffect(() => {
+    if (isFocused) {
+      FileUploadManager.reset();
+    } else {
+      FileUploadManager.terminateAllUploads();
+    }
+  }, [isFocused]);
+
+  useEffect(() => {
+    if (mediaUrls) {
+      FileUploadManager.presetMediaItems(mediaUrls, !isCreating);
+    }
+  }, []);
+
   const setDate = (setDateState: React.Dispatch<React.SetStateAction<Date>>, event: DateTimePickerEvent, date: Date | undefined) => {
     if (date !== undefined) {
       setDateState(date);
     }
   };
+
+  const uploadSelectedFiles = async () => {
+    await FileUploadManager.startUploadMediaJob(orgId, {
+      onEachUpdate: () => { setSelectedMedia([...FileUploadManager.selectedMedia]); }
+    });
+    setFileUploadResult(FileUploadManager.uploadResult);
+  };
   
   return (
     <>
       <ScrollView showsVerticalScrollIndicator={false}>
-        <View className="flex-row items-end p-4">
-          <Image
-            className="rounded-md mr-4"
-            source={{
-              uri: igMediaUrls[0],
-            }}
-            style={{ width: 70, height: 70 }}
-          />
+        <View className="p-4 flex-row">
+          <TouchableOpacity disabled={isMediaUploading} style={{ width: MEDIA_ITEM_SIZE, height: MEDIA_ITEM_SIZE }} onPress={() => {
+            const runAsync = async () => {
+              const permissions = await ImagePicker.requestMediaLibraryPermissionsAsync();
+              if (!permissions.granted) {
+                // todo
+                return;
+              }
+              const pickerResult = await ImagePicker.launchImageLibraryAsync({ allowsEditing: false });
+              const assets = pickerResult.assets;
+              if (assets === null || assets.length === 0) { return; }
+              FileUploadManager.addMediaItem(assets[0].uri);
+              setSelectedMedia([...FileUploadManager.selectedMedia]);
+              await uploadSelectedFiles();
+              setSelectedMedia([...FileUploadManager.selectedMedia]);
+            }
+            runAsync();
+          }} className="rounded-md bg-appForeground p-4 justify-center items-center mr-3">
+            <MaterialIcons
+              name="add-photo-alternate"
+              color={colors.appPrimary}
+              size={30}
+            />
+          </TouchableOpacity>
+          <HorizontalImageSelector mediaItems={selectedMedia} setMediaItems={setSelectedMedia} showBottomSheetSelector={showBottomSheetSelector} uploadSelectedFiles={uploadSelectedFiles} />
+        </View>
+
+        <View className="flex-row items-center justify-between px-4 mb-4">
+          <Text className="text-appPrimary text-xl font-bold mr-3">Event Title:</Text>
           <View className="flex-1">
-            <Text className="text-appPrimary text-xl font-bold my-1">Event Title:</Text>
             <TextInput
               className="bg-appBackground2 rounded text-appPrimary justify-center px-2 py-2 android:py-1"
               placeholder="GBM #1"
@@ -214,7 +383,7 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean }> = ({ textInput
       <View className="w-full">
         <PossiblyDisabledButton
           isDanger={false}
-          disabled={isPostButtonDisabled || navigationDismissDisabled || (
+          disabled={isPostButtonDisabled || navigationDismissDisabled || !fileUploadResult.ready || (
             !isCreating && (
               eventTitle === gathrPostData.title &&
               startDate.getTime() === gathrPostData.startDate &&
@@ -242,38 +411,31 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean }> = ({ textInput
             }
             setNavigationDismissDisabled(true);
             await new Promise((resolve) => setTimeout(resolve, 2000));
-            const docId = await createOrUpdatePost(isCreating ? "create" : "update", `instagram_${igMediaId}`, eventTitle, igCaption, igMediaUrls, startDate.getTime(), endDate.getTime(), location, selectedTags, igPermalink, updateMessage);
-            if (docId === null) return;
-            const newRsvpItem = await RsvpCache.fetchRsvpItem(docId, true);
-            const newPosts: IgGathrPostData[] = IgPostLoader.postData.map((post) => {
-              if (post.igPostData.igMediaId === igMediaId) {
-                return {
-                  igPostData: post.igPostData,
-                  gathrPostData: {
-                    orgId: orgId,
-                    mediaId: `instagram_${igMediaId}`,
-                    title: eventTitle,
-                    description: igCaption,
-                    mediaUrls: igMediaUrls,
-                    startDate: startDate.getTime(),
-                    endDate: endDate.getTime(),
-                    location: location,
-                    tags: selectedTags,
-                    permalink: igPermalink,
-                    docId: docId,
-                  },
-                  rsvpItem: newRsvpItem,
-                }
-              }
-              return post;
+            const createUpdateResult = await createOrUpdatePost(isCreating ? "create" : "update", mediaId, eventTitle, description === "" ? null : description, fileUploadResult.fileNames, startDate.getTime(), endDate.getTime(), location, selectedTags, permalink, updateMessage);
+            if (createUpdateResult === null) return;
+            propagatePostUpdate("create", "mediaId", mediaId, {
+              gathrPostData: {
+                orgId: orgId,
+                mediaId: mediaId,
+                title: eventTitle,
+                description: description,
+                mediaUrls: createUpdateResult.mediaUrls,
+                startDate: startDate.getTime(),
+                endDate: endDate.getTime(),
+                location: location,
+                tags: selectedTags,
+                permalink: permalink,
+                docId: createUpdateResult.docId,
+              },
+              rsvpItem: await RsvpCache.fetchRsvpItem(createUpdateResult.docId, true),
             });
-            IgPostLoader.postData = newPosts;
             GlobalData.writePostFlag = isCreating ? "create" : "update";
             router.dismiss();
             setNavigationDismissDisabled(false);
           }}
         />
       </View>
+      <BottomSheetComponent />
     </>
   )
 }

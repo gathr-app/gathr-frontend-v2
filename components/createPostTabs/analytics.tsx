@@ -5,7 +5,7 @@ import { Alert, Linking, RefreshControl, ScrollView, Text, TouchableOpacity, Vie
 import ContextMenu from "react-native-context-menu-view";
 
 import { FormResponseHandler, sendAnalyticsMail } from "@/utils/api/org";
-import { formatTimeLocal, showAlert } from "@/utils/helpers";
+import { formatTimeLocal, propagatePostUpdate, showAlert } from "@/utils/helpers";
 import { RsvpItem, AttendancePerson, GathrPostData } from "@/utils/interfaces";
 import { Spinner } from "../progress";
 import { GlobalData } from "@/utils/globalData";
@@ -72,15 +72,7 @@ const Analytics: React.FC<{ gathrPostData: GathrPostData, rsvpItem: RsvpItem | n
           FormResponseHandler.getHandlerFromRemote(gathrPostData.docId).then((handler) => {
             handler.refresh().then(() => {
               GlobalData.writePostFlag = "attendanceRefresh";
-              IgPostLoader.postData = IgPostLoader.postData.map((post) => {
-                if (post.gathrPostData?.docId === gathrPostData.docId) {
-                  return {
-                    ...post,
-                    rsvpItem: handler.rsvpItem,
-                  };
-                }
-                return post;
-              });
+              propagatePostUpdate("update", "docId", gathrPostData.docId, { rsvpItem: handler.rsvpItem });
               setIsRefreshing(false);
               setAttendanceList((curr) => ({
                 ...curr!,

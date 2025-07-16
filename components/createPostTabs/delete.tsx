@@ -9,6 +9,7 @@ import { useGlobalContext } from "@/app/_layout";
 import { deletePost } from "@/utils/api/feed";
 import { IgPostLoader } from "@/utils/api/instagram";
 import { GlobalData } from "@/utils/globalData";
+import { propagatePostUpdate } from "@/utils/helpers";
 
 
 const tailwindConfig = require("@/tailwind.config");
@@ -16,13 +17,22 @@ const { colors } = tailwindConfig.theme.extend;
 
 const DeletePost: React.FC<{ textInputsDisabled: boolean }> = ({ textInputsDisabled }) => {
 
-  const { navigationDismissDisabled, setNavigationDismissDisabled } = useGlobalContext();
-  const postData = GlobalData.postData!;
-  const { igPostData, gathrPostData } = postData;
-  const { igMediaId } = igPostData;
-
   const router = useRouter();
   const [updateMessage, setUpdateMessage] = useState("");
+  const { navigationDismissDisabled, setNavigationDismissDisabled } = useGlobalContext();
+
+  const postData = GlobalData.postData!;
+  const { igPostData, gathrPostData } = postData;
+  let mediaId: string;
+  if (igPostData === null) {
+    if (gathrPostData === null) {
+      return <></>;
+    } else {
+      mediaId = gathrPostData.mediaId;
+    }
+  } else {
+    mediaId = `instagram_${igPostData.igMediaId}`;
+  }
 
   return (
     <>
@@ -54,19 +64,9 @@ const DeletePost: React.FC<{ textInputsDisabled: boolean }> = ({ textInputsDisab
                   const runAsync = async () => {
                     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
                     setNavigationDismissDisabled(true);
-                    const isSuccess = await deletePost(`instagram_${igMediaId}`, updateMessage);
+                    const isSuccess = await deletePost(mediaId, updateMessage);
                     if (!isSuccess) return;
-                    const newPosts: IgGathrPostData[] = IgPostLoader.postData.map((post) => {
-                      if (post.igPostData.igMediaId === igMediaId) {
-                        return {
-                          igPostData: post.igPostData,
-                          gathrPostData: null,
-                          rsvpItem: null,
-                        }
-                      }
-                      return post;
-                    });
-                    IgPostLoader.postData = newPosts;
+                    propagatePostUpdate("update", "mediaId", mediaId, { gathrPostData: null, rsvpItem: null })
                     GlobalData.writePostFlag = "delete";
                     router.dismiss();
                     setNavigationDismissDisabled(false);

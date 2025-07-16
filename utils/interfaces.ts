@@ -1,4 +1,5 @@
 import { FirebaseFirestoreTypes } from "@react-native-firebase/firestore";
+import { FirebaseStorageTypes } from "@react-native-firebase/storage";
 import { ImageSource } from "expo-image";
 import { ReactNode } from "react";
 import { AppStateStatus, TouchableOpacityProps, ViewProps } from "react-native";
@@ -100,7 +101,7 @@ export interface GathrPostData {
 }
 
 export interface IgGathrPostData {
-  igPostData: IgPostData;
+  igPostData: IgPostData | null;
   gathrPostData: GathrPostData | null;
   rsvpItem: RsvpItem | null;
 }
@@ -200,3 +201,12 @@ export interface AttendancePerson {
   showedUpTime: Date | null;
   additionalData: Record<string, string | string[]>;
 }
+
+export type UploadStatus = "idle" | "uploading" | "completed" | "error";
+export interface MediaUploadItem {
+  uri: string;
+  uploadStatus: UploadStatus;
+  uploadPercentage: number;
+  uploadTask: FirebaseStorageTypes.Task | null;
+  storageIdx: number;
+};
