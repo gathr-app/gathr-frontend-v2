@@ -15,7 +15,7 @@ import { createOrUpdatePost } from "@/utils/api/feed";
 import * as Haptics from "expo-haptics";
 import * as Crypto from "expo-crypto";
 import * as ImagePicker from "expo-image-picker";
-import { propagatePostUpdate } from "@/utils/helpers";
+import { handleError, propagatePostUpdate } from "@/utils/helpers";
 import { FileUploadManager } from "@/utils/api/org";
 import { BottomSheetSelectorProps, SelectionItem, useBottomSheetHelper } from "@/components/bottomSheet";
 import ProgressRing from "../progressRing";
@@ -79,6 +79,7 @@ const HorizontalImageSelector: React.FC<{
             gap={gap}
             paddingHorizontal={paddingHorizontal}
             onMove={(itemId, from, to) => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
               const newMediaItems = [...mediaItems];
               const [movedMediaItem] = newMediaItems.splice(from, 1);
               newMediaItems.splice(to, 0, movedMediaItem);
@@ -265,6 +266,9 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean }> = ({ textInput
     await FileUploadManager.startUploadMediaJob(orgId, {
       onEachUpdate: () => { setSelectedMedia([...FileUploadManager.selectedMedia]); }
     });
+    if (FileUploadManager.uploadResult.ready) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    }
     setFileUploadResult(FileUploadManager.uploadResult);
   };
   
@@ -274,15 +278,22 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean }> = ({ textInput
         <View className="p-4 flex-row">
           <TouchableOpacity disabled={isMediaUploading} style={{ width: MEDIA_ITEM_SIZE, height: MEDIA_ITEM_SIZE }} onPress={() => {
             const runAsync = async () => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
               const permissions = await ImagePicker.requestMediaLibraryPermissionsAsync();
               if (!permissions.granted) {
                 // todo
                 return;
               }
-              const pickerResult = await ImagePicker.launchImageLibraryAsync({ allowsEditing: false });
+              const pickerResult = await ImagePicker.launchImageLibraryAsync({ allowsMultipleSelection: true });
               const assets = pickerResult.assets;
               if (assets === null || assets.length === 0) { return; }
-              FileUploadManager.addMediaItem(assets[0].uri);
+              for (const asset of assets) {
+                const isWithinLimit = FileUploadManager.addMediaItem(asset.uri);
+                if (!isWithinLimit) {
+                  handleError(`You can only upload up to ${FileUploadManager.MAX_MEDIA_COUNT} media items!`);
+                  break;
+                }
+              }
               setSelectedMedia([...FileUploadManager.selectedMedia]);
               await uploadSelectedFiles();
               setSelectedMedia([...FileUploadManager.selectedMedia]);

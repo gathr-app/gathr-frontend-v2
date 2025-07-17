@@ -443,7 +443,7 @@ export class CreatedPostLoader {
   static lastDate: FirebaseFirestoreTypes.Timestamp | null = null;
   static noMoreLeft = false;
   static batchSize = 9;
-  static postData: IgGathrPostData[];
+  static postData: IgGathrPostData[] = [];
   static isLoading = false;
   static firestore = getFirestore();
   static orgId: string | null = null;
@@ -492,7 +492,7 @@ export class CreatedPostLoader {
 };
 
 export class FileUploadManager {
-  private static MAX_MEDIA_COUNT = 20;
+  static MAX_MEDIA_COUNT = 3;
   private static storage = getStorage();
   static selectedMedia: MediaUploadItem[] = []; // may be either local or remote URIs
   private static isUploading = false;
@@ -513,9 +513,10 @@ export class FileUploadManager {
     this.selectedMedia = uris.map((uri) => ({ uri, uploadStatus: assumeCompleted ? "completed" : "idle", uploadPercentage: assumeCompleted ? 1 : 0, uploadTask: null, storageIdx: this.popIndex() }));
   };
 
-  static addMediaItem = (uri: string) => {
-    if (this.selectedMedia.length >= this.MAX_MEDIA_COUNT) throw new Error(`Cannot add more media items, maximum count of ${this.MAX_MEDIA_COUNT} reached`);
+  static addMediaItem = (uri: string): boolean => {
+    if (this.selectedMedia.length >= this.MAX_MEDIA_COUNT) { return false; }
     this.selectedMedia.push({ uri, uploadStatus: "idle", uploadPercentage: 0, uploadTask: null, storageIdx: this.popIndex() });
+    return true;
   };
 
   static removeMediaItem = (idx: number) => {

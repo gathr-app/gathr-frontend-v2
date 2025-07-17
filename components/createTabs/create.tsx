@@ -6,6 +6,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { RefreshControl, Text, TouchableOpacity, useWindowDimensions, View } from "react-native";
 import { ScrollView } from "react-native-gesture-handler";
 import { MaterialIcons } from "@expo/vector-icons";
+import * as Haptics from "expo-haptics";
 
 import InstagramPost from "@/components/instagram";
 import { Spinner } from "@/components/progress";
@@ -109,6 +110,11 @@ const CreateTab = () => {
             <Spinner />
           </View>
         }
+        {!isFetchLoading && postData.length === 0 &&
+          <View className="h-10 mt-4 items-center">
+            <Text className="text-appSecondary italic">You have no events lol</Text>
+          </View>
+        }
         {!isFetchLoading && !CreatedPostLoader.noMoreLeft &&
           <TouchableOpacity
             onPress={() => { loadPosts(); }}
@@ -120,6 +126,7 @@ const CreateTab = () => {
       </ScrollView>
       <TouchableOpacity onPress={() => {
         GlobalData.postData = { igPostData: null, gathrPostData: null, rsvpItem: null };
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
         router.push("createPostFromIg");
       }} className="absolute rounded-full bg-appForeground p-4 bottom-[11.25rem] right-5 shadow-lg">
         <MaterialIcons

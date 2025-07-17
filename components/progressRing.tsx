@@ -34,8 +34,8 @@ const ProgressRing = ({ progress = 0, color = colors.appPrimary as string, size 
   });
   
   return (
-    <View className="m-auto" style={{ width: size, height: size }}>
-      <Svg width={size} height={size} className="transform -rotate-90">
+    <View className="m-auto" style={{ width: size, height: size, transform: [{ rotate: "-90deg" }] }}>
+      <Svg width={size} height={size}>
         {/* Background circle */}
         <Circle
           cx={size / 2}
