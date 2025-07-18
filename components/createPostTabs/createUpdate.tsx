@@ -1,11 +1,11 @@
 import { View, Text, TextInput, ScrollView, Alert, Keyboard, Platform, TouchableOpacity } from "react-native";
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Image } from "expo-image";
 import { MaterialIcons } from "@expo/vector-icons";
 import DateTimePicker, { DateTimePickerEvent, DateTimePickerAndroid } from "@react-native-community/datetimepicker";
 import PossiblyDisabledButton from "../buttons/PossiblyDisabledButton";
 import { TagsPill } from "@/components/interestsPill";
-import { tags } from "@/utils/constants";
+import { appConstants, tags } from "@/utils/constants";
 import { useRouter } from "expo-router";
 import { MediaUploadItem } from "@/utils/interfaces";
 import { useGlobalContext } from "@/app/_layout";
@@ -15,12 +15,13 @@ import { createOrUpdatePost } from "@/utils/api/feed";
 import * as Haptics from "expo-haptics";
 import * as Crypto from "expo-crypto";
 import * as ImagePicker from "expo-image-picker";
-import { handleError, propagatePostUpdate } from "@/utils/helpers";
-import { FileUploadManager } from "@/utils/api/org";
+import { handleError } from "@/utils/helpers";
+import { FileUploadManager, propagatePostUpdate } from "@/utils/api/org";
 import { BottomSheetSelectorProps, SelectionItem, useBottomSheetHelper } from "@/components/bottomSheet";
 import ProgressRing from "../progressRing";
 import { useIsFocused } from "@react-navigation/native";
 import { Sortable, SortableItem, SortableRenderItemProps, SortableDirection } from "react-native-reanimated-dnd";
+import { LinearGradient } from "expo-linear-gradient";
 
 const MEDIA_ITEM_SIZE = 70;
 
@@ -50,90 +51,93 @@ const HorizontalImageSelector: React.FC<{
   showBottomSheetSelector: (props: BottomSheetSelectorProps) => Promise<string | null>,
   uploadSelectedFiles: () => Promise<void>
 }> = ({ mediaItems, setMediaItems, showBottomSheetSelector, uploadSelectedFiles }) => {
+
+  const renderItem = useCallback((renderProps: SortableRenderItemProps<MediaUploadItem>) => {
+    const {
+      item,
+      id,
+      positions,
+      leftBound,
+      autoScrollHorizontalDirection,
+      itemsCount,
+      itemWidth,
+      gap,
+      paddingHorizontal,
+    } = renderProps;
+    renderProps.positions
+    return (
+      <SortableItem
+        data={item}
+        id={id}
+        key={id}
+        positions={positions}
+        leftBound={leftBound}
+        autoScrollHorizontalDirection={autoScrollHorizontalDirection}
+        itemsCount={itemsCount}
+        direction={SortableDirection.Horizontal}
+        itemWidth={itemWidth}
+        gap={gap}
+        paddingHorizontal={paddingHorizontal}
+        onMove={(_, from, to) => {
+          //Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+          const [movedUuid] = FileUploadManager._uuidOrder.splice(from, 1);
+          FileUploadManager._uuidOrder.splice(to, 0, movedUuid);
+        }}
+      >
+        <TouchableOpacity onPress={() => {
+          const runAsync = async () => {
+            const items: SelectionItem[] = [
+              { icon: "photo", title: "Preview" },
+            ];
+            if (item.uploadStatus === "error") {
+              items.push({ icon: "refresh", title: "Retry Uploads" });
+            }
+            items.push({ icon: "close", title: "Remove" });
+            const sheetSelection = await showBottomSheetSelector({ items });
+            if (sheetSelection === null) { return; }
+            if (sheetSelection === "Retry Uploads") {
+              await uploadSelectedFiles();
+            } else if (sheetSelection === "Remove") {
+              const idx = FileUploadManager.selectedMedia.findIndex((item_) => item_._uuid === item._uuid);
+              FileUploadManager.removeMediaItem(idx);
+            }
+            setMediaItems([...FileUploadManager.selectedMedia]);
+          };
+          runAsync();
+        }}>
+          <Image
+            className={`rounded-md mr-4 ${item.uploadStatus !== "completed" ? "opacity-70" : ""}`}
+            source={{
+              uri: item.uri,
+            }}
+            style={{ width: MEDIA_ITEM_SIZE, height: MEDIA_ITEM_SIZE }}
+            cachePolicy="memory"
+          />
+          {item.uploadStatus === "uploading" &&
+            <View className="absolute" style={{ width: MEDIA_ITEM_SIZE, height: MEDIA_ITEM_SIZE }}>
+              <ProgressRing progress={item.uploadPercentage} />
+            </View>
+          }
+          {
+            item.uploadStatus === "error" &&
+            <View className="absolute" style={{ width: MEDIA_ITEM_SIZE, height: MEDIA_ITEM_SIZE }}>
+              <MaterialIcons
+                className="m-auto"
+                name="error"
+                color={colors.appPrimary}
+                size={30}
+              />
+            </View>
+          }
+        </TouchableOpacity>
+      </SortableItem>
+    )
+  }, [mediaItems]);
+
   return (
     <Sortable
-      data={mediaItems.map((item, idx) => ({ ...item, id: String(idx) }))}
-      renderItem={(renderProps: SortableRenderItemProps<MediaUploadItem>) => {
-        const {
-          item,
-          id,
-          positions,
-          leftBound,
-          autoScrollHorizontalDirection,
-          itemsCount,
-          itemWidth,
-          gap,
-          paddingHorizontal,
-        } = renderProps;
-        return (
-          <SortableItem
-            key={id}
-            data={item}
-            id={id}
-            positions={positions}
-            leftBound={leftBound}
-            autoScrollHorizontalDirection={autoScrollHorizontalDirection}
-            itemsCount={itemsCount}
-            direction={SortableDirection.Horizontal}
-            itemWidth={itemWidth}
-            gap={gap}
-            paddingHorizontal={paddingHorizontal}
-            onMove={(itemId, from, to) => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              const newMediaItems = [...mediaItems];
-              const [movedMediaItem] = newMediaItems.splice(from, 1);
-              newMediaItems.splice(to, 0, movedMediaItem);
-              setMediaItems(newMediaItems);
-              FileUploadManager.selectedMedia = newMediaItems;
-            }}
-          >
-            <TouchableOpacity onPress={() => {
-              const runAsync = async () => {
-                const items: SelectionItem[] = [
-                  { icon: "photo", title: "Preview" },
-                ];
-                if (item.uploadStatus === "error") {
-                  items.push({ icon: "refresh", title: "Retry Uploads" });
-                }
-                items.push({ icon: "close", title: "Remove" });
-                const sheetSelection = await showBottomSheetSelector({ items });
-                if (sheetSelection === null) { return; }
-                if (sheetSelection === "Retry Uploads") {
-                  await uploadSelectedFiles();
-                } else if (sheetSelection === "Remove") {
-                  FileUploadManager.removeMediaItem(Number(id));
-                }
-                setMediaItems([...FileUploadManager.selectedMedia]);
-              };
-              runAsync();
-            }}>
-              <Image
-                className={`rounded-md mr-4 ${item.uploadStatus !== "completed" ? "opacity-70" : ""}`}
-                source={{
-                  uri: item.uri,
-                }}
-                style={{ width: MEDIA_ITEM_SIZE, height: MEDIA_ITEM_SIZE }}
-              />
-              {item.uploadStatus === "uploading" &&
-                <View className="absolute" style={{ width: MEDIA_ITEM_SIZE, height: MEDIA_ITEM_SIZE }}>
-                  <ProgressRing progress={item.uploadPercentage} />
-                </View>
-              }
-              {
-                item.uploadStatus === "error" &&
-                <View className="absolute" style={{ width: MEDIA_ITEM_SIZE, height: MEDIA_ITEM_SIZE }}>
-                  <MaterialIcons
-                    className="m-auto"
-                    name="error"
-                    color={colors.appPrimary}
-                    size={30}
-                  />
-                </View>
-              }
-            </TouchableOpacity>
-          </SortableItem>
-        )
-      }}
+      data={FileUploadManager.getMediaItemsAfterSorting().map((item) => ({ ...item, id: item._uuid }))}
+      renderItem={renderItem}
       direction={SortableDirection.Horizontal}
       itemWidth={MEDIA_ITEM_SIZE}
       gap={12}
@@ -253,6 +257,9 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean }> = ({ textInput
   useEffect(() => {
     if (mediaUrls) {
       FileUploadManager.presetMediaItems(mediaUrls, !isCreating);
+      if (isCreating) {
+        uploadSelectedFiles();
+      }
     }
   }, []);
 
@@ -275,7 +282,7 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean }> = ({ textInput
   return (
     <>
       <ScrollView showsVerticalScrollIndicator={false}>
-        <View className="p-4 flex-row">
+        <View className="p-4 flex-row relative">
           <TouchableOpacity disabled={isMediaUploading} style={{ width: MEDIA_ITEM_SIZE, height: MEDIA_ITEM_SIZE }} onPress={() => {
             const runAsync = async () => {
               Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -284,11 +291,35 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean }> = ({ textInput
                 // todo
                 return;
               }
-              const pickerResult = await ImagePicker.launchImageLibraryAsync({ allowsMultipleSelection: true });
+              const pickerResult = await ImagePicker.launchImageLibraryAsync({
+                allowsMultipleSelection: true,
+                quality: 0,
+                mediaTypes: ["images", "videos"],
+                videoMaxDuration: appConstants.VIDEO_UPLOAD_MAX_SECONDS,
+                videoQuality: ImagePicker.UIImagePickerControllerQualityType.Low,
+              });
               const assets = pickerResult.assets;
               if (assets === null || assets.length === 0) { return; }
               for (const asset of assets) {
-                const isWithinLimit = FileUploadManager.addMediaItem(asset.uri);
+                console.log(asset.uri)
+                console.log(asset.fileSize)
+                if (asset.type === "image") {
+                  if (asset.fileSize! > appConstants.IMAGE_UPLOAD_MAX_MB * 1024 * 1024) {
+                    handleError(`Cannot upload images larger than ${appConstants.IMAGE_UPLOAD_MAX_MB} MB!`);
+                    continue;
+                  }
+                } else if (asset.type === "video") {
+                  if (asset.fileSize! > appConstants.VIDEO_UPLOAD_MAX_MB * 1024 * 1024) {
+                    if (asset.uri.toLowerCase().endsWith("mov")) {
+                      handleError(`Cannot upload videos larger than ${appConstants.VIDEO_UPLOAD_MAX_MB} MB! Try converting your file to MP4.`);
+                      continue;
+                    } else {
+                      handleError(`Cannot upload videos larger than ${appConstants.VIDEO_UPLOAD_MAX_MB} MB!`);
+                      continue;
+                    }
+                  }
+                }
+                const isWithinLimit = FileUploadManager.addMediaItem(asset.uri, asset.type as "image" | "video");
                 if (!isWithinLimit) {
                   handleError(`You can only upload up to ${FileUploadManager.MAX_MEDIA_COUNT} media items!`);
                   break;
@@ -307,6 +338,13 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean }> = ({ textInput
             />
           </TouchableOpacity>
           <HorizontalImageSelector mediaItems={selectedMedia} setMediaItems={setSelectedMedia} showBottomSheetSelector={showBottomSheetSelector} uploadSelectedFiles={uploadSelectedFiles} />
+          <LinearGradient
+            colors={[colors.appBackground + "00", colors.appBackground]}
+            start={[0, 0]}
+            end={[1, 0]}
+            style={{position: "absolute", right: 0, top: 0, height: "100%", width: 32, margin: 16}}
+            pointerEvents="none"
+          />
         </View>
 
         <View className="flex-row items-center justify-between px-4 mb-4">
@@ -441,7 +479,7 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean }> = ({ textInput
               rsvpItem: await RsvpCache.fetchRsvpItem(createUpdateResult.docId, true),
             });
             GlobalData.writePostFlag = isCreating ? "create" : "update";
-            router.dismiss();
+            router.dismissAll();
             setNavigationDismissDisabled(false);
           }}
         />

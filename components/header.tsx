@@ -19,7 +19,7 @@ export const BasicHeader: React.FC<{ headerName: string }> = ({ headerName }) =>
   );
 };
 
-export const DismissHeader: React.FC<{ headerName: string, destination?: string }> = ({ headerName, destination }) => {
+export const DismissModalHeader: React.FC<{ headerName: string, destination?: string }> = ({ headerName, destination }) => {
 
   const router = useRouter();
   const { navigationDismissDisabled } = useGlobalContext();

@@ -122,7 +122,7 @@ export class IgPostLoader {
     try {
       if (this.noMoreLeft || this.isLoading) { return; }
       this.isLoading = true;
-      const respJson = await fetchJson(this.nextUrl ?? this.paginateMediaUrl())
+      const respJson = await fetchJson(this.nextUrl ?? this.paginateMediaUrl());
       const promises: Promise<IgGathrPostData>[] = [];
       const nextUrl = respJson?.paging?.next ?? null;
       respJson?.data?.forEach(((item: any) => {

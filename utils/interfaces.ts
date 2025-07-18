@@ -205,8 +205,10 @@ export interface AttendancePerson {
 export type UploadStatus = "idle" | "uploading" | "completed" | "error";
 export interface MediaUploadItem {
   uri: string;
+  type: "image" | "video"
   uploadStatus: UploadStatus;
   uploadPercentage: number;
   uploadTask: FirebaseStorageTypes.Task | null;
   storageIdx: number;
+  _uuid: string;
 };

@@ -9,8 +9,6 @@ import { requestReview } from "expo-store-review";
 import { GathrPostData, IgGathrPostData, RsvpItem, RsvpStatus } from "./interfaces";
 import { GlobalData } from "@/utils/globalData";
 import { PROJECT_DETAILS } from "@/utils/constants";
-import { IgPostLoader } from "./api/instagram";
-import { CreatedPostLoader } from "./api/org";
 
 const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
@@ -66,17 +64,18 @@ export const fetchJson: (url: string) => Promise<any> = async (url) => {
 
 export const getUniversityDomain = (email: string) => email.split("@")[1];
 
-export const showTutorialMessage = (key: string, message: string, heading: string = "Quick Tip", actions: AlertButton[] = [{ text: "Got It", style: "cancel" }]) => {
+export const showTutorialMessage = async (key: string, message: string, heading: string = "Quick Tip") => {
   const formattedKey = `tut_${key}`;
-  AsyncStorage.getItem(formattedKey, (_, isViewed) => {
-    if (isViewed) return;
+  const isViewed = await AsyncStorage.getItem(formattedKey);
+  if (isViewed) return;
+  await AsyncStorage.setItem(formattedKey, "1");
+  await new Promise<void>((res) => {
     Alert.alert(
       heading,
       message,
-      actions,
+      [{ text: "Got It", style: "cancel", onPress: () => { res(); } }],
       { cancelable: true }
     );
-    AsyncStorage.setItem(formattedKey, "1");
   });
 };
 
@@ -362,33 +361,3 @@ export const handlePushBackgroundOperation = async (message: FirebaseMessagingTy
     }
   }
 };
-
-export const propagatePostUpdate = (mode: "create" | "update", targetField: "mediaId" | "docId", targetValue: string, updatedPost: Partial<IgGathrPostData>) => {
-  IgPostLoader.postData = IgPostLoader.postData.map((post) => {
-    if (post.gathrPostData?.[targetField] === targetValue) {
-      return {
-        ...post,
-        ...updatedPost,
-      };
-    }
-    return post;
-  });
-  if (mode === "update") {
-    CreatedPostLoader.postData = CreatedPostLoader.postData.map((post) => {
-      if (post.gathrPostData?.[targetField] === targetValue) {
-        return {
-          ...post,
-          ...updatedPost,
-        };
-      }
-      return post;
-    });
-  } else if (mode === "create") {
-    CreatedPostLoader.postData.splice(0, 0, {
-      igPostData: null,
-      gathrPostData: null,
-      rsvpItem: null,
-      ...updatedPost,
-    });
-  }
-}

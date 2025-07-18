@@ -16,7 +16,7 @@ const { colors } = tailwindConfig.theme.extend;
 
 const backButtonWidth = 40;
 
-const CreatePostFromIg = () => {
+const CreatePostWrapper = () => {
 
   //TODO: test date picker functionality on android
 
@@ -100,9 +100,9 @@ const CreatePostFromIg = () => {
           </PagerView>
         </View>
       </View>
-      <FixedSafeAreaView className="bg-appBackground" disableTopSafeArea />{/* Need this or appBackground2 seen at bottom of view */}
+      <FixedSafeAreaView className="bg-appBackground" disableTopSafeArea />{/* Need this or appBackground2 seen at bottom of view (TODO: check) */}
     </FixedSafeAreaView>
   )
 }
 
-export default CreatePostFromIg;
+export default CreatePostWrapper;

@@ -204,8 +204,11 @@ export const displayCategories = [
   { id: 18, name: "Other", fileName: "literature" },
 ];
 
-export const feedConstants = {
-  IMAGE_MAX_ASPECT_RATIO: 1.5
+export const appConstants = {
+  FEED_IMAGE_MAX_ASPECT_RATIO: 1.5,
+  VIDEO_UPLOAD_MAX_SECONDS: 30,
+  VIDEO_UPLOAD_MAX_MB: 30,
+  IMAGE_UPLOAD_MAX_MB: 4,
 };
 
 export const summaryBarColors = ["#B54722", "#0C644F", "#6A4C93"];

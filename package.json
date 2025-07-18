@@ -63,7 +63,8 @@
     "react-native-screens": "~4.4.0",
     "react-native-svg": "15.8.0",
     "react-native-zoom-toolkit": "^4.0.2",
-    "typescript": "^5.7.2"
+    "typescript": "^5.7.2",
+    "expo-video-thumbnails": "~9.0.3"
   },
   "devDependencies": {
     "@babel/core": "^7.24.3",

@@ -9,7 +9,6 @@ import { Animated, Text, TouchableOpacity, useWindowDimensions, View } from "rea
 import PagerView from "react-native-pager-view";
 import * as Haptics from "expo-haptics";
 
-import InstagramSignIn from "@/components/buttons/InstagramSignIn";
 import CreateTab from "@/components/createTabs/create";
 import { FixedSafeAreaView } from "@/components/fixedSafeAreaView";
 import { BasicHeader } from "@/components/header";
@@ -18,8 +17,6 @@ import { IgPostLoader, unlinkInstagram } from "@/utils/api/instagram";
 import { IgGathrPostData } from "@/utils/interfaces";
 import { setUserFromAuthUser } from "@/utils/user";
 import SemesterSummary from "@/components/createTabs/semesterSummary";
-import { getFunctions } from "@react-native-firebase/functions";
-import { handleError } from "@/utils/helpers";
 import { LICENSED_DOMAINS } from "@/utils/constants";
 import { handleInstagramOauth } from "@/utils/api/oauth";
 import { FormResponseHandler } from "@/utils/api/org";
@@ -36,8 +33,8 @@ const Create = () => {
   const sliderOptions = useRef(["Create", "Stats"]).current;
   const { width } = useWindowDimensions();
 
-  const [postData, setPostData] = useState<IgGathrPostData[]>([]);
-  const [nonLicensedLoadingState, setNonLicensedLoadingState] = useState<{ igLoginLoading: boolean, igLogoutLoading: boolean }>({ igLoginLoading: false, igLogoutLoading: false });
+  const [igLoginLoading, setIgLoginLoading] = useState(false);
+  const [igLogoutLoading, setIgLogoutLoading] = useState(false);
   const [memberCount, setMemberCount] = useState<number | null>(null);
 
   const isLicensed = useMemo(() => LICENSED_DOMAINS.includes(user.email), [user]);
@@ -45,8 +42,6 @@ const Create = () => {
   useEffect(() => {
     const runAsync = async () => {
       if (user.orgId === null) return;
-      FormResponseHandler.setCredentials(user.orgId);
-      MemberListCache.setCredentials(user.orgId); // set credentials this class is used later down the navigation stack
       const profile = await ProfileCache.getProfileById(user.orgId, true);
       setMemberCount(profile?.memberCount ?? null);
       if (!profile) return;
@@ -57,8 +52,8 @@ const Create = () => {
     runAsync();
   }, [user.orgId]);
 
-  if ((user.igUserId === null || user.igToken === null) && !isLicensed) {
-    if (nonLicensedLoadingState.igLogoutLoading) {
+  if ((user.igUserId === null || user.igToken === null) && !isLicensed) { // if no ig details and not licensed, then force ig connection
+    if (igLogoutLoading) {
       return (
         <>
           <BasicHeader headerName="Create Post" />
@@ -72,23 +67,23 @@ const Create = () => {
           <View className="my-auto" />
           <View className="w-screen">
             <TouchableOpacity
-              disabled={nonLicensedLoadingState.igLoginLoading}
+              disabled={igLoginLoading}
               onPress={() => {
                 const handleAsync = async () => {
                   Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
-                  setNonLicensedLoadingState((curr) => ({...curr, igLoginLoading: true}));
+                  setIgLoginLoading(true);
                   await handleInstagramOauth();
                   const authUser = auth().currentUser;
                   if (authUser === null) return;
                   await authUser.getIdTokenResult(true); // force token update to get claims
                   await setUserFromAuthUser(authUser, setUser);
-                  setNonLicensedLoadingState((curr) => ({...curr, igLoginLoading: false}));
+                  setIgLoginLoading(false);
                 };
                 handleAsync();
               }}
               className="relative flex-row w-4/5 h-12 bg-appForeground rounded-md items-center mx-auto "
             >
-              {nonLicensedLoadingState.igLoginLoading ?
+              {igLoginLoading ?
                 <>
                   <Text className="text-appPrimary mx-auto italic">Signing you in... Hang tight!</Text>
                   <Spinner />
@@ -110,7 +105,7 @@ const Create = () => {
               <Text className="text-appSecondary text-xs w-4/5 mx-auto italic mt-1">
                 Don't represent a student organization?{" "}
                 <Text className="text-appForeground text-xs" onPress={() => {
-                  if (nonLicensedLoadingState.igLoginLoading) { return; }
+                  if (igLoginLoading) { return; }
                   setIsCreateOptionHidden(true);
                   AsyncStorage.setItem("pref_isCreateOptionHidden", "true");
                   router.replace("home");
@@ -132,7 +127,7 @@ const Create = () => {
   }
   
   return (
-    <View className="bg-appBackground flex-1">
+    <View pointerEvents={igLoginLoading ? "none" : "auto"} className="bg-appBackground flex-1">
       <FixedSafeAreaView className="z-10 bg-appBackground2" disableBottomSafeArea>
         <View className="flex-row items-center justify-center px-3 w-screen pb-3">
           {user.pictureUrl &&
@@ -155,17 +150,17 @@ const Create = () => {
               const runAsync = async () => {                    
                 const authUser = auth().currentUser;
                 if (authUser === null) { return; }
-                setNonLicensedLoadingState((curr) => ({...curr, igLogoutLoading: true}));
+                setIgLogoutLoading(true);
                 await unlinkInstagram(authUser); // removes auth token custom claims on server
                 await setUserFromAuthUser(authUser, setUser); // remove token from global user
-                setNonLicensedLoadingState((curr) => ({...curr, igLogoutLoading: false}));
+                setIgLogoutLoading(false);
               };
               runAsync();
             }}
           >
             <MaterialIcons
               color={colors.appPrimary}
-              name="logout"
+              name="more-vert"
               size={25}
             />
           </TouchableOpacity>
@@ -195,7 +190,7 @@ const Create = () => {
           slideAnimationOffset.setValue(e.nativeEvent.position + e.nativeEvent.offset);
         }}
       >
-        <CreateTab />
+        <CreateTab igLoginLoading={igLoginLoading} setIgLoginLoading={setIgLoginLoading} />
         <SemesterSummary />
       </PagerView>
     </View>

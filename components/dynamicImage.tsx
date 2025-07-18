@@ -1,7 +1,7 @@
 import { View, Text, useWindowDimensions } from "react-native"
 import React, { useState } from "react"
 import { Image, ImageSource } from "expo-image"
-import { feedConstants } from "@/utils/constants";
+import { appConstants } from "@/utils/constants";
 
 const DynamicImage: React.FC<{ imgSource: ImageSource | string, width?: number }> = ({ imgSource, width }) => {
   const [aspectRatio, setAspectRatio] = useState({
@@ -21,8 +21,8 @@ const DynamicImage: React.FC<{ imgSource: ImageSource | string, width?: number }
           const { width, height } = e.source;
           const actualRatio = height / width;
           let scale = 1;
-          if (actualRatio > feedConstants.IMAGE_MAX_ASPECT_RATIO) {
-            scale = feedConstants.IMAGE_MAX_ASPECT_RATIO / actualRatio;
+          if (actualRatio > appConstants.FEED_IMAGE_MAX_ASPECT_RATIO) {
+            scale = appConstants.FEED_IMAGE_MAX_ASPECT_RATIO / actualRatio;
           }
           setAspectRatio({
             actual: actualRatio,

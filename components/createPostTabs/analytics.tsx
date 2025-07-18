@@ -4,8 +4,8 @@ import React, { useEffect, useState } from "react";
 import { Alert, Linking, RefreshControl, ScrollView, Text, TouchableOpacity, View } from "react-native";
 import ContextMenu from "react-native-context-menu-view";
 
-import { FormResponseHandler, sendAnalyticsMail } from "@/utils/api/org";
-import { formatTimeLocal, propagatePostUpdate, showAlert } from "@/utils/helpers";
+import { FormResponseHandler, propagatePostUpdate, sendAnalyticsMail } from "@/utils/api/org";
+import { formatTimeLocal, showAlert } from "@/utils/helpers";
 import { RsvpItem, AttendancePerson, GathrPostData } from "@/utils/interfaces";
 import { Spinner } from "../progress";
 import { GlobalData } from "@/utils/globalData";

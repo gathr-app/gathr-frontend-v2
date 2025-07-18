@@ -299,7 +299,7 @@ const RootLayout: React.FC = () => {
             gestureEnabled: !navigationDismissDisabled,
           }}>
             <Stack.Screen name="(modals)/igPostSelector" options={{ presentation: "modal" }} />
-            <Stack.Screen name="(modals)/createPostFromIg" options={{ presentation: "modal" }} />
+            <Stack.Screen name="(modals)/createPostWrapper" options={{ presentation: "modal" }} />
             <Stack.Screen name="(onboarding)/orgOnboarding" options={{
               presentation: "modal",
               gestureEnabled: false

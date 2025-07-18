@@ -1,11 +1,11 @@
 import { FirebaseAuthTypes } from "@react-native-firebase/auth";
 import { getUniversityDomain, handleError } from "./helpers";
 import { UserProps, UserRemoteDetails } from "./interfaces";
-import { retrieveInstagramProfile } from "./api/instagram";
+import { IgPostLoader, retrieveInstagramProfile } from "./api/instagram";
 import { getFirestore } from "@react-native-firebase/firestore";
-import { ProfileCache } from "./cache";
+import { MemberListCache, ProfileCache } from "./cache";
 import auth from "@react-native-firebase/auth";
-import { JoinedOrgLoader, setOrgClaimsIfPresent } from "./api/org";
+import { FormResponseHandler, JoinedOrgLoader, setLicensedOrgClaimsIfPresent } from "./api/org";
 import { UpcomingEventPostLoader } from "./api/feed";
 import { SearchManager } from "./api/search";
 import { LICENSED_DOMAINS } from "./constants";
@@ -50,8 +50,8 @@ export const setUserFromAuthUser = async (authUser: FirebaseAuthTypes.User, setU
   const idToken = await authUser.getIdTokenResult();
   const igToken = idToken.claims?.ig as string | undefined;
   let orgId = idToken.claims?.o as string | undefined;
-  if (!orgId && LICENSED_DOMAINS.includes(getUniversityDomain(email))) {
-    const isOrg = await setOrgClaimsIfPresent();
+  if (!orgId) {
+    const isOrg = await setLicensedOrgClaimsIfPresent();
     if (isOrg) {
       const idToken_ = await auth().currentUser?.getIdTokenResult(true);
       orgId = idToken_?.claims?.o as string | undefined;
@@ -69,6 +69,13 @@ export const setUserFromAuthUser = async (authUser: FirebaseAuthTypes.User, setU
     getOrgDetailsPromise,
     getUserRemoteDetails(authUser),
   ]);
+  if (igToken && igDetails?.userId) {
+    IgPostLoader.setCredentials(igDetails.userId, igToken);
+  }
+  if (orgId) {
+    MemberListCache.setCredentials(orgId);
+    FormResponseHandler.setCredentials(orgId);
+  }
   if (userDetails === null) return;
   setUserState((current) => {
     return {

@@ -8,7 +8,7 @@ import { useGlobalContext } from "../_layout";
 import { requestAllPermissionsAskRedirectIfDeclined, showTutorialMessage } from "@/utils/helpers";
 import { IgPostLoader } from "@/utils/api/instagram";
 import { UpcomingEventPostLoader } from "@/utils/api/feed";
-import { JoinedOrgLoader } from "@/utils/api/org";
+import { CreatedPostLoader, JoinedOrgLoader } from "@/utils/api/org";
 import { ProfileCache } from "@/utils/cache";
 
 const tailwindConfig = require("@/tailwind.config");
@@ -37,6 +37,7 @@ const TabLayout = () => {
       UpcomingEventPostLoader.reset();
       JoinedOrgLoader.reset();
       ProfileCache.clear(); // need to reset this as it contains properties of whether member or not
+      CreatedPostLoader.reset();
     };
   }, []);
 

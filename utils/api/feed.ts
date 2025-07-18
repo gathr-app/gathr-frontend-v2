@@ -325,7 +325,7 @@ export const createOrUpdatePost = async (method: "create" | "update", mediaId: s
   const functions = getFunctions();
   const createUpdatePostFunc = httpsCallable(functions, `${method}Post`);
   try {
-    const res = await createUpdatePostFunc({ mediaId, title, description, mediaFileNames: ["image_0.jpg"], startDate, endDate, location, tags, permalink, updateMessage });
+    const res = await createUpdatePostFunc({ mediaId, title, description, mediaFileNames, startDate, endDate, location, tags, permalink, updateMessage });
     return res.data as { docId: string, mediaUrls: string[] };
   } catch (error) {
     handleError(error);

@@ -14,7 +14,7 @@ import { BasePostExternalProps, FeedFilterChoice, OrgProps, ZoomImageProps } fro
 import { GathrPostLoader } from "@/utils/api/feed";
 import { Spinner } from "@/components/progress";
 import { useGlobalContext } from "@/app/_layout";
-import { feedConstants } from "@/utils/constants";
+import { appConstants } from "@/utils/constants";
 import { ProfileCache } from "@/utils/cache";
 import { joinLeaveOrg } from "@/utils/api/user";
 import { useIsFocused } from "@react-navigation/native";
@@ -107,8 +107,8 @@ const HomeView: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHo
     if (!zoomImageData?.imageSource?.height || !zoomImageData.imageSource.width) return;
     const actualAspectRatio = zoomImageData.imageSource.height / zoomImageData.imageSource.width;
     let ratioScale = 1;
-    if (actualAspectRatio > feedConstants.IMAGE_MAX_ASPECT_RATIO) {
-      ratioScale = feedConstants.IMAGE_MAX_ASPECT_RATIO / actualAspectRatio;
+    if (actualAspectRatio > appConstants.FEED_IMAGE_MAX_ASPECT_RATIO) {
+      ratioScale = appConstants.FEED_IMAGE_MAX_ASPECT_RATIO / actualAspectRatio;
     }
     Animated.parallel([
       Animated.timing(positionAnim, {
@@ -153,8 +153,8 @@ const HomeView: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHo
     // clamp image aspect ratio so images that are too tall don't take up entire screen
     const actualAspectRatio = zoomImageData.imageSource.height / zoomImageData.imageSource.width;
     let ratioScale = 1;
-    if (actualAspectRatio > feedConstants.IMAGE_MAX_ASPECT_RATIO) {
-      ratioScale = feedConstants.IMAGE_MAX_ASPECT_RATIO / actualAspectRatio;
+    if (actualAspectRatio > appConstants.FEED_IMAGE_MAX_ASPECT_RATIO) {
+      ratioScale = appConstants.FEED_IMAGE_MAX_ASPECT_RATIO / actualAspectRatio;
     }
     positionAnim.setValue({ x: zoomImageData.startX, y: zoomImageData.startY });
     widthAnim.setValue(zoomImageData.size);

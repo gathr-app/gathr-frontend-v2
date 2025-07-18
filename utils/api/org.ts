@@ -5,10 +5,12 @@ import { RsvpItem, AttendancePerson, RsvpStatus, GathrPostData, ProfileCacheItem
 import { getFunctions, httpsCallable } from "@react-native-firebase/functions";
 import auth from "@react-native-firebase/auth";
 import { FirebaseStorageTypes, getStorage } from "@react-native-firebase/storage";
+import * as Crypto from "expo-crypto";
+import { IgPostLoader } from "./instagram";
 
-export const setOrgClaimsIfPresent = async (): Promise<boolean> => {
+export const setLicensedOrgClaimsIfPresent = async (): Promise<boolean> => {
   const functions = getFunctions();
-  const setOrgClaimsIfPresentFunc = httpsCallable(functions, "setOrgClaimsIfPresent");
+  const setOrgClaimsIfPresentFunc = httpsCallable(functions, "setLicensedOrgClaimsIfPresent");
   try {
     await setOrgClaimsIfPresentFunc();
     return true;
@@ -375,7 +377,7 @@ export class FormResponseHandler {
       .where("orgId", "==", this.orgId)
       .where("startDate", ">=", start.getTime())
       .where("startDate", "<=", end.getTime())
-      .get();
+      .get()
     const gathrPosts = snapshot.docs.map((doc) => ({
       ...doc.data(),
       docId: doc.id,
@@ -465,13 +467,12 @@ export class CreatedPostLoader {
       if (this.lastDate) {
         query = query.startAfter(this.lastDate);
       }
-      query = query.limit(this.batchSize);
+      query = query.limit(this.batchSize + 1);
       const snapshot = await query.get();
-      if (snapshot.docs.length === 0) {
+      if (snapshot.docs.length <= this.batchSize) {
         this.noMoreLeft = true;
-        return;
       }
-      const postPromises: Promise<IgGathrPostData>[] = snapshot.docs.map(async (doc, idx) => {
+      const postPromises: Promise<IgGathrPostData>[] = snapshot.docs.slice(0, this.noMoreLeft ? snapshot.docs.length : -1).map(async (doc) => {
         const postData = {
           ...doc.data(),
           docId: doc.id,
@@ -492,12 +493,13 @@ export class CreatedPostLoader {
 };
 
 export class FileUploadManager {
-  static MAX_MEDIA_COUNT = 3;
+  static MAX_MEDIA_COUNT = 5;
   private static storage = getStorage();
   static selectedMedia: MediaUploadItem[] = []; // may be either local or remote URIs
   private static isUploading = false;
   private static indicesLeft = this.newArr();
   static uploadResult: { ready: boolean, fileNames: string[] } = { ready: false, fileNames: [] };
+  static _uuidOrder: string[] = [];
 
   private static popIndex = () => {
     if (this.indicesLeft.length === 0) throw new Error("No indices left to pop");
@@ -506,16 +508,34 @@ export class FileUploadManager {
 
   private static newArr() { return [...Array(this.MAX_MEDIA_COUNT).keys()]; };
 
+  static getMediaItemsAfterSorting = () => {
+    const orderMap = new Map<string, number>();
+    FileUploadManager._uuidOrder.forEach((_uuid, idx) => orderMap.set(_uuid, idx));
+    return [...this.selectedMedia].sort((a, b) => {
+      const aIndex = orderMap.get(a._uuid) ?? Infinity;
+      const bIndex = orderMap.get(b._uuid) ?? Infinity;
+      return aIndex - bIndex;
+    });
+  };
+
   static presetMediaItems = (uris: string[], assumeCompleted: boolean) => {
     if (uris.length === 0) throw new Error("No media URLs provided");
     if (uris.length > this.MAX_MEDIA_COUNT) throw new Error(`Selected URLs exceed maximum count of ${this.MAX_MEDIA_COUNT}`);
     this.indicesLeft = this.newArr();
-    this.selectedMedia = uris.map((uri) => ({ uri, uploadStatus: assumeCompleted ? "completed" : "idle", uploadPercentage: assumeCompleted ? 1 : 0, uploadTask: null, storageIdx: this.popIndex() }));
+    this.selectedMedia.length = 0;
+    this._uuidOrder.length = 0;
+    for (const uri of uris) {
+      const _uuid = Crypto.randomUUID();
+      this.selectedMedia.push({ uri, type: uri.includes("image_") ? "image" : "video", uploadStatus: assumeCompleted ? "completed" : "idle", uploadPercentage: assumeCompleted ? 1 : 0, uploadTask: null, storageIdx: this.popIndex(), _uuid });
+      this._uuidOrder.push(_uuid);
+    }
   };
 
-  static addMediaItem = (uri: string): boolean => {
+  static addMediaItem = (uri: string, type: "image" | "video"): boolean => {
     if (this.selectedMedia.length >= this.MAX_MEDIA_COUNT) { return false; }
-    this.selectedMedia.push({ uri, uploadStatus: "idle", uploadPercentage: 0, uploadTask: null, storageIdx: this.popIndex() });
+    const _uuid = Crypto.randomUUID();
+    this._uuidOrder.push(_uuid);
+    this.selectedMedia.push({ uri, type, uploadStatus: "idle", uploadPercentage: 0, uploadTask: null, storageIdx: this.popIndex(), _uuid });
     return true;
   };
 
@@ -563,6 +583,8 @@ export class FileUploadManager {
       }
       const task = taskSnapshotGetter();
       this.selectedMedia[idx].uploadTask = task;
+      this.selectedMedia[idx].uploadStatus = "uploading";
+      handlers.onEachUpdate();
       task.on("state_changed", (snapshot) => {
         this.selectedMedia[idx].uploadPercentage = snapshot.bytesTransferred / snapshot.totalBytes;
         this.selectedMedia[idx].uploadStatus = "uploading";
@@ -584,7 +606,7 @@ export class FileUploadManager {
     this.isUploading = false;
     this.uploadResult = {
       ready: nonNullTasks.every((item) => item.uploadStatus === "completed"),
-      fileNames: nonNullTasks.map((item) => `temppost/${orgId}/${storageIdxMediaTypeMappings[item.storageIdx]}_${item.storageIdx}`),
+      fileNames: nonNullTasks.map((item) => `${storageIdxMediaTypeMappings[item.storageIdx]}_${item.storageIdx}`),
     }
   };
 
@@ -609,3 +631,33 @@ export class FileUploadManager {
   };
 
 };
+
+export const propagatePostUpdate = (mode: "create" | "update", targetField: "mediaId" | "docId", targetValue: string, updatedPost: Partial<IgGathrPostData>) => {
+  IgPostLoader.postData = IgPostLoader.postData.map((post) => {
+    if (post.gathrPostData?.[targetField] === targetValue) {
+      return {
+        ...post,
+        ...updatedPost,
+      };
+    }
+    return post;
+  });
+  if (mode === "update") {
+    CreatedPostLoader.postData = CreatedPostLoader.postData.map((post) => {
+      if (post.gathrPostData?.[targetField] === targetValue) {
+        return {
+          ...post,
+          ...updatedPost,
+        };
+      }
+      return post;
+    });
+  } else if (mode === "create") {
+    CreatedPostLoader.postData.splice(0, 0, {
+      igPostData: null,
+      gathrPostData: null,
+      rsvpItem: null,
+      ...updatedPost,
+    });
+  }
+}

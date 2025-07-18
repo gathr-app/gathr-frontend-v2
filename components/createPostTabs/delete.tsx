@@ -9,7 +9,7 @@ import { useGlobalContext } from "@/app/_layout";
 import { deletePost } from "@/utils/api/feed";
 import { IgPostLoader } from "@/utils/api/instagram";
 import { GlobalData } from "@/utils/globalData";
-import { propagatePostUpdate } from "@/utils/helpers";
+import { propagatePostUpdate } from "@/utils/api/org";
 
 
 const tailwindConfig = require("@/tailwind.config");
