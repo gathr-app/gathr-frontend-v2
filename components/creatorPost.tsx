@@ -3,12 +3,29 @@ import { View, Text, Pressable, TouchableOpacity } from "react-native";
 import { useRouter } from "expo-router";
 import { Image } from "expo-image";
 import * as Haptics from "expo-haptics";
+import * as VideoThumbnails from "expo-video-thumbnails";
 
 import { GlobalData } from "@/utils/globalData";
+import { useEffect, useState } from "react";
+import { VideoCreatorThumbnailCache } from "@/utils/cache";
+
+const tailwindConfig = require("@/tailwind.config");
+const { colors } = tailwindConfig.theme.extend;
 
 export const CreatorPostPreview: React.FC<{ fromInstagram?: boolean, post: IgGathrPostData, imgSize: number, isDisabled: boolean }> = ({ fromInstagram = false, post, imgSize, isDisabled }) => {
 
   const router = useRouter();
+  const [mediaUrl, setMediaUrl] = useState<string | undefined>(undefined);
+  useEffect(() => {
+    const mediaUrl_ = fromInstagram ? post.igPostData!.igMediaUrls[0] : post.gathrPostData!.mediaUrls[0];
+    if (post.igPostData?.igMediaTypes?.[0] === "VIDEO" || mediaUrl_.includes("video_")) {
+      VideoCreatorThumbnailCache.getThumbnail(mediaUrl_).then((thumb) => {
+        setMediaUrl(thumb.uri);
+      });
+    } else {
+      setMediaUrl(mediaUrl_);
+    }
+  }, []);
 
   return (
     <TouchableOpacity
@@ -23,9 +40,9 @@ export const CreatorPostPreview: React.FC<{ fromInstagram?: boolean, post: IgGat
       <Image
         className="rounded-md"
         source={{
-          uri: fromInstagram ? post.igPostData!.igMediaUrls[0] : post.gathrPostData!.mediaUrls[0],
+          uri: mediaUrl,
         }}
-        style={{marginVertical: 5, width: imgSize, height: imgSize}}
+        style={{width: imgSize, height: imgSize, marginVertical: 5}}
       />
       {fromInstagram &&
         <View className={`flex-row absolute top-2 left-1 rounded-full ${post.gathrPostData === null ? "bg-appDanger opacity-60" : "bg-appBackground2 opacity-70"} p-1`}>

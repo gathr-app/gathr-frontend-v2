@@ -8,7 +8,7 @@ import { requestReview } from "expo-store-review";
 
 import { GathrPostData, IgGathrPostData, RsvpItem, RsvpStatus } from "./interfaces";
 import { GlobalData } from "@/utils/globalData";
-import { PROJECT_DETAILS } from "@/utils/constants";
+import { appConstants, PROJECT_DETAILS } from "@/utils/constants";
 
 const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
@@ -361,3 +361,22 @@ export const handlePushBackgroundOperation = async (message: FirebaseMessagingTy
     }
   }
 };
+
+export const parseGathrUrl = (url: string) => {
+  const [mediaType, _, imgWidth, imgHeight] = new URL(url).pathname?.split("/").pop()?.split("%2F").pop()?.split("_")!;
+  return [mediaType, Number(imgWidth), Number(imgHeight)] as [string, number, number];
+};
+
+export const aspectRatioFromGathrUrl = (url: string) => {
+  const [mediaType, imgWidth, imgHeight] = parseGathrUrl(url);
+  const actualRatio = imgHeight / imgWidth;
+  let scale = 1;
+  if (actualRatio > appConstants.FEED_IMAGE_MAX_ASPECT_RATIO) {
+    scale = appConstants.FEED_IMAGE_MAX_ASPECT_RATIO / actualRatio;
+  }
+  const aspectRatio = {
+    actual: actualRatio,
+    scale: scale,
+  };
+  return [mediaType, aspectRatio] as [string, { actual: number, scale: number }];
+}

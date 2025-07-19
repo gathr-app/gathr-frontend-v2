@@ -2,6 +2,7 @@ import { FirebaseFirestoreTypes, getFirestore } from "@react-native-firebase/fir
 import { rsvpStatusFromRsvpItem, handleError } from "./helpers";
 import { ProfileCacheItem, RsvpItem, RsvpStatus } from "./interfaces";
 import { PROJECT_DETAILS } from "./constants";
+import * as VideoThumbnails from "expo-video-thumbnails";
 
 export class ProfileCache {
   static cache: { [key: string]: ProfileCacheItem } = {}
@@ -192,5 +193,17 @@ export class RsvpCache {
       this.rsvps[id][rsvpStatus] = this.rsvps[id][rsvpStatus].filter((item) => item !== email);
     }
     this.rsvps[id][newStatus].push(email);
+  };
+};
+
+export class VideoCreatorThumbnailCache {
+  private static cache: Record<string, VideoThumbnails.VideoThumbnailsResult> = {};
+  static getThumbnail = async (uri: string) => {
+    if (this.cache.hasOwnProperty(uri)) {
+      return this.cache[uri];
+    }
+    const thumb = await VideoThumbnails.getThumbnailAsync(uri);
+    this.cache[uri] = thumb;
+    return thumb;
   };
 };

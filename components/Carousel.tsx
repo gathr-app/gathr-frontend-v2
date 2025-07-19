@@ -72,8 +72,8 @@ const Carousel: React.ForwardRefRenderFunction<CarouselRef, CarouselProps> = (
     .onEnd((event) => {
       const offset = event.translationX;
       let threshold = width / 2;
-      if (Math.abs(event.velocityX) > 300) {
-        threshold /= 8;
+      if (Math.abs(event.velocityX) > 100) {
+        threshold /= 16;
       }
       let newIndex = carouselIdx;
 
@@ -103,7 +103,7 @@ const Carousel: React.ForwardRefRenderFunction<CarouselRef, CarouselProps> = (
     <GestureDetector gesture={gesture}>
       <Animated.View className={`flex-row ${autoGap ? "gap-4" : ""}`} style={animatedStyle}>
         {React.Children.map(children, (child, index) => (
-          <Animated.View key={index}>
+          <Animated.View className="justify-center bg-appBackground2" key={index}>
             {child}
           </Animated.View>
         ))}

@@ -9,11 +9,13 @@ import { FormResponseHandler, updatePoints } from "@/utils/api/org";
 import { formatDateRangeLocal, formatPercentage } from "@/utils/helpers";
 import { summaryBarColors } from "@/utils/constants";
 import { BarChartItem } from "./barChartItem";
+import { VideoCreatorThumbnailCache } from "@/utils/cache";
 
 const SemesterSummaryItem: React.FC<{ postData: { gathrPostData: GathrPostData, rsvpItem: RsvpItem }; isPointMode: boolean }> = ({ postData, isPointMode }) => {
 
   const [points, setPoints] = useState(postData.rsvpItem.points);
   const [isSaveButtonDisabled, setIsSaveButtonDisabled] = useState(false);
+  const [thumbUrl, setThumbUrl] = useState(postData.gathrPostData.mediaUrls[0])
 
   const router = useRouter();
   const isFocused = useIsFocused();
@@ -21,6 +23,14 @@ const SemesterSummaryItem: React.FC<{ postData: { gathrPostData: GathrPostData, 
     if (!isFocused) return;
     GlobalData.gathrSummaryPostData = null;
   }, [isFocused]);
+
+  useEffect(() => {
+    if (thumbUrl.includes("video_")) {
+      VideoCreatorThumbnailCache.getThumbnail(thumbUrl).then((thumb) => {
+        setThumbUrl(thumb.uri);
+      });
+    }
+  });
 
   const handler = FormResponseHandler.getHandlerFromRsvpCache(postData.rsvpItem);
 
@@ -37,7 +47,7 @@ const SemesterSummaryItem: React.FC<{ postData: { gathrPostData: GathrPostData, 
     }}>
       <Image
         className="rounded mr-2"
-        source={postData.gathrPostData.mediaUrls[0]}
+        source={thumbUrl}
         style={{width: 120, height: 120}}
       />
       <View className="flex-1">

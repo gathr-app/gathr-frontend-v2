@@ -22,6 +22,21 @@ import ProgressRing from "../progressRing";
 import { useIsFocused } from "@react-navigation/native";
 import { Sortable, SortableItem, SortableRenderItemProps, SortableDirection } from "react-native-reanimated-dnd";
 import { LinearGradient } from "expo-linear-gradient";
+import * as VideoThumbnails from "expo-video-thumbnails";
+import { CreatorPreviewImageOrVideo } from "../dynamicImage";
+import { FixedSafeAreaView } from "../fixedSafeAreaView";
+import { ResumableZoom } from "react-native-zoom-toolkit";
+import Animated, { 
+  useSharedValue, 
+  useAnimatedStyle, 
+  withSpring, 
+  withTiming,
+  Easing,
+  runOnJS
+} from "react-native-reanimated";
+
+const tailwindConfig = require("@/tailwind.config");
+const { colors } = tailwindConfig.theme.extend;
 
 const MEDIA_ITEM_SIZE = 70;
 
@@ -50,7 +65,8 @@ const HorizontalImageSelector: React.FC<{
   setMediaItems: React.Dispatch<React.SetStateAction<MediaUploadItem[]>>,
   showBottomSheetSelector: (props: BottomSheetSelectorProps) => Promise<string | null>,
   uploadSelectedFiles: () => Promise<void>
-}> = ({ mediaItems, setMediaItems, showBottomSheetSelector, uploadSelectedFiles }) => {
+  onPreviewSelect: (idx: number) => void
+}> = ({ mediaItems, setMediaItems, showBottomSheetSelector, uploadSelectedFiles, onPreviewSelect }) => {
 
   const renderItem = useCallback((renderProps: SortableRenderItemProps<MediaUploadItem>) => {
     const {
@@ -64,7 +80,6 @@ const HorizontalImageSelector: React.FC<{
       gap,
       paddingHorizontal,
     } = renderProps;
-    renderProps.positions
     return (
       <SortableItem
         data={item}
@@ -100,15 +115,18 @@ const HorizontalImageSelector: React.FC<{
             } else if (sheetSelection === "Remove") {
               const idx = FileUploadManager.selectedMedia.findIndex((item_) => item_._uuid === item._uuid);
               FileUploadManager.removeMediaItem(idx);
+            } else if (sheetSelection === "Preview") {
+              const idx = FileUploadManager.selectedMedia.findIndex((item_) => item_._uuid === item._uuid);
+              onPreviewSelect(idx);
             }
             setMediaItems([...FileUploadManager.selectedMedia]);
           };
           runAsync();
         }}>
           <Image
-            className={`rounded-md mr-4 ${item.uploadStatus !== "completed" ? "opacity-70" : ""}`}
+            className={`rounded-md ${item.uploadStatus !== "completed" ? "opacity-70" : ""}`}
             source={{
-              uri: item.uri,
+              uri: item.renderUri,
             }}
             style={{ width: MEDIA_ITEM_SIZE, height: MEDIA_ITEM_SIZE }}
             cachePolicy="memory"
@@ -187,31 +205,31 @@ const DateTimePickerView: React.FC<{
   );
 };
 
-const tailwindConfig = require("@/tailwind.config");
-const { colors } = tailwindConfig.theme.extend;
-
-const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean }> = ({ textInputsDisabled }) => {
+const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean, setIsPreviewingMedia: React.Dispatch<React.SetStateAction<boolean>> }> = ({ textInputsDisabled, setIsPreviewingMedia }) => {
 
   const postData = GlobalData.postData!;
   const { igPostData, gathrPostData } = postData;
-  let mediaId: string, caption: string | null, mediaUrls: string[] | null, permalink: string;
+  let mediaId: string, caption: string | null, mediaUrls: string[] | null, permalink: string, igMediaTypes: ("CAROUSEL_ALBUM" | "IMAGE" | "VIDEO")[] | null;
   if (igPostData === null) {
     if (gathrPostData === null) {
       mediaId = `manual_${Crypto.randomUUID()}`;
       caption = null;
       mediaUrls = null;
       permalink = "manual";
+      igMediaTypes = null;
     } else {
       mediaId = gathrPostData.mediaId;
       caption = gathrPostData.description;
       mediaUrls = gathrPostData.mediaUrls;
       permalink = gathrPostData.permalink;
+      igMediaTypes = null;
     }
   } else {
     mediaId = `instagram_${igPostData.igMediaId}`;
     caption = igPostData.igCaption;
     mediaUrls = igPostData.igMediaUrls;
     permalink = igPostData.igPermalink;
+    igMediaTypes = igPostData.igMediaTypes;
   }
   const isCreating = gathrPostData === null;
 
@@ -219,9 +237,10 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean }> = ({ textInput
   const { navigationDismissDisabled, setNavigationDismissDisabled, user } = useGlobalContext();
   const orgId = user.orgId!;
   const router = useRouter();
+  const [imgPreviewIdx, setImgPreviewIdx] = useState<number | null>(null);
   const [selectedMedia, setSelectedMedia] = useState<MediaUploadItem[]>([]);
-  const isMediaUploading = useMemo(() => selectedMedia.some((item) => item.uploadStatus === "uploading"), [selectedMedia]);
-  const [fileUploadResult, setFileUploadResult] = useState<{ ready: boolean, fileNames: string[] }>({ ready: false, fileNames: [] });
+  const isMediaUploadingOrIdle = useMemo(() => selectedMedia.some((item) => item.uploadStatus === "uploading" || item.uploadStatus === "idle"), [selectedMedia]);
+  const [fileUploadResult, setFileUploadResult] = useState<{ ready: boolean, fileNames: { name: string, width: number, height: number }[] }>({ ready: false, fileNames: [] });
   const [eventTitle, setEventTitle] = useState(gathrPostData?.title ?? "");
   const [location, setLocation] = useState(gathrPostData?.location ?? "");
   const [description, setDescription] = useState(caption ?? "");
@@ -238,6 +257,46 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean }> = ({ textInput
   const isPostButtonDisabled = useMemo(() => eventTitle.trim().length === 0 || location.trim().length === 0, [eventTitle, location]);
   const { showBottomSheetSelector, BottomSheetComponent } = useBottomSheetHelper();
   const isFocused = useIsFocused();
+
+  const previewImgScale = useSharedValue(0.5);
+  const previewImgOpacity = useSharedValue(0);
+  const previewImgAnimatedStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: previewImgScale.value }],
+    opacity: previewImgOpacity.value,
+  }));
+  const previewBackgroundAnimatedStyle = useAnimatedStyle(() => ({
+    opacity: previewImgOpacity.value,
+  }));
+  const openImgPreview = (idx: number) => {
+    setIsPreviewingMedia(true);
+    setImgPreviewIdx(idx);
+    previewImgScale.value = withTiming(1, { 
+      duration: 180,
+      easing: Easing.out(Easing.ease)
+    });
+    previewImgOpacity.value = withTiming(1, { 
+      duration: 150,
+    });
+  };
+  const closeImgPreview = () => {
+    previewImgScale.value = withTiming(0.5, { 
+      duration: 120,
+      easing: Easing.in(Easing.cubic)
+    });
+    previewImgOpacity.value = withTiming(0, { 
+      duration: 120,
+      easing: Easing.in(Easing.cubic)
+    }, () => {
+      // runOnJS(() => {
+      //   setImgPreviewIdx(null);
+      //   setIsPreviewingMedia(false);
+      // });
+      runOnJS(setImgPreviewIdx)(null);
+      runOnJS(setIsPreviewingMedia)(false);
+    });
+  };
+
+
 
   useEffect(() => {
     const minEndDate = new Date(startDate.getTime() + 15 * 60 * 1000);
@@ -256,10 +315,12 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean }> = ({ textInput
 
   useEffect(() => {
     if (mediaUrls) {
-      FileUploadManager.presetMediaItems(mediaUrls, !isCreating);
-      if (isCreating) {
-        uploadSelectedFiles();
-      }
+      FileUploadManager.presetMediaItems(mediaUrls, igMediaTypes, !isCreating).then(() => {
+        setSelectedMedia(FileUploadManager.selectedMedia);
+        if (isCreating) {
+          uploadSelectedFiles();
+        }
+      });
     }
   }, []);
 
@@ -283,61 +344,70 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean }> = ({ textInput
     <>
       <ScrollView showsVerticalScrollIndicator={false}>
         <View className="p-4 flex-row relative">
-          <TouchableOpacity disabled={isMediaUploading} style={{ width: MEDIA_ITEM_SIZE, height: MEDIA_ITEM_SIZE }} onPress={() => {
-            const runAsync = async () => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              const permissions = await ImagePicker.requestMediaLibraryPermissionsAsync();
-              if (!permissions.granted) {
-                // todo
-                return;
-              }
-              const pickerResult = await ImagePicker.launchImageLibraryAsync({
-                allowsMultipleSelection: true,
-                quality: 0,
-                mediaTypes: ["images", "videos"],
-                videoMaxDuration: appConstants.VIDEO_UPLOAD_MAX_SECONDS,
-                videoQuality: ImagePicker.UIImagePickerControllerQualityType.Low,
-              });
-              const assets = pickerResult.assets;
-              if (assets === null || assets.length === 0) { return; }
-              for (const asset of assets) {
-                console.log(asset.uri)
-                console.log(asset.fileSize)
-                if (asset.type === "image") {
-                  if (asset.fileSize! > appConstants.IMAGE_UPLOAD_MAX_MB * 1024 * 1024) {
-                    handleError(`Cannot upload images larger than ${appConstants.IMAGE_UPLOAD_MAX_MB} MB!`);
-                    continue;
-                  }
-                } else if (asset.type === "video") {
-                  if (asset.fileSize! > appConstants.VIDEO_UPLOAD_MAX_MB * 1024 * 1024) {
-                    if (asset.uri.toLowerCase().endsWith("mov")) {
-                      handleError(`Cannot upload videos larger than ${appConstants.VIDEO_UPLOAD_MAX_MB} MB! Try converting your file to MP4.`);
-                      continue;
-                    } else {
-                      handleError(`Cannot upload videos larger than ${appConstants.VIDEO_UPLOAD_MAX_MB} MB!`);
+          {igPostData === null ?
+            <TouchableOpacity disabled={isMediaUploadingOrIdle} style={{ width: MEDIA_ITEM_SIZE, height: MEDIA_ITEM_SIZE }} onPress={() => {
+              const runAsync = async () => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                const permissions = await ImagePicker.requestMediaLibraryPermissionsAsync();
+                if (!permissions.granted) {
+                  // todo
+                  return;
+                }
+                const pickerResult = await ImagePicker.launchImageLibraryAsync({
+                  allowsMultipleSelection: true,
+                  quality: 0,
+                  mediaTypes: ["images", "videos"],
+                  videoMaxDuration: appConstants.VIDEO_UPLOAD_MAX_SECONDS,
+                  videoQuality: ImagePicker.UIImagePickerControllerQualityType.Low,
+                });
+                const assets = pickerResult.assets;
+                if (assets === null || assets.length === 0) { return; }
+                for (const asset of assets) {
+                  if (asset.type === "image") {
+                    if (asset.fileSize! > appConstants.IMAGE_UPLOAD_MAX_MB * 1024 * 1024) {
+                      handleError(`Cannot upload images larger than ${appConstants.IMAGE_UPLOAD_MAX_MB} MB!`);
                       continue;
                     }
+                  } else if (asset.type === "video") {
+                    if (asset.fileSize! > appConstants.VIDEO_UPLOAD_MAX_MB * 1024 * 1024) {
+                      if (asset.uri.toLowerCase().endsWith("mov")) {
+                        handleError(`Cannot upload videos larger than ${appConstants.VIDEO_UPLOAD_MAX_MB} MB! Try converting your file to MP4.`);
+                        continue;
+                      } else {
+                        handleError(`Cannot upload videos larger than ${appConstants.VIDEO_UPLOAD_MAX_MB} MB!`);
+                        continue;
+                      }
+                    }
+                  }
+                  const isWithinLimit = await FileUploadManager.addMediaItem(asset.uri, asset.type as "image" | "video");
+                  if (!isWithinLimit) {
+                    handleError(`You can only upload up to ${FileUploadManager.MAX_MEDIA_COUNT} media items!`);
+                    break;
                   }
                 }
-                const isWithinLimit = FileUploadManager.addMediaItem(asset.uri, asset.type as "image" | "video");
-                if (!isWithinLimit) {
-                  handleError(`You can only upload up to ${FileUploadManager.MAX_MEDIA_COUNT} media items!`);
-                  break;
-                }
+                setSelectedMedia([...FileUploadManager.selectedMedia]);
+                await uploadSelectedFiles();
+                setSelectedMedia([...FileUploadManager.selectedMedia]);
               }
-              setSelectedMedia([...FileUploadManager.selectedMedia]);
-              await uploadSelectedFiles();
-              setSelectedMedia([...FileUploadManager.selectedMedia]);
-            }
-            runAsync();
-          }} className="rounded-md bg-appForeground p-4 justify-center items-center mr-3">
-            <MaterialIcons
-              name="add-photo-alternate"
-              color={colors.appPrimary}
-              size={30}
-            />
-          </TouchableOpacity>
-          <HorizontalImageSelector mediaItems={selectedMedia} setMediaItems={setSelectedMedia} showBottomSheetSelector={showBottomSheetSelector} uploadSelectedFiles={uploadSelectedFiles} />
+              runAsync();
+            }} className="rounded-md bg-appForeground p-4 justify-center items-center mr-3">
+              <MaterialIcons
+                name="add-photo-alternate"
+                color={colors.appPrimary}
+                size={30}
+              />
+            </TouchableOpacity> :
+            <View style={{ width: 0, height: MEDIA_ITEM_SIZE }} />
+          }
+          <HorizontalImageSelector
+            mediaItems={selectedMedia}
+            setMediaItems={setSelectedMedia}
+            showBottomSheetSelector={showBottomSheetSelector}
+            uploadSelectedFiles={uploadSelectedFiles}
+            onPreviewSelect={(idx) => {
+              openImgPreview(idx);
+            }}
+          />
           <LinearGradient
             colors={[colors.appBackground + "00", colors.appBackground]}
             start={[0, 0]}
@@ -485,6 +555,25 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean }> = ({ textInput
         />
       </View>
       <BottomSheetComponent />
+      {imgPreviewIdx !== null &&
+        <>
+          <Animated.View className="w-full h-full absolute justify-center bg-appBackground" style={previewBackgroundAnimatedStyle} />
+          <Animated.View
+            className="w-full h-full absolute justify-center"
+            style={previewImgAnimatedStyle}
+          >
+            <CreatorPreviewImageOrVideo
+              mediaUrl={selectedMedia[imgPreviewIdx].uri}
+              imgWidth={selectedMedia[imgPreviewIdx].width}
+              imgHeight={selectedMedia[imgPreviewIdx].height}
+              isImage={selectedMedia[imgPreviewIdx].uri === selectedMedia[imgPreviewIdx].renderUri}
+              onDismiss={() => {
+                closeImgPreview();
+              }}
+            />
+          </Animated.View>
+        </>
+      }
     </>
   )
 }

@@ -321,7 +321,7 @@ export class UpcomingEventPostLoader {
   };
 };
 
-export const createOrUpdatePost = async (method: "create" | "update", mediaId: string, title: string, description: string | null, mediaFileNames: string[], startDate: number, endDate: number, location: string, tags: string[], permalink: string, updateMessage: string): Promise<{ docId: string, mediaUrls: string[] } | null> => {
+export const createOrUpdatePost = async (method: "create" | "update", mediaId: string, title: string, description: string | null, mediaFileNames: { name: string, width: number, height: number }[], startDate: number, endDate: number, location: string, tags: string[], permalink: string, updateMessage: string): Promise<{ docId: string, mediaUrls: string[] } | null> => {
   const functions = getFunctions();
   const createUpdatePostFunc = httpsCallable(functions, `${method}Post`);
   try {

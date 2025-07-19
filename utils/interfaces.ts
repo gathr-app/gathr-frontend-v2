@@ -80,7 +80,7 @@ export interface IgPostData {
   igMediaId: string;
   igCaption: string | null;
   igMediaProductType: "AD" | "FEED" | "STORY" | "REELS";
-  igMediaType: "CAROUSEL_ALBUM" | "IMAGE" | "VIDEO";
+  igMediaTypes: ("CAROUSEL_ALBUM" | "IMAGE" | "VIDEO")[];
   igPermalink: string;
   igMediaUrls: string[];
 }
@@ -205,7 +205,9 @@ export interface AttendancePerson {
 export type UploadStatus = "idle" | "uploading" | "completed" | "error";
 export interface MediaUploadItem {
   uri: string;
-  type: "image" | "video"
+  renderUri: string;
+  width: number;
+  height: number;
   uploadStatus: UploadStatus;
   uploadPercentage: number;
   uploadTask: FirebaseStorageTypes.Task | null;

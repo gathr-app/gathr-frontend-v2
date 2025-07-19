@@ -65,28 +65,38 @@ export class IgPostLoader {
   }
 
   static paginateMediaUrl() {
-    return `https://graph.instagram.com/v22.0/me/media?limit=${this.batchSize}&fields=id,caption,media_product_type,media_type,media_url,permalink,thumbnail_url,children{id,media_type,media_url,thumbnail_url}&access_token=${this.igToken}`;
+    return `https://graph.instagram.com/v22.0/me/media?limit=${this.batchSize}&fields=id,caption,media_product_type,media_type,media_url,permalink,children{id,media_type,media_url}&access_token=${this.igToken}`;
   };
 
   static async getOnePost(igMediaId: string): Promise<IgGathrPostData | null> { // create post from notificaction press
     const snapshot = await this.firestore.collection("posts").where("mediaId", "==", `instagram_${igMediaId}`).get();
     if (!snapshot.empty) return null; // do not get post if already posted
-    const mediaUrl = `https://graph.instagram.com/v22.0/${igMediaId}?fields=id,caption,media_product_type,media_type,media_url,permalink,thumbnail_url&access_token=${this.igToken}`;
+    const mediaUrl = `https://graph.instagram.com/v22.0/${igMediaId}?fields=id,caption,media_product_type,media_type,media_url,permalink,children{id,media_type,media_url}&access_token=${this.igToken}`;
     const igRespJson = await fetchJson(mediaUrl);
+    let igMediaUrls: string[] = [];
+    let igMediaTypes: ("CAROUSEL_ALBUM" | "IMAGE" | "VIDEO")[] = [];
+    for (const child of igRespJson.children?.data ?? []) {
+      igMediaUrls.push(child.media_url);
+      igMediaTypes.push(child.media_type);
+    }
+    if (!igMediaUrls.length) {
+      igMediaUrls = [igRespJson.media_url];
+      igMediaTypes = [igRespJson.media_type]
+    }
     const igPostData: IgPostData = {
       igMediaId: igMediaId,
       igCaption: igRespJson.caption ?? null,
-      igMediaType: igRespJson.media_type,
+      igMediaTypes: igMediaTypes,
       igMediaProductType: igRespJson.media_product_type,
       igPermalink: igRespJson.permalink,
-      igMediaUrls: [igRespJson.thumbnail_url ?? igRespJson.media_url],
+      igMediaUrls: igMediaUrls,
     };
     return {
       igPostData,
       gathrPostData: null,
       rsvpItem: null,
     };
-  }
+  };
 
   static async getPosts(): Promise<void> {
 
@@ -99,19 +109,24 @@ export class IgPostLoader {
       } as GathrPostData;
       const rsvpItem = await RsvpCache.fetchRsvpItem(snapshot.docs[0].id);
       return [gathrPostData, rsvpItem];
-    }
-
+    };
 
     const fetchPostAsync = async (igMediaId: string, igRespJson: any): Promise<IgGathrPostData> => {
       const [gathrPostData, rsvpItem] = await fetchGathrPostData(igMediaId);
-      let igMediaUrls: string[] | undefined = igRespJson.children?.data?.map((child: any) => child.thumbnail_url ?? child.media_url);
-      if (!igMediaUrls?.length) {
-        igMediaUrls = [igRespJson.thumbnail_url ?? igRespJson.media_url];
+      let igMediaUrls: string[] = [];
+      let igMediaTypes: ("CAROUSEL_ALBUM" | "IMAGE" | "VIDEO")[] = [];
+      for (const child of igRespJson.children?.data ?? []) {
+        igMediaUrls.push(child.media_url);
+        igMediaTypes.push(child.media_type);
+      }
+      if (!igMediaUrls.length) {
+        igMediaUrls = [igRespJson.media_url];
+        igMediaTypes = [igRespJson.media_type]
       }
       const igPostData: IgPostData = {
         igMediaId: igMediaId,
         igCaption: igRespJson.caption ?? null,
-        igMediaType: igRespJson.media_type,
+        igMediaTypes: igMediaTypes,
         igMediaProductType: igRespJson.media_product_type,
         igPermalink: igRespJson.permalink,
         igMediaUrls: igMediaUrls,

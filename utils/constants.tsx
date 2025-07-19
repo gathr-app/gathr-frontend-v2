@@ -13,10 +13,10 @@ export const instagram = {
 
 export const LICENSED_DOMAINS = [
   "sfcollege.edu",
-  "gmail.com",
+  "ufl.edu",
 ];
 export const UNLICENSED_DOMAINS = [
-  "ufl.edu",
+  "gmail.com",
 ];
 
 

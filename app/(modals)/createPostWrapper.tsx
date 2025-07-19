@@ -26,6 +26,7 @@ const CreatePostWrapper = () => {
   const slideAnimationOffset = useRef(new Animated.Value(0)).current;
   const { width } = useWindowDimensions();
   const [isScrolling, setIsScrolling] = useState(false);
+  const [isPreviewingMedia, setIsPreviewingMedia] = useState(false);
 
   const postData = GlobalData.postData!;
   const { gathrPostData } = postData;
@@ -72,7 +73,7 @@ const CreatePostWrapper = () => {
                   }}
                 />
                 {headings.map((heading, idx) =>
-                  <TouchableOpacity disabled={navigationDismissDisabled || gathrPostData === null} key={idx} onPress={() => {
+                  <TouchableOpacity disabled={isPreviewingMedia || navigationDismissDisabled || gathrPostData === null} key={idx} onPress={() => {
                     pagerRef.current?.setPage(idx);
                   }} className="items-center justify-center h-10 py-1 flex-1">
                     <Text className="text-appPrimary">{heading}</Text>
@@ -86,7 +87,7 @@ const CreatePostWrapper = () => {
           <PagerView ref={pagerRef} style={{width: "100%", height: "100%"}}
             initialPage={0}
             collapsable={false}
-            scrollEnabled={!navigationDismissDisabled && gathrPostData !== null}
+            scrollEnabled={!isPreviewingMedia && !navigationDismissDisabled && gathrPostData !== null}
             overdrag
             onPageScrollStateChanged={(e) => {
               setIsScrolling(e.nativeEvent.pageScrollState === "dragging");
@@ -94,7 +95,7 @@ const CreatePostWrapper = () => {
               slideAnimationOffset.setValue(e.nativeEvent.position + e.nativeEvent.offset);
             }}
           >
-            <CreateUpdatePost textInputsDisabled={isScrolling} />
+            <CreateUpdatePost setIsPreviewingMedia={setIsPreviewingMedia} textInputsDisabled={isScrolling} />
             <Analytics gathrPostData={postData.gathrPostData!} rsvpItem={postData.rsvpItem} />
             <DeletePost textInputsDisabled={isScrolling} />
           </PagerView>

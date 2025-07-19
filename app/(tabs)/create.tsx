@@ -21,6 +21,8 @@ import { LICENSED_DOMAINS } from "@/utils/constants";
 import { handleInstagramOauth } from "@/utils/api/oauth";
 import { FormResponseHandler } from "@/utils/api/org";
 import { MemberListCache, ProfileCache } from "@/utils/cache";
+import ContextMenu from "react-native-context-menu-view";
+import { getUniversityDomain } from "@/utils/helpers";
 
 const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
@@ -37,7 +39,7 @@ const Create = () => {
   const [igLogoutLoading, setIgLogoutLoading] = useState(false);
   const [memberCount, setMemberCount] = useState<number | null>(null);
 
-  const isLicensed = useMemo(() => LICENSED_DOMAINS.includes(user.email), [user]);
+  const isLicensed = useMemo(() => LICENSED_DOMAINS.includes(getUniversityDomain(user.email)), [user]);
 
   useEffect(() => {
     const runAsync = async () => {
@@ -52,74 +54,74 @@ const Create = () => {
     runAsync();
   }, [user.orgId]);
 
+  if (igLogoutLoading) {
+    return (
+      <>
+        <BasicHeader headerName="Logging Out..." />
+        <Spinner />
+      </>
+    );
+  }
+
   if ((user.igUserId === null || user.igToken === null) && !isLicensed) { // if no ig details and not licensed, then force ig connection
-    if (igLogoutLoading) {
-      return (
-        <>
-          <BasicHeader headerName="Create Post" />
-          <Spinner />
-        </>
-      );
-    } else {
-      return (
-        <>
-          <BasicHeader headerName="Create Post" />
-          <View className="my-auto" />
-          <View className="w-screen">
-            <TouchableOpacity
-              disabled={igLoginLoading}
-              onPress={() => {
-                const handleAsync = async () => {
-                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
-                  setIgLoginLoading(true);
-                  await handleInstagramOauth();
-                  const authUser = auth().currentUser;
-                  if (authUser === null) return;
-                  await authUser.getIdTokenResult(true); // force token update to get claims
-                  await setUserFromAuthUser(authUser, setUser);
-                  setIgLoginLoading(false);
-                };
-                handleAsync();
-              }}
-              className="relative flex-row w-4/5 h-12 bg-appForeground rounded-md items-center mx-auto "
-            >
-              {igLoginLoading ?
-                <>
-                  <Text className="text-appPrimary mx-auto italic">Signing you in... Hang tight!</Text>
-                  <Spinner />
-                </> :
-                <>
-                  <View style={{position: "absolute", left: 15}}>
-                    <Image style={{width: 25, height: 25}} source={require("@/assets/instagram.png")} />
-                  </View>
-                  <Text className="text-appPrimary mx-auto">Connect Instagram</Text>
-                </>
-              }
-            </TouchableOpacity>
-          </View>
-          <View className="w-screen mt-4">
-            <Text className="text-xs italic w-4/5 mx-auto text-appSecondary">
-              {isLicensed ? "Connect your organization's Instagram Business or Creator account to make posting to Gathr even more effortless!" : "Only student organizations with Instagram Business or Creator accounts can post to Gathr."}
-            </Text>
-            {!isLicensed &&
-              <Text className="text-appSecondary text-xs w-4/5 mx-auto italic mt-1">
-                Don't represent a student organization?{" "}
-                <Text className="text-appForeground text-xs" onPress={() => {
-                  if (igLoginLoading) { return; }
-                  setIsCreateOptionHidden(true);
-                  AsyncStorage.setItem("pref_isCreateOptionHidden", "true");
-                  router.replace("home");
-                }}>
-                  Hide this tab.{" "}
-                </Text>
-                You can undo this in Settings.
-              </Text>
+    return (
+      <>
+        <BasicHeader headerName="Create Post" />
+        <View className="my-auto" />
+        <View className="w-screen">
+          <TouchableOpacity
+            disabled={igLoginLoading}
+            onPress={() => {
+              const handleAsync = async () => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
+                setIgLoginLoading(true);
+                await handleInstagramOauth();
+                const authUser = auth().currentUser;
+                if (authUser === null) return;
+                await authUser.getIdTokenResult(true); // force token update to get claims
+                await setUserFromAuthUser(authUser, setUser);
+                setIgLoginLoading(false);
+              };
+              handleAsync();
+            }}
+            className="relative flex-row w-4/5 h-12 bg-appForeground rounded-md items-center mx-auto "
+          >
+            {igLoginLoading ?
+              <>
+                <Text className="text-appPrimary mx-auto italic">Signing you in... Hang tight!</Text>
+                <Spinner />
+              </> :
+              <>
+                <View style={{position: "absolute", left: 15}}>
+                  <Image style={{width: 25, height: 25}} source={require("@/assets/instagram.png")} />
+                </View>
+                <Text className="text-appPrimary mx-auto">Connect Instagram</Text>
+              </>
             }
-          </View>
-          <View className="my-auto" />
-        </>
-      )
-    }
+          </TouchableOpacity>
+        </View>
+        <View className="w-screen mt-4">
+          <Text className="text-xs italic w-4/5 mx-auto text-appSecondary">
+            {isLicensed ? "Connect your organization's Instagram Business or Creator account to make posting to Gathr even more effortless!" : "Only student organizations with Instagram Business or Creator accounts can post to Gathr."}
+          </Text>
+          {!isLicensed &&
+            <Text className="text-appSecondary text-xs w-4/5 mx-auto italic mt-1">
+              Don't represent a student organization?{" "}
+              <Text className="text-appForeground text-xs" onPress={() => {
+                if (igLoginLoading) { return; }
+                setIsCreateOptionHidden(true);
+                AsyncStorage.setItem("pref_isCreateOptionHidden", "true");
+                router.replace("home");
+              }}>
+                Hide this tab.{" "}
+              </Text>
+              You can undo this in Settings.
+            </Text>
+          }
+        </View>
+        <View className="my-auto" />
+      </>
+    );
   }
 
   if (user.orgId === null) {
@@ -144,26 +146,31 @@ const Create = () => {
               >{`${memberCount} member${memberCount === 1 ? "" : "s"}`}</Text>
             }
           </View>
-          <TouchableOpacity
-            className="pl-4 pr-1"
-            onPress={() => {
-              const runAsync = async () => {                    
-                const authUser = auth().currentUser;
-                if (authUser === null) { return; }
-                setIgLogoutLoading(true);
-                await unlinkInstagram(authUser); // removes auth token custom claims on server
-                await setUserFromAuthUser(authUser, setUser); // remove token from global user
-                setIgLogoutLoading(false);
-              };
-              runAsync();
-            }}
-          >
-            <MaterialIcons
-              color={colors.appPrimary}
-              name="more-vert"
-              size={25}
-            />
-          </TouchableOpacity>
+          {user.igUserId && user.igToken &&
+            <ContextMenu dropdownMenuMode actions={[
+              { title: `Disconnect ${isLicensed ? "Instagram" : "Organization"}` }
+            ]} onPress={(e) => {
+              if (e.nativeEvent.index === 0) {
+                const runAsync = async () => {                    
+                  const authUser = auth().currentUser;
+                  if (authUser === null) { return; }
+                  setIgLogoutLoading(true);
+                  await unlinkInstagram(authUser); // removes auth token custom claims on server
+                  await setUserFromAuthUser(authUser, setUser); // remove token from global user
+                  setIgLogoutLoading(false);
+                };
+                runAsync();
+              }
+            }}>
+              <TouchableOpacity className="pl-4 pr-1">
+                <MaterialIcons
+                  color={colors.appPrimary}
+                  name="more-vert"
+                  size={25}
+                />
+              </TouchableOpacity>
+            </ContextMenu>
+          }
         </View>
       </FixedSafeAreaView>
       <View className="flex-row relative bg-appBackground2/60">

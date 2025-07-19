@@ -51,7 +51,7 @@ const CreateTab: React.FC<{ igLoginLoading: boolean, setIgLoginLoading: React.Di
   }, [user.orgId]);
 
   useEffect(() => { // on view focus 1 of 3 things may happen
-    if (user.igUserId === null || user.igToken === null || user.orgId === null) return;
+    if (user.orgId === null) return;
     if (!isFocused) return;
     if (!backgroundToActiveOrUnknown(appStates)) return; // focus state does not fire when already on this view which breaks push notif flow, so use app state
     if (GlobalData.writePostFlag) { // on create post view dismiss
@@ -63,6 +63,7 @@ const CreateTab: React.FC<{ igLoginLoading: boolean, setIgLoginLoading: React.Di
       }
       GlobalData.writePostFlag = null;
     } else if (GlobalData.notifPressCode !== null) { // else if opening from notification create post
+      if (user.igUserId === null || user.igToken === null) return;
       IgPostLoader.getOnePost(GlobalData.notifPressCode).then((postItem) => {
         GlobalData.notifPressCode = null;
         if (postItem === null) return; // the post was already posted before clicking the notification
@@ -101,7 +102,7 @@ const CreateTab: React.FC<{ igLoginLoading: boolean, setIgLoginLoading: React.Di
       >
         <View className="flex-row flex-wrap py-1 px-2 justify-between">
           {
-            postData.map((post, idx) => <CreatorPostPreview key={idx} post={post} imgSize={imgSize} isDisabled={isFetchLoading} />)
+            postData.map((post, idx) => <CreatorPostPreview key={postData.length - idx} post={post} imgSize={imgSize} isDisabled={isFetchLoading} />)
           }
           {postData.length % 3 === 1 &&
             <>
@@ -140,7 +141,7 @@ const CreateTab: React.FC<{ igLoginLoading: boolean, setIgLoginLoading: React.Di
         }},
         {iconStr: "instagram", onPress: () => {
           Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-          if (user.igToken && false) {
+          if (user.igToken) {
             router.push("igPostSelector");
             return;
           }

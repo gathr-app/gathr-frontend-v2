@@ -8,13 +8,12 @@ import { Notifier, NotifierComponents } from "react-native-notifier";
 
 import { RsvpStatus, BasePostProps } from "@/utils/interfaces";
 import { useGlobalContext } from "@/app/_layout";
-import DynamicImage from "../dynamicImage";
+import { FeedImageOrVideo } from "../dynamicImage";
 import Carousel from "../Carousel";
 import { addEvent } from "@/utils/api/user";
 import { RsvpCache } from "@/utils/cache";
 import ContextMenu from "react-native-context-menu-view";
-import { useIsFocused } from "@react-navigation/native";
-import { createEventFromGathrPostData, findEventInCalendar, formatDateLocal, showTutorialMessage } from "@/utils/helpers";
+import { aspectRatioFromGathrUrl, createEventFromGathrPostData, findEventInCalendar, formatDateLocal, showTutorialMessage } from "@/utils/helpers";
 import { deleteEventAsync, Event, openEventInCalendarAsync } from "expo-calendar";
 
 const tailwindConfig = require("@/tailwind.config");
@@ -63,15 +62,21 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, pro
     return selection;
   }, [carouselIdx]);
   const { width } = useWindowDimensions();
+  const feedMediaWidth = width - 16;
   const carouselContainerRef = useRef<View | null>(null);
-  const imgSourcesRef = useRef<ImageSource[]>([]);
+  const imgSourcesRef = useRef<(ImageSource | null)[]>([]);
   const router = useRouter();
   const isExpired = useRef(new Date().getTime() > gathrPostData.endDate);
-  const isFocused = useIsFocused();
   const pathname = usePathname();
+  const areImages = useMemo(() => gathrPostData.mediaUrls.map((mediaUrl) => mediaUrl.includes("image_")), [gathrPostData]);
   
   useEffect(() => {
-    Promise.all(gathrPostData.mediaUrls.map(async (imgUrl) => await Image.loadAsync(imgUrl))).then((imgSources) => { imgSourcesRef.current = imgSources; })
+    Promise.all(gathrPostData.mediaUrls.map(async (mediaUrl) => {
+      if (mediaUrl.includes("image_")) {
+        return await Image.loadAsync(mediaUrl);
+      }
+      return null;
+    })).then((imgSources) => { imgSourcesRef.current = imgSources; });
   }, []);
 
   const configureAnimation = useMemo(() => {
@@ -162,23 +167,31 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, pro
         <Pressable onPress={() => {
           if (zoomIdx !== null || imgSourcesRef.current.length === 0) return;
           if (carouselIdx === undefined) return;
-          carouselContainerRef.current?.measure((_, __, ___, _____, pageX, pageY) => {
+          if (imgSourcesRef.current[carouselIdx] === null) return;
+          carouselContainerRef.current?.measure((_, __, ___, height, pageX, pageY) => {
+            let imgTopOffset = 0
+            if (imgSourcesRef.current.length > 0) {
+              const [_, aspectRatio] = aspectRatioFromGathrUrl(gathrPostData.mediaUrls[carouselIdx]);
+              const imgActualHeight = feedMediaWidth * aspectRatio.actual * aspectRatio.scale;
+              imgTopOffset = (height - imgActualHeight) / 2;
+            }
             setZoomImageData({
               idx: idx,
               startX: pageX,
-              startY: pageY,
-              size: width - 16,
+              startY: pageY + imgTopOffset,
+              size: feedMediaWidth,
               imageSource: imgSourcesRef.current[carouselIdx],
             });
           });
         }}>
           <View
+            className="rounded-md overflow-hidden"
             onLayout={() => {}}
             ref={carouselContainerRef}
           >{/* https://github.com/facebook/react-native/issues/29712 */}
             <Carousel carouselIdx={carouselIdx} setCarouselIdx={setCarouselIdx}>
               {gathrPostData.mediaUrls.map((url, idx) => (
-                <DynamicImage key={idx} imgSource={url} width={width - 16} />
+                <FeedImageOrVideo isInView={idx === carouselIdx} key={idx} mediaUrl={url} width={feedMediaWidth} />
               ))}
             </Carousel>
           </View>
@@ -202,7 +215,7 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, pro
           <Image className="rounded-full" style={{ width: 30, height: 30 }} source={{ uri: profileCache.profilePicUrl }} />
           {/* <Text className="text-appPrimary font-bold mx-1">{profileCache.shortName}</Text> */}
         </TouchableOpacity>
-        <View className="absolute bottom-0 flex-row items-baseline justify-between w-full">
+        <View className="absolute bottom-0 flex-row justify-between w-full">
           <ContextMenu
             disabled={rsvpStatusState === "notInvited" || isExpired.current}
             dropdownMenuMode
@@ -237,18 +250,6 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, pro
               </View>
             </TouchableOpacity>
           </ContextMenu>
-          {carouselSelectionIndication.length > 1 &&
-            <View className="items-center justify-center flex-row gap-[2]">
-              {carouselSelectionIndication.map((isSelected, idx) =>
-                <MaterialIcons
-                  key={idx}
-                  color={colors.appPrimary}
-                  name={isSelected ? "radio-button-checked" : "radio-button-unchecked"}
-                  size={isSelected ? 10 : 8}
-                />
-              )}
-            </View>
-          }
           {gathrPostData.description !== null &&
             <TouchableOpacity
               className="p-2"
@@ -266,6 +267,20 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, pro
             </TouchableOpacity>
           }
         </View>
+        {carouselSelectionIndication.length > 1 &&
+          <View className="absolute bottom-0 justify-center items-center w-full h-14">
+            <View className="gap-[2] flex-row items-center flex-wrap" style={{maxWidth: 110}}>
+              {carouselSelectionIndication.map((isSelected, idx) =>
+                <MaterialIcons
+                  key={idx}
+                  color={colors.appPrimary}
+                  name={isSelected ? "radio-button-checked" : "radio-button-unchecked"}
+                  size={isSelected ? 10 : 8}
+                />
+              )}
+            </View>
+          </View>
+        }
       </View>
       {isDescriptionShown &&
         <View className="bg-appBackground2 rounded-md mx-2 relative pt-2 -mt-2 z-[-1]">
