@@ -80,9 +80,18 @@ export interface IgPostData {
   igMediaId: string;
   igCaption: string | null;
   igMediaProductType: "AD" | "FEED" | "STORY" | "REELS";
-  igMediaTypes: ("CAROUSEL_ALBUM" | "IMAGE" | "VIDEO")[];
   igPermalink: string;
-  igMediaUrls: string[];
+  igMediaUrls: MediaUrlItem[];
+  igThumbUrl: string;
+}
+
+export interface MediaUrlItem {
+  url: string;
+  thumbUrl: string;
+  width: number;
+  height: number;
+  type: "image" | "video";
+  storageIdx: number;
 }
 
 export interface GathrPostData {
@@ -90,7 +99,7 @@ export interface GathrPostData {
   orgId: string;
   title: string;
   description: string | null;
-  mediaUrls: string[];
+  mediaUrls: MediaUrlItem[];
   startDate: number;
   endDate: number;
   location: string;
@@ -206,11 +215,12 @@ export type UploadStatus = "idle" | "uploading" | "completed" | "error";
 export interface MediaUploadItem {
   uri: string;
   renderUri: string;
+  type: "image" | "video"
   width: number;
   height: number;
   uploadStatus: UploadStatus;
   uploadPercentage: number;
-  uploadTask: FirebaseStorageTypes.Task | null;
+  uploadTask: FirebaseStorageTypes.Task[] | null;
   storageIdx: number;
   _uuid: string;
 };

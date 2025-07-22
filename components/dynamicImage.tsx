@@ -1,36 +1,102 @@
-import { View, Text, useWindowDimensions, Pressable, StyleSheet } from "react-native"
+import { View, Text, useWindowDimensions, Pressable } from "react-native"
 import React, { useEffect, useMemo, useRef, useState } from "react"
 import { Image } from "expo-image"
 import { appConstants } from "@/utils/constants";
-import { useVideoPlayer, VideoView } from "expo-video";
-import { aspectRatioFromGathrUrl, parseGathrUrl } from "@/utils/helpers";
+import { useVideoPlayer, VideoView, VideoPlayer, PlayingChangeEventPayload } from "expo-video";
+import { aspectRatioFromMediaItem, EventEmitHandler } from "@/utils/helpers";
 import { FixedSafeAreaView } from "./fixedSafeAreaView";
 import { ResumableZoom } from "react-native-zoom-toolkit";
 import { Spinner } from "./progress";
 import { useEventListener } from "expo";
+import { MaterialIcons } from "@expo/vector-icons";
+import { MediaUrlItem } from "@/utils/interfaces";
+import { useNavigation, useNavigationContainerRef } from "expo-router";
+import { useIsFocused } from "@react-navigation/native";
 
 const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
 
-export const FeedImageOrVideo: React.FC<{ mediaUrl: string, isInView: boolean, width: number }> = ({ mediaUrl, isInView, width }) => {
+export const FeedImageOrVideo: React.FC<{
+  feedIdx: number,
+  mediaItem: MediaUrlItem,
+  isInCarouselView: boolean,
+  width: number,
+}> = ({ feedIdx, mediaItem, isInCarouselView, width }) => {
 
-  const [mediaType, aspectRatio] = useMemo(() => aspectRatioFromGathrUrl(mediaUrl), []);
-
+  const [mediaType, aspectRatio] = useMemo(() => aspectRatioFromMediaItem(mediaItem), []);
   const videoPlayerRef = useRef<VideoView>(null);
-  const [allowVidNativeControls, setAllowVidNativeControls] = useState(false);
+  const hasLoopedBack = useRef(false);
+  const startPlayWhenReady = useRef(false);
 
-  const player = useVideoPlayer({ uri: mediaType === "video" ? mediaUrl : undefined });
+  const [allowVidNativeControls, setAllowVidNativeControls] = useState(false);
+  const [isVidReplayShown, setIsVidReplayShown] = useState(false);
+
+  const player = useVideoPlayer({ uri: mediaType === "video" ? mediaItem.url : undefined });
+  const isFocused = useIsFocused();
+
+  useEventListener(player, "statusChange", ({ status }) => {
+    if (status === "readyToPlay" && startPlayWhenReady.current) {
+      player.play();
+    }
+  });
 
   useEffect(() => {
-    if (isInView) {
-      if (player.currentTime === player.duration) {
+    if (mediaType !== "video") return;
+    if (player.status === "loading") return;
+    if (isInCarouselView) {
+      if (Math.abs(player.currentTime - player.duration) < 0.01) {
         player.replay();
       }
       player.play();
     } else {
-      player.pause()
+      player.pause();
     }
-  }, [isInView])
+  }, [isInCarouselView]);
+
+  useEffect(() => {
+    const onVideoPlay = (payload: PlayingChangeEventPayload) => {
+      if (payload.isPlaying) {
+        setIsVidReplayShown(false);
+      }
+    };
+    const onVideoEnd = () => {
+      if (hasLoopedBack.current) {
+        hasLoopedBack.current = false;
+        setIsVidReplayShown(true);
+      } else {
+        hasLoopedBack.current = true;
+        player.replay();
+        player.play();
+      }
+    };
+    player.addListener("playingChange", onVideoPlay);
+    player.addListener("playToEnd", onVideoEnd);
+    return () => {
+      player.removeListener("playingChange", onVideoPlay);
+      player.removeListener("playToEnd", onVideoEnd);
+    };
+  }, []);
+
+  useEffect(() => {
+    const unsub = EventEmitHandler.on("feedItemViewChange", (topIdx: number) => {
+      if (feedIdx === topIdx && isInCarouselView) {
+        if (player.status === "loading") {
+          startPlayWhenReady.current = true;
+        } else if (isFocused) {
+          player.play();
+        }
+      } else {
+        player.pause();
+      }
+    });
+    return unsub;
+  }, [isInCarouselView, isFocused]);
+
+  useEffect(() => {
+    if (!isFocused) {
+      player.pause();
+    }
+  }, [isFocused]);
 
   return (
     <View className="bg-appBackground items-center" style={{ width: width, height: width * aspectRatio.actual * aspectRatio.scale }}>
@@ -38,21 +104,40 @@ export const FeedImageOrVideo: React.FC<{ mediaUrl: string, isInView: boolean, w
         <Image
           contentFit="contain"
           style={{ width: "100%", height: "100%" }}
-          source={mediaUrl}
+          source={mediaItem.url}
         /> :
         <Pressable onPress={() => {
-          player.play();
-          videoPlayerRef.current?.enterFullscreen();
+          if (player.playing) {
+            videoPlayerRef.current?.enterFullscreen();
+          } else {
+            player.play();
+          }
         }}>
           <VideoView
             ref={videoPlayerRef}
             style={{ width: width, height: width * aspectRatio.actual * aspectRatio.scale }}
             allowsFullscreen
             nativeControls={allowVidNativeControls}
+            allowsVideoFrameAnalysis={false}
             player={player}
             onFullscreenEnter={() => { setAllowVidNativeControls(true); }}
             onFullscreenExit={() => { setAllowVidNativeControls(false); }}
           />
+          {isVidReplayShown &&
+            <Pressable onPress={() => {
+              player.replay();
+              player.play();
+            }} className="absolute w-full h-full items-center justify-center">
+              <View className="bg-appBackground/50 rounded-full w-16 h-16">
+                <MaterialIcons
+                  className="m-auto"
+                  color={colors.appPrimary}
+                  name="replay"
+                  size={40}
+                />
+              </View>
+            </Pressable>
+          }
         </Pressable>
       }
     </View>

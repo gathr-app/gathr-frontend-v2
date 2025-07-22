@@ -206,9 +206,8 @@ export const displayCategories = [
 
 export const appConstants = {
   FEED_IMAGE_MAX_ASPECT_RATIO: 1.5,
-  VIDEO_UPLOAD_MAX_SECONDS: 30,
-  VIDEO_UPLOAD_MAX_MB: 30,
-  IMAGE_UPLOAD_MAX_MB: 4,
+  VIDEO_UPLOAD_MAX_MB: 60,
+  IMAGE_UPLOAD_MAX_MB: 8,
 };
 
 export const summaryBarColors = ["#B54722", "#0C644F", "#6A4C93"];

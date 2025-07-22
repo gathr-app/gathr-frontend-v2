@@ -1,3 +1,4 @@
+import { Gesture } from "react-native-gesture-handler";
 import { BasePostExternalProps, IgGathrPostData, GathrPostData, RsvpItem } from "./interfaces";
 
 export class GlobalData { // placed in separate file to avoid cyclic imports
@@ -9,4 +10,5 @@ export class GlobalData { // placed in separate file to avoid cyclic imports
     gathrPostData: GathrPostData;
     rsvpItem: RsvpItem;
   } | null = null;
+  static nativeScrollGesture = Gesture.Native();
 };

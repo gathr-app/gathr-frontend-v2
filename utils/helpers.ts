@@ -1,14 +1,16 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import messaging, { FirebaseMessagingTypes } from "@react-native-firebase/messaging";
 import { createEventAsync, EntityTypes, Event, getCalendarsAsync, getDefaultCalendarAsync, getEventsAsync, requestCalendarPermissionsAsync, PermissionStatus, Alarm, Calendar, getCalendarPermissionsAsync, deleteEventAsync } from "expo-calendar";
-import { Alert, AlertButton, AppStateStatus, Linking, Platform } from "react-native";
+import { Alert, AppStateStatus, Linking, Platform } from "react-native";
 import { Notifier, NotifierComponents } from "react-native-notifier";
 import * as Haptics from "expo-haptics";
 import { requestReview } from "expo-store-review";
+import { createNanoEvents } from "nanoevents";
 
-import { GathrPostData, IgGathrPostData, RsvpItem, RsvpStatus } from "./interfaces";
+import { GathrPostData, IgGathrPostData, MediaUrlItem, RsvpItem, RsvpStatus } from "./interfaces";
 import { GlobalData } from "@/utils/globalData";
 import { appConstants, PROJECT_DETAILS } from "@/utils/constants";
+import { VideoPlayer } from "expo-video";
 
 const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
@@ -218,7 +220,23 @@ export const createEventFromGathrPostData = async (gathrPostData: Partial<GathrP
   return res;
 };
 
-export const requestAllPermissionsAskRedirectIfDeclined = async () => {
+export const askAndRedirectIfDeclined = async (prompt: string) => {
+  await new Promise<void>((res) => {
+    Alert.alert(
+      "Well, that's awkward...",
+      prompt,
+      [
+        { text: "Open Settings", onPress: () => {
+          Linking.openSettings();
+          res();
+        }, style: "default" },
+        { text: "Cancel", onPress: () => { res(); }, style: "cancel" },
+      ],
+    );
+  });
+};
+
+export const requestAllBasePermissionsAskRedirectIfDeclined = async () => {
   const messagingPermissions = await messaging().requestPermission();
   const calendarPermissions = await requestCalendarPermissionsAsync();
   const messagingDenied = messagingPermissions === messaging.AuthorizationStatus.DENIED;
@@ -228,19 +246,7 @@ export const requestAllPermissionsAskRedirectIfDeclined = async () => {
   messagingDenied ? "to send you notifications" :
   calendarDenied ? "to access your calendar" : "";
   if (denyStr) {
-    await new Promise<void>((res) => {
-      Alert.alert(
-        "Well, that's awkward...",
-        `Gathr needs permission ${denyStr} in order to work properly! You will not be able to receive real-time event updates if not granted. Please grant access in Settings.`,
-        [
-          { text: "Open Settings", onPress: () => {
-            Linking.openSettings();
-            res();
-          }, style: "default" },
-          { text: "Cancel", onPress: () => { res(); }, style: "cancel" },
-        ],
-      );
-    });
+    await askAndRedirectIfDeclined(`Gathr needs permission ${denyStr} in order to work properly! You will not be able to receive real-time event updates if not granted. Please grant access in Settings.`);
     return false;
   } else {
     return true;
@@ -362,14 +368,8 @@ export const handlePushBackgroundOperation = async (message: FirebaseMessagingTy
   }
 };
 
-export const parseGathrUrl = (url: string) => {
-  const [mediaType, _, imgWidth, imgHeight] = new URL(url).pathname?.split("/").pop()?.split("%2F").pop()?.split("_")!;
-  return [mediaType, Number(imgWidth), Number(imgHeight)] as [string, number, number];
-};
-
-export const aspectRatioFromGathrUrl = (url: string) => {
-  const [mediaType, imgWidth, imgHeight] = parseGathrUrl(url);
-  const actualRatio = imgHeight / imgWidth;
+export const aspectRatioFromMediaItem = (mediaItem: MediaUrlItem) => {
+  const actualRatio = mediaItem.height / mediaItem.width;
   let scale = 1;
   if (actualRatio > appConstants.FEED_IMAGE_MAX_ASPECT_RATIO) {
     scale = appConstants.FEED_IMAGE_MAX_ASPECT_RATIO / actualRatio;
@@ -378,5 +378,7 @@ export const aspectRatioFromGathrUrl = (url: string) => {
     actual: actualRatio,
     scale: scale,
   };
-  return [mediaType, aspectRatio] as [string, { actual: number, scale: number }];
-}
+  return [mediaItem.type, aspectRatio] as [string, { actual: number, scale: number }];
+};
+
+export const EventEmitHandler = createNanoEvents();

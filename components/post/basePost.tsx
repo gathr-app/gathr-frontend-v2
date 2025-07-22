@@ -13,8 +13,9 @@ import Carousel from "../Carousel";
 import { addEvent } from "@/utils/api/user";
 import { RsvpCache } from "@/utils/cache";
 import ContextMenu from "react-native-context-menu-view";
-import { aspectRatioFromGathrUrl, createEventFromGathrPostData, findEventInCalendar, formatDateLocal, showTutorialMessage } from "@/utils/helpers";
+import { aspectRatioFromMediaItem, createEventFromGathrPostData, findEventInCalendar, formatDateLocal, showTutorialMessage } from "@/utils/helpers";
 import { deleteEventAsync, Event, openEventInCalendarAsync } from "expo-calendar";
+import { GathrPostLoader } from "@/utils/api/feed";
 
 const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
@@ -68,12 +69,11 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, pro
   const router = useRouter();
   const isExpired = useRef(new Date().getTime() > gathrPostData.endDate);
   const pathname = usePathname();
-  const areImages = useMemo(() => gathrPostData.mediaUrls.map((mediaUrl) => mediaUrl.includes("image_")), [gathrPostData]);
   
   useEffect(() => {
-    Promise.all(gathrPostData.mediaUrls.map(async (mediaUrl) => {
-      if (mediaUrl.includes("image_")) {
-        return await Image.loadAsync(mediaUrl);
+    Promise.all(gathrPostData.mediaUrls.map(async (item) => {
+      if (item.type === "image") {
+        return await Image.loadAsync(item.url);
       }
       return null;
     })).then((imgSources) => { imgSourcesRef.current = imgSources; });
@@ -163,7 +163,7 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, pro
 
   return (
     <View className="mb-12">
-      <View className="mx-2 overflow-hidden">
+      <View className="mx-2 overflow-hidden z-10 relative">
         <Pressable onPress={() => {
           if (zoomIdx !== null || imgSourcesRef.current.length === 0) return;
           if (carouselIdx === undefined) return;
@@ -171,7 +171,7 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, pro
           carouselContainerRef.current?.measure((_, __, ___, height, pageX, pageY) => {
             let imgTopOffset = 0
             if (imgSourcesRef.current.length > 0) {
-              const [_, aspectRatio] = aspectRatioFromGathrUrl(gathrPostData.mediaUrls[carouselIdx]);
+              const [_, aspectRatio] = aspectRatioFromMediaItem(gathrPostData.mediaUrls[carouselIdx]);
               const imgActualHeight = feedMediaWidth * aspectRatio.actual * aspectRatio.scale;
               imgTopOffset = (height - imgActualHeight) / 2;
             }
@@ -185,13 +185,23 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, pro
           });
         }}>
           <View
-            className="rounded-md overflow-hidden"
+            className={`${isDescriptionShown ? "rounded-t-md" : "rounded-md"} overflow-hidden`}
             onLayout={() => {}}
             ref={carouselContainerRef}
           >{/* https://github.com/facebook/react-native/issues/29712 */}
-            <Carousel carouselIdx={carouselIdx} setCarouselIdx={setCarouselIdx}>
-              {gathrPostData.mediaUrls.map((url, idx) => (
-                <FeedImageOrVideo isInView={idx === carouselIdx} key={idx} mediaUrl={url} width={feedMediaWidth} />
+            <Carousel
+              carouselIdx={carouselIdx}
+              setCarouselIdx={setCarouselIdx}
+              itemContainerStyle={{justifyContent: "center", backgroundColor: colors.appBackground2 + "80"}}
+            >
+              {gathrPostData.mediaUrls.map((item, idx_) => (
+                <FeedImageOrVideo
+                  key={idx_}
+                  feedIdx={idx}
+                  isInCarouselView={idx_ === carouselIdx}
+                  mediaItem={item}
+                  width={feedMediaWidth}
+                />
               ))}
             </Carousel>
           </View>
@@ -268,11 +278,11 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, pro
           }
         </View>
         {carouselSelectionIndication.length > 1 &&
-          <View className="absolute bottom-0 justify-center items-center w-full h-14">
+          <View pointerEvents="none" className="absolute bottom-0 justify-center items-center w-full h-14">
             <View className="gap-[2] flex-row items-center flex-wrap" style={{maxWidth: 110}}>
-              {carouselSelectionIndication.map((isSelected, idx) =>
+              {carouselSelectionIndication.map((isSelected, idx_) =>
                 <MaterialIcons
-                  key={idx}
+                  key={idx_}
                   color={colors.appPrimary}
                   name={isSelected ? "radio-button-checked" : "radio-button-unchecked"}
                   size={isSelected ? 10 : 8}
@@ -283,7 +293,7 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, pro
         }
       </View>
       {isDescriptionShown &&
-        <View className="bg-appBackground2 rounded-md mx-2 relative pt-2 -mt-2 z-[-1]">
+        <View className="bg-appBackground2 rounded-b-md mx-2 relative pt-2">
           <Text className="text-appSecondary mx-2 mt-4">{formatDateLocal(gathrPostData.startDate)}</Text>
           {/* <View className="flex-row mb-2 mx-2 items-end">
             <Icon
@@ -302,16 +312,16 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, pro
           {gathrPostData.tags.length > 0 &&
             <View className="flex-row flex-wrap mx-2 mb-4">
               {
-                gathrPostData.tags.map((tag, idx) =>
+                gathrPostData.tags.map((tag, idx_) =>
                   <TouchableOpacity
-                    key={idx}
+                    key={idx_}
                     className="rounded-full bg-appForeground/70 p-1 m-[2]"
                     onPress={() => {
                       router.push({
                         pathname: `/${pathname.split("/")[1]}/orgPage`,
                         params: {
                           filterType: "_interest",
-                          filterKey: gathrPostData.tags[idx],
+                          filterKey: gathrPostData.tags[idx_],
                           shortName: profileCache.shortName,
                           description: profileCache.bio,
                           pfpUrl: encodeURI(profileCache.profilePicUrl),

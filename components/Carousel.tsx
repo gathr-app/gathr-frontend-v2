@@ -1,13 +1,15 @@
+import { GlobalData } from "@/utils/globalData";
 import React, { useImperativeHandle } from "react";
-import { useWindowDimensions } from "react-native";
+import { StyleProp, useWindowDimensions, ViewStyle } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
-import Animated, { useSharedValue, useAnimatedStyle, withTiming, Easing, runOnJS } from "react-native-reanimated";
+import Animated, { useSharedValue, useAnimatedStyle, withTiming, Easing, runOnJS, AnimatedStyle } from "react-native-reanimated";
 
 interface CarouselProps {
   children: React.ReactNode;
   carouselIdx: number;
   setCarouselIdx: React.Dispatch<React.SetStateAction<number>>;
   autoGap?: boolean;
+  itemContainerStyle?: StyleProp<AnimatedStyle<StyleProp<ViewStyle>>>
 }
 
 export interface CarouselRef {
@@ -15,7 +17,7 @@ export interface CarouselRef {
 }
 
 const Carousel: React.ForwardRefRenderFunction<CarouselRef, CarouselProps> = (
-  { children, carouselIdx, setCarouselIdx, autoGap = true },
+  { children, carouselIdx, setCarouselIdx, autoGap = true, itemContainerStyle = {} },
   ref
 ) => {
   const translateX = useSharedValue(0);
@@ -43,6 +45,7 @@ const Carousel: React.ForwardRefRenderFunction<CarouselRef, CarouselProps> = (
   }));
 
   const gesture = Gesture.Pan()
+    .blocksExternalGesture(GlobalData.nativeScrollGesture)
     .onBegin((evt) => {
       isInitiallyHorizontal.value = "unknown";
       initialTouchLocation.value = { x: evt.x, y: evt.y };
@@ -103,7 +106,7 @@ const Carousel: React.ForwardRefRenderFunction<CarouselRef, CarouselProps> = (
     <GestureDetector gesture={gesture}>
       <Animated.View className={`flex-row ${autoGap ? "gap-4" : ""}`} style={animatedStyle}>
         {React.Children.map(children, (child, index) => (
-          <Animated.View className="justify-center bg-appBackground2" key={index}>
+          <Animated.View key={index} style={itemContainerStyle}>
             {child}
           </Animated.View>
         ))}

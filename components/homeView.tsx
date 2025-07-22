@@ -1,4 +1,4 @@
-import { FlatList, View, Text, RefreshControl, Animated, useWindowDimensions, Pressable, TouchableOpacity, LayoutAnimation, Alert, Linking, DeviceEventEmitter } from "react-native";
+import { FlatList, View, Text, RefreshControl, Animated, useWindowDimensions, Pressable, TouchableOpacity, LayoutAnimation, Alert, Linking } from "react-native";
 import React, { useEffect, useRef, useState } from "react";
 import { Easing } from "react-native-reanimated";
 import { ResumableZoom } from "react-native-zoom-toolkit"
@@ -18,7 +18,9 @@ import { appConstants } from "@/utils/constants";
 import { ProfileCache } from "@/utils/cache";
 import { joinLeaveOrg } from "@/utils/api/user";
 import { useIsFocused } from "@react-navigation/native";
-import { requestReviewWithKey } from "@/utils/helpers";
+import { EventEmitHandler, requestReviewWithKey } from "@/utils/helpers";
+import { GlobalData } from "@/utils/globalData";
+import { Gesture, GestureDetector } from "react-native-gesture-handler";
 
 const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
@@ -197,7 +199,7 @@ const HomeView: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHo
   }, [isFocused]);
 
   useEffect(() => { // clicking home button should reset feed filter
-    const subscription = DeviceEventEmitter.addListener("homeTabPressed", () => {
+    const unsub = EventEmitHandler.on("homeTabPressed", () => {
       if (filterTypeState === "All") {
         flatListRef.current?.scrollToOffset({ offset: 0, animated: true });
         return;
@@ -207,7 +209,7 @@ const HomeView: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHo
       postLoader.reset({ filterType: "All", filterKey: "" });
       loadPosts();
     });
-    return () => subscription?.remove();
+    return unsub;
   }, [filterTypeState]);
 
   return (
@@ -348,7 +350,8 @@ const HomeView: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHo
         }
       </FixedSafeAreaView>
       <View className="relative flex-1">
-        <FlatList
+        <GestureDetector gesture={GlobalData.nativeScrollGesture}>
+          <FlatList
           ref={flatListRef}
           style={{ paddingTop: orgDescriptionHeight + 16 }} // if in "_org" filter, need extra padding at top since description is absolutely positioned
           contentContainerStyle={{ paddingBottom: orgDescriptionHeight }}
@@ -398,7 +401,17 @@ const HomeView: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHo
             });
             setIsOrgDescriptionHidden(filterTypeState === "_org" && y > orgDescriptionHeight);
           }}
+          onViewableItemsChanged={(info) => {
+            const feedIndicesInView = info.viewableItems.map((item) => item.index).filter((idx) => idx !== null);
+            if (feedIndicesInView.length === 0) return;
+            const minVidIndex = Math.min(...feedIndicesInView);
+            EventEmitHandler.emit("feedItemViewChange", minVidIndex);
+          }}
+          viewabilityConfig={{
+            itemVisiblePercentThreshold: 100
+          }}
         />
+        </GestureDetector>
         {/* Org description */}
         {filterTypeState === "_org" &&
           <View

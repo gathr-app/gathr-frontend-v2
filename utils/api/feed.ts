@@ -1,7 +1,7 @@
 import { FirebaseFirestoreTypes, getFirestore } from "@react-native-firebase/firestore";
 import { ProfileCache, RsvpCache } from "../cache";
 import { rsvpStatusFromRsvpItem, formatMonthYearLocal, getUniversityDomain, handleError } from "../helpers";
-import { RsvpItem, RsvpStatus, BasePostExternalProps, FeedFilter, FeedFilterChoice, GathrPostData } from "../interfaces";
+import { RsvpItem, RsvpStatus, BasePostExternalProps, FeedFilter, FeedFilterChoice, GathrPostData, MediaUrlItem } from "../interfaces";
 import { getFunctions, httpsCallable } from "@react-native-firebase/functions";
 import { router } from "expo-router";
 import { FirebaseStorageTypes, getStorage } from "@react-native-firebase/storage";
@@ -321,12 +321,26 @@ export class UpcomingEventPostLoader {
   };
 };
 
-export const createOrUpdatePost = async (method: "create" | "update", mediaId: string, title: string, description: string | null, mediaFileNames: { name: string, width: number, height: number }[], startDate: number, endDate: number, location: string, tags: string[], permalink: string, updateMessage: string): Promise<{ docId: string, mediaUrls: string[] } | null> => {
+export const createOrUpdatePost = async (
+    method: "create" | "update",
+    mediaId: string,
+    title: string,
+    description: string | null,
+    mediaFileNames: { name: string, width: number, height: number }[],
+    startDate: number,
+    endDate: number,
+    location: string,
+    tags: string[],
+    permalink: string,
+    updateMessage: string,
+    eventUpdateType: "none" | "time" | "location" | "subtle"
+  ): Promise<{ docId: string, mediaUrls: MediaUrlItem[] } | null> => {
   const functions = getFunctions();
   const createUpdatePostFunc = httpsCallable(functions, `${method}Post`);
   try {
-    const res = await createUpdatePostFunc({ mediaId, title, description, mediaFileNames, startDate, endDate, location, tags, permalink, updateMessage });
-    return res.data as { docId: string, mediaUrls: string[] };
+    console.log(mediaFileNames)
+    const res = await createUpdatePostFunc({ mediaId, title, description, mediaFileNames, startDate, endDate, location, tags, permalink, updateMessage, eventUpdateType });
+    return res.data as { docId: string, mediaUrls: MediaUrlItem[] };
   } catch (error) {
     handleError(error);
     return null;

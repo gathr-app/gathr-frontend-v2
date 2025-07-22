@@ -15,7 +15,6 @@ const SemesterSummaryItem: React.FC<{ postData: { gathrPostData: GathrPostData, 
 
   const [points, setPoints] = useState(postData.rsvpItem.points);
   const [isSaveButtonDisabled, setIsSaveButtonDisabled] = useState(false);
-  const [thumbUrl, setThumbUrl] = useState(postData.gathrPostData.mediaUrls[0])
 
   const router = useRouter();
   const isFocused = useIsFocused();
@@ -23,14 +22,6 @@ const SemesterSummaryItem: React.FC<{ postData: { gathrPostData: GathrPostData, 
     if (!isFocused) return;
     GlobalData.gathrSummaryPostData = null;
   }, [isFocused]);
-
-  useEffect(() => {
-    if (thumbUrl.includes("video_")) {
-      VideoCreatorThumbnailCache.getThumbnail(thumbUrl).then((thumb) => {
-        setThumbUrl(thumb.uri);
-      });
-    }
-  });
 
   const handler = FormResponseHandler.getHandlerFromRsvpCache(postData.rsvpItem);
 
@@ -47,7 +38,7 @@ const SemesterSummaryItem: React.FC<{ postData: { gathrPostData: GathrPostData, 
     }}>
       <Image
         className="rounded mr-2"
-        source={thumbUrl}
+        source={postData.gathrPostData.mediaUrls[0].thumbUrl}
         style={{width: 120, height: 120}}
       />
       <View className="flex-1">

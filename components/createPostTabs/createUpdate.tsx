@@ -7,7 +7,7 @@ import PossiblyDisabledButton from "../buttons/PossiblyDisabledButton";
 import { TagsPill } from "@/components/interestsPill";
 import { appConstants, tags } from "@/utils/constants";
 import { useRouter } from "expo-router";
-import { MediaUploadItem } from "@/utils/interfaces";
+import { MediaUploadItem, MediaUrlItem } from "@/utils/interfaces";
 import { useGlobalContext } from "@/app/_layout";
 import { GlobalData } from "@/utils/globalData";
 import { RsvpCache } from "@/utils/cache";
@@ -15,7 +15,7 @@ import { createOrUpdatePost } from "@/utils/api/feed";
 import * as Haptics from "expo-haptics";
 import * as Crypto from "expo-crypto";
 import * as ImagePicker from "expo-image-picker";
-import { handleError } from "@/utils/helpers";
+import { askAndRedirectIfDeclined, handleError } from "@/utils/helpers";
 import { FileUploadManager, propagatePostUpdate } from "@/utils/api/org";
 import { BottomSheetSelectorProps, SelectionItem, useBottomSheetHelper } from "@/components/bottomSheet";
 import ProgressRing from "../progressRing";
@@ -209,27 +209,22 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean, setIsPreviewingM
 
   const postData = GlobalData.postData!;
   const { igPostData, gathrPostData } = postData;
-  let mediaId: string, caption: string | null, mediaUrls: string[] | null, permalink: string, igMediaTypes: ("CAROUSEL_ALBUM" | "IMAGE" | "VIDEO")[] | null;
-  if (igPostData === null) {
-    if (gathrPostData === null) {
-      mediaId = `manual_${Crypto.randomUUID()}`;
-      caption = null;
-      mediaUrls = null;
-      permalink = "manual";
-      igMediaTypes = null;
-    } else {
-      mediaId = gathrPostData.mediaId;
-      caption = gathrPostData.description;
-      mediaUrls = gathrPostData.mediaUrls;
-      permalink = gathrPostData.permalink;
-      igMediaTypes = null;
-    }
-  } else {
+  let mediaId: string, caption: string | null, mediaUrls: MediaUrlItem[] | null, permalink: string;
+  if (gathrPostData !== null) {
+    mediaId = gathrPostData.mediaId;
+    caption = gathrPostData.description;
+    mediaUrls = gathrPostData.mediaUrls;
+    permalink = gathrPostData.permalink;
+  } else if (igPostData !== null) {
     mediaId = `instagram_${igPostData.igMediaId}`;
     caption = igPostData.igCaption;
     mediaUrls = igPostData.igMediaUrls;
     permalink = igPostData.igPermalink;
-    igMediaTypes = igPostData.igMediaTypes;
+  } else {
+    mediaId = `manual_${Crypto.randomUUID()}`;
+    caption = null;
+    mediaUrls = null;
+    permalink = "manual";
   }
   const isCreating = gathrPostData === null;
 
@@ -240,7 +235,7 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean, setIsPreviewingM
   const [imgPreviewIdx, setImgPreviewIdx] = useState<number | null>(null);
   const [selectedMedia, setSelectedMedia] = useState<MediaUploadItem[]>([]);
   const isMediaUploadingOrIdle = useMemo(() => selectedMedia.some((item) => item.uploadStatus === "uploading" || item.uploadStatus === "idle"), [selectedMedia]);
-  const [fileUploadResult, setFileUploadResult] = useState<{ ready: boolean, fileNames: { name: string, width: number, height: number }[] }>({ ready: false, fileNames: [] });
+  const [fileUploadReady, setFileUploadReady] = useState(false);
   const [eventTitle, setEventTitle] = useState(gathrPostData?.title ?? "");
   const [location, setLocation] = useState(gathrPostData?.location ?? "");
   const [description, setDescription] = useState(caption ?? "");
@@ -267,7 +262,7 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean, setIsPreviewingM
   const previewBackgroundAnimatedStyle = useAnimatedStyle(() => ({
     opacity: previewImgOpacity.value,
   }));
-  const openImgPreview = (idx: number) => {
+  const openImgPreview = useCallback((idx: number) => {
     setIsPreviewingMedia(true);
     setImgPreviewIdx(idx);
     previewImgScale.value = withTiming(1, { 
@@ -277,7 +272,7 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean, setIsPreviewingM
     previewImgOpacity.value = withTiming(1, { 
       duration: 150,
     });
-  };
+  }, []);
   const closeImgPreview = () => {
     previewImgScale.value = withTiming(0.5, { 
       duration: 120,
@@ -287,16 +282,10 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean, setIsPreviewingM
       duration: 120,
       easing: Easing.in(Easing.cubic)
     }, () => {
-      // runOnJS(() => {
-      //   setImgPreviewIdx(null);
-      //   setIsPreviewingMedia(false);
-      // });
       runOnJS(setImgPreviewIdx)(null);
       runOnJS(setIsPreviewingMedia)(false);
     });
   };
-
-
 
   useEffect(() => {
     const minEndDate = new Date(startDate.getTime() + 15 * 60 * 1000);
@@ -315,12 +304,13 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean, setIsPreviewingM
 
   useEffect(() => {
     if (mediaUrls) {
-      FileUploadManager.presetMediaItems(mediaUrls, igMediaTypes, !isCreating).then(() => {
-        setSelectedMedia(FileUploadManager.selectedMedia);
-        if (isCreating) {
-          uploadSelectedFiles();
-        }
-      });
+      FileUploadManager.presetMediaItems(mediaUrls, !isCreating);
+      setSelectedMedia(FileUploadManager.selectedMedia);
+      if (isCreating) {
+        uploadSelectedFiles();
+      } else {
+        setFileUploadReady(true);
+      }
     }
   }, []);
 
@@ -330,34 +320,46 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean, setIsPreviewingM
     }
   };
 
-  const uploadSelectedFiles = async () => {
+  const uploadSelectedFiles = useCallback(async () => {
+    setFileUploadReady(false);
     await FileUploadManager.startUploadMediaJob(orgId, {
       onEachUpdate: () => { setSelectedMedia([...FileUploadManager.selectedMedia]); }
     });
-    if (FileUploadManager.uploadResult.ready) {
+    if (FileUploadManager.isUploadReady()) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      setFileUploadReady(true);
     }
-    setFileUploadResult(FileUploadManager.uploadResult);
-  };
+  }, []);
+
+  const _ = !isCreating && (
+    eventTitle === gathrPostData.title &&
+    startDate.getTime() === gathrPostData.startDate &&
+    endDate.getTime() === gathrPostData.endDate &&
+    location === gathrPostData.location
+  );
+  const eventUpdateType = (
+    isCreating ? "none" :
+    (startDate.getTime() !== gathrPostData.startDate || endDate.getTime() !== gathrPostData.endDate) ? "time" :
+    location !== gathrPostData.location ? "location" : "subtle"
+  );
   
   return (
     <>
       <ScrollView showsVerticalScrollIndicator={false}>
         <View className="p-4 flex-row relative">
-          {igPostData === null ?
+          {igPostData === null && (gathrPostData === null || gathrPostData?.mediaId.slice(0, 7) === "manual_") ?
             <TouchableOpacity disabled={isMediaUploadingOrIdle} style={{ width: MEDIA_ITEM_SIZE, height: MEDIA_ITEM_SIZE }} onPress={() => {
               const runAsync = async () => {
                 Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                 const permissions = await ImagePicker.requestMediaLibraryPermissionsAsync();
                 if (!permissions.granted) {
-                  // todo
+                  await askAndRedirectIfDeclined("Gathr needs access to your Media Library in order to add photos and videos. Please grant access in Settings.")
                   return;
                 }
                 const pickerResult = await ImagePicker.launchImageLibraryAsync({
                   allowsMultipleSelection: true,
                   quality: 0,
                   mediaTypes: ["images", "videos"],
-                  videoMaxDuration: appConstants.VIDEO_UPLOAD_MAX_SECONDS,
                   videoQuality: ImagePicker.UIImagePickerControllerQualityType.Low,
                 });
                 const assets = pickerResult.assets;
@@ -404,9 +406,7 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean, setIsPreviewingM
             setMediaItems={setSelectedMedia}
             showBottomSheetSelector={showBottomSheetSelector}
             uploadSelectedFiles={uploadSelectedFiles}
-            onPreviewSelect={(idx) => {
-              openImgPreview(idx);
-            }}
+            onPreviewSelect={openImgPreview}
           />
           <LinearGradient
             colors={[colors.appBackground + "00", colors.appBackground]}
@@ -502,14 +502,7 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean, setIsPreviewingM
       <View className="w-full">
         <PossiblyDisabledButton
           isDanger={false}
-          disabled={isPostButtonDisabled || navigationDismissDisabled || !fileUploadResult.ready || (
-            !isCreating && (
-              eventTitle === gathrPostData.title &&
-              startDate.getTime() === gathrPostData.startDate &&
-              endDate.getTime() === gathrPostData.endDate &&
-              location === gathrPostData.location
-            )
-          )}
+          disabled={isPostButtonDisabled || navigationDismissDisabled || (isCreating && !fileUploadReady)}
           text={isCreating ? "Post" : "Update"}
           action={async () => {
             Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
@@ -529,10 +522,9 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean, setIsPreviewingM
               return;
             }
             setNavigationDismissDisabled(true);
-            await new Promise((resolve) => setTimeout(resolve, 2000));
-            const createUpdateResult = await createOrUpdatePost(isCreating ? "create" : "update", mediaId, eventTitle, description === "" ? null : description, fileUploadResult.fileNames, startDate.getTime(), endDate.getTime(), location, selectedTags, permalink, updateMessage);
+            const createUpdateResult = await createOrUpdatePost(isCreating ? "create" : "update", mediaId, eventTitle, description === "" ? null : description, FileUploadManager.getUploadFileNames(), startDate.getTime(), endDate.getTime(), location, selectedTags, permalink, updateMessage, eventUpdateType);
             if (createUpdateResult === null) return;
-            propagatePostUpdate("create", "mediaId", mediaId, {
+            propagatePostUpdate(isCreating ? "create" : "update", "mediaId", mediaId, {
               gathrPostData: {
                 orgId: orgId,
                 mediaId: mediaId,
@@ -566,7 +558,7 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean, setIsPreviewingM
               mediaUrl={selectedMedia[imgPreviewIdx].uri}
               imgWidth={selectedMedia[imgPreviewIdx].width}
               imgHeight={selectedMedia[imgPreviewIdx].height}
-              isImage={selectedMedia[imgPreviewIdx].uri === selectedMedia[imgPreviewIdx].renderUri}
+              isImage={selectedMedia[imgPreviewIdx].type === "image"}
               onDismiss={() => {
                 closeImgPreview();
               }}

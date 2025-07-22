@@ -1,11 +1,11 @@
 import React, { useEffect } from "react";
 import { Tabs, usePathname } from "expo-router";
 import * as Haptics from "expo-haptics";
-import { Platform, DeviceEventEmitter } from "react-native";
+import { Platform } from "react-native";
 
 import { TabIcon } from "@/components/tabs";
 import { useGlobalContext } from "../_layout";
-import { requestAllPermissionsAskRedirectIfDeclined, showTutorialMessage } from "@/utils/helpers";
+import { EventEmitHandler, requestAllBasePermissionsAskRedirectIfDeclined, showTutorialMessage } from "@/utils/helpers";
 import { IgPostLoader } from "@/utils/api/instagram";
 import { UpcomingEventPostLoader } from "@/utils/api/feed";
 import { CreatedPostLoader, JoinedOrgLoader } from "@/utils/api/org";
@@ -42,7 +42,7 @@ const TabLayout = () => {
   }, []);
 
   useEffect(() => {
-    requestAllPermissionsAskRedirectIfDeclined().then(() => {
+    requestAllBasePermissionsAskRedirectIfDeclined().then(() => {
       if (pathname.startsWith("/home")) {
         showTutorialMessage("firstHomeLoad", "You can browse upcoming events on this page. Use the Calendar Button on each event to receive updates about it!", "Welcome to Gathr!");
       }
@@ -92,7 +92,7 @@ const TabLayout = () => {
                   e.preventDefault();
                 } else if (tab === "home" && pathname === "/home") {
                   e.preventDefault();
-                  DeviceEventEmitter.emit("homeTabPressed");
+                  EventEmitHandler.emit("homeTabPressed");
                 }
               }
             }}

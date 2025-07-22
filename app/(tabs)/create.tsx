@@ -66,7 +66,7 @@ const Create = () => {
   if ((user.igUserId === null || user.igToken === null) && !isLicensed) { // if no ig details and not licensed, then force ig connection
     return (
       <>
-        <BasicHeader headerName="Create Post" />
+        <BasicHeader headerName="Create Event" />
         <View className="my-auto" />
         <View className="w-screen">
           <TouchableOpacity
