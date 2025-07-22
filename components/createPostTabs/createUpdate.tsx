@@ -152,9 +152,10 @@ const HorizontalImageSelector: React.FC<{
     )
   }, [mediaItems]);
 
+  const sortedData = FileUploadManager.getMediaItemsAfterSorting().map((item) => ({ ...item, id: item._uuid }))
   return (
     <Sortable
-      data={FileUploadManager.getMediaItemsAfterSorting().map((item) => ({ ...item, id: item._uuid }))}
+      data={sortedData}
       renderItem={renderItem}
       direction={SortableDirection.Horizontal}
       itemWidth={MEDIA_ITEM_SIZE}
@@ -163,6 +164,8 @@ const HorizontalImageSelector: React.FC<{
     />
   )
 }
+
+const MemoizedHorizontalImageSelector = React.memo(HorizontalImageSelector);
 
 const DateTimePickerView: React.FC<{
   value: Date,
@@ -295,14 +298,6 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean, setIsPreviewingM
   }, [startDate, endDate]);
 
   useEffect(() => {
-    if (isFocused) {
-      FileUploadManager.reset();
-    } else {
-      FileUploadManager.terminateAllUploads();
-    }
-  }, [isFocused]);
-
-  useEffect(() => {
     if (mediaUrls) {
       FileUploadManager.presetMediaItems(mediaUrls, !isCreating);
       setSelectedMedia(FileUploadManager.selectedMedia);
@@ -311,6 +306,9 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean, setIsPreviewingM
       } else {
         setFileUploadReady(true);
       }
+    } else {
+      FileUploadManager.reset();
+      setSelectedMedia([]);
     }
   }, []);
 
@@ -401,7 +399,7 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean, setIsPreviewingM
             </TouchableOpacity> :
             <View style={{ width: 0, height: MEDIA_ITEM_SIZE }} />
           }
-          <HorizontalImageSelector
+          <MemoizedHorizontalImageSelector
             mediaItems={selectedMedia}
             setMediaItems={setSelectedMedia}
             showBottomSheetSelector={showBottomSheetSelector}
