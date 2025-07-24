@@ -333,12 +333,11 @@ export const createOrUpdatePost = async (
     tags: string[],
     permalink: string,
     updateMessage: string,
-    eventUpdateType: "none" | "time" | "location" | "subtle"
   ): Promise<{ docId: string, mediaUrls: MediaUrlItem[] } | null> => {
   const functions = getFunctions();
   const createUpdatePostFunc = httpsCallable(functions, `${method}Post`);
   try {
-    const res = await createUpdatePostFunc({ mediaId, title, description, mediaFileNames, startDate, endDate, location, tags, permalink, updateMessage, eventUpdateType });
+    const res = await createUpdatePostFunc({ mediaId, title, description, mediaFileNames, startDate, endDate, location, tags, permalink, updateMessage });
     return res.data as { docId: string, mediaUrls: MediaUrlItem[] };
   } catch (error) {
     handleError(error);
@@ -356,4 +355,16 @@ export const deletePost = async (mediaId: string, updateMessage: string): Promis
     handleError(error);
     return false;
   }
-}
+};
+
+export const sendGenericPushMessage = async (docId: string, message: string) => {
+  const functions = getFunctions();
+  const sendGenericPushMessageFunc = httpsCallable(functions, "sendGenericPushMessage");
+  try {
+    await sendGenericPushMessageFunc({ docId, message }) as { data: string };
+    return true;
+  } catch (error) {
+    handleError(error);
+    return false;
+  }
+};

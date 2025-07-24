@@ -36,7 +36,7 @@ const DeletePost: React.FC<{ textInputsDisabled: boolean }> = ({ textInputsDisab
 
   return (
     <>
-      <View className="px-4 mb-3 flex-1 mt-4">
+      <View className="px-4 mb-3 mt-4">
         <Text className="text-appPrimary text-lg mb-1">Cancelation Reason:</Text>
         <TextInput
           multiline
@@ -49,6 +49,7 @@ const DeletePost: React.FC<{ textInputsDisabled: boolean }> = ({ textInputsDisab
           editable={!textInputsDisabled}
         />
       </View>
+      <Text className="text-appSecondary/70 italic text-sm mx-4 mb-auto">All users who RSVP'd or follow your organization will be notified.</Text>
       <View className="w-full">
         <PossiblyDisabledButton
           isDanger={true}

@@ -14,7 +14,7 @@ import CreatorPostPreview from "@/components/creatorPost";
 import { Spinner } from "@/components/progress";
 import { IgPostLoader } from "@/utils/api/instagram";
 import { MemberListCache, ProfileCache } from "@/utils/cache";
-import { backgroundToActiveOrUnknown, showTutorialMessage } from "@/utils/helpers";
+import { backgroundToActiveOrUnknown, showAlert, showTutorialMessage } from "@/utils/helpers";
 import { IgGathrPostData } from "@/utils/interfaces";
 import { CreatedPostLoader, FormResponseHandler } from "@/utils/api/org";
 import FloatingButtonSet, { FloatingButtonSetRef } from "@/components/floatingActionButtons";
@@ -60,6 +60,7 @@ const CreateTab: React.FC<{ igLoginLoading: boolean, setIgLoginLoading: React.Di
         setTimeout(() => {
           showTutorialMessage("firstPostCreate", "You can click on the event again to update, cancel, or view RSVP data.");
         }, 2000);
+        showAlert(`Post successfully ${GlobalData.writePostFlag}d!`);
       }
       GlobalData.writePostFlag = null;
     } else if (GlobalData.notifPressCode !== null) { // else if opening from notification create post

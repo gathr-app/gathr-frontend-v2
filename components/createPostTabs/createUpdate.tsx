@@ -11,11 +11,11 @@ import { MediaUploadItem, MediaUrlItem } from "@/utils/interfaces";
 import { useGlobalContext } from "@/app/_layout";
 import { GlobalData } from "@/utils/globalData";
 import { RsvpCache } from "@/utils/cache";
-import { createOrUpdatePost } from "@/utils/api/feed";
+import { createOrUpdatePost, sendGenericPushMessage } from "@/utils/api/feed";
 import * as Haptics from "expo-haptics";
 import * as Crypto from "expo-crypto";
 import * as ImagePicker from "expo-image-picker";
-import { askAndRedirectIfDeclined, handleError } from "@/utils/helpers";
+import { askAndRedirectIfDeclined, EventEmitHandler, handleError, showAlert } from "@/utils/helpers";
 import { FileUploadManager, propagatePostUpdate } from "@/utils/api/org";
 import { BottomSheetSelectorProps, SelectionItem, useBottomSheetHelper } from "@/components/bottomSheet";
 import ProgressRing from "../progressRing";
@@ -34,6 +34,7 @@ import Animated, {
   Easing,
   runOnJS
 } from "react-native-reanimated";
+import SegmentedControl from "@react-native-segmented-control/segmented-control";
 
 const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
@@ -94,9 +95,9 @@ const HorizontalImageSelector: React.FC<{
         gap={gap}
         paddingHorizontal={paddingHorizontal}
         onMove={(_, from, to) => {
-          //Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
           const [movedUuid] = FileUploadManager._uuidOrder.splice(from, 1);
           FileUploadManager._uuidOrder.splice(to, 0, movedUuid);
+          EventEmitHandler.emit("createPostReorder");
         }}
       >
         <TouchableOpacity onPress={() => {
@@ -112,14 +113,15 @@ const HorizontalImageSelector: React.FC<{
             if (sheetSelection === null) { return; }
             if (sheetSelection === "Retry Uploads") {
               await uploadSelectedFiles();
+              setMediaItems([...FileUploadManager.selectedMedia]);
             } else if (sheetSelection === "Remove") {
               const idx = FileUploadManager.selectedMedia.findIndex((item_) => item_._uuid === item._uuid);
               FileUploadManager.removeMediaItem(idx);
+              setMediaItems([...FileUploadManager.selectedMedia]);
             } else if (sheetSelection === "Preview") {
               const idx = FileUploadManager.selectedMedia.findIndex((item_) => item_._uuid === item._uuid);
               onPreviewSelect(idx);
             }
-            setMediaItems([...FileUploadManager.selectedMedia]);
           };
           runAsync();
         }}>
@@ -129,9 +131,10 @@ const HorizontalImageSelector: React.FC<{
               uri: item.renderUri,
             }}
             style={{ width: MEDIA_ITEM_SIZE, height: MEDIA_ITEM_SIZE }}
-            cachePolicy="memory"
+            transition={200}
           />
-          {item.uploadStatus === "uploading" &&
+          {
+            item.uploadStatus === "uploading" &&
             <View className="absolute" style={{ width: MEDIA_ITEM_SIZE, height: MEDIA_ITEM_SIZE }}>
               <ProgressRing progress={item.uploadPercentage} />
             </View>
@@ -152,7 +155,7 @@ const HorizontalImageSelector: React.FC<{
     )
   }, [mediaItems]);
 
-  const sortedData = FileUploadManager.getMediaItemsAfterSorting().map((item) => ({ ...item, id: item._uuid }))
+  const sortedData = FileUploadManager.getMediaItemsAfterSorting().map((item) => ({ ...item, id: item._uuid }));
   return (
     <Sortable
       data={sortedData}
@@ -243,6 +246,7 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean, setIsPreviewingM
   const [location, setLocation] = useState(gathrPostData?.location ?? "");
   const [description, setDescription] = useState(caption ?? "");
   const [updateMessage, setUpdateMessage] = useState("");
+  const [genericPushMessage, setGenericPushMessage] = useState("");
   const [startDate, setStartDate] = useState(gathrPostData?.startDate ? new Date(gathrPostData.startDate) : new Date());
   const [endDate, setEndDate] = useState(gathrPostData?.endDate ? new Date(gathrPostData.endDate) : new Date());
   const [tagSelectionState, setTagSelectionState] = useState<boolean[]>(() => {
@@ -252,9 +256,9 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean, setIsPreviewingM
     }
     return Array(tags.length).fill(false);
   });
-  const isPostButtonDisabled = useMemo(() => eventTitle.trim().length === 0 || location.trim().length === 0, [eventTitle, location]);
+  const [postDetailsChanged, setPostDetailsChanged] = useState(false);
+  const [segmentedControlIdx, setSegmentedControlIdx] = useState(0);
   const { showBottomSheetSelector, BottomSheetComponent } = useBottomSheetHelper();
-  const isFocused = useIsFocused();
 
   const previewImgScale = useSharedValue(0.5);
   const previewImgOpacity = useSharedValue(0);
@@ -312,6 +316,13 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean, setIsPreviewingM
     }
   }, []);
 
+  useEffect(() => {
+    if (!isCreating) {
+      const unsub = EventEmitHandler.on("createPostReorder", () => { setPostDetailsChanged(true); });
+      return unsub;
+    }
+  }, []);
+
   const setDate = (setDateState: React.Dispatch<React.SetStateAction<Date>>, event: DateTimePickerEvent, date: Date | undefined) => {
     if (date !== undefined) {
       setDateState(date);
@@ -329,151 +340,170 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean, setIsPreviewingM
     }
   }, []);
 
-  const _ = !isCreating && (
-    eventTitle === gathrPostData.title &&
+  const isTitleOrLocationBlank = eventTitle.trim().length === 0 || location.trim().length === 0;
+  const locationTimeNotChanged = !isCreating && (
     startDate.getTime() === gathrPostData.startDate &&
     endDate.getTime() === gathrPostData.endDate &&
     location === gathrPostData.location
-  );
-  const eventUpdateType = (
-    isCreating ? "none" :
-    (startDate.getTime() !== gathrPostData.startDate || endDate.getTime() !== gathrPostData.endDate) ? "time" :
-    location !== gathrPostData.location ? "location" : "subtle"
   );
   
   return (
     <>
       <ScrollView showsVerticalScrollIndicator={false}>
-        <View className="p-4 flex-row relative">
-          {igPostData === null && (gathrPostData === null || gathrPostData?.mediaId.slice(0, 7) === "manual_") ?
-            <TouchableOpacity disabled={isMediaUploadingOrIdle} style={{ width: MEDIA_ITEM_SIZE, height: MEDIA_ITEM_SIZE }} onPress={() => {
-              const runAsync = async () => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                const permissions = await ImagePicker.requestMediaLibraryPermissionsAsync();
-                if (!permissions.granted) {
-                  await askAndRedirectIfDeclined("Gathr needs access to your Media Library in order to add photos and videos. Please grant access in Settings.")
-                  return;
-                }
-                const pickerResult = await ImagePicker.launchImageLibraryAsync({
-                  allowsMultipleSelection: true,
-                  quality: 0,
-                  mediaTypes: ["images", "videos"],
-                  videoQuality: ImagePicker.UIImagePickerControllerQualityType.Low,
-                });
-                const assets = pickerResult.assets;
-                if (assets === null || assets.length === 0) { return; }
-                for (const asset of assets) {
-                  if (asset.type === "image") {
-                    if (asset.fileSize! > appConstants.IMAGE_UPLOAD_MAX_MB * 1024 * 1024) {
-                      handleError(`Cannot upload images larger than ${appConstants.IMAGE_UPLOAD_MAX_MB} MB!`);
-                      continue;
+        {isCreating ?
+          <View className="mb-2" /> :
+          <View pointerEvents={navigationDismissDisabled ? "none" : "auto"} className="px-4 mt-2 mb-4">
+            <SegmentedControl
+              values={["Edit Post", "Update Event", "Send Message"]}
+              selectedIndex={segmentedControlIdx}
+              onChange={(e) => { setSegmentedControlIdx(e.nativeEvent.selectedSegmentIndex); }}
+            />
+          </View>
+        }
+        {(isCreating || segmentedControlIdx === 0) &&
+          <>
+            <View className="px-4 mb-4 flex-row relative">
+              {igPostData === null && (gathrPostData === null || gathrPostData?.mediaId.slice(0, 7) === "manual_") ?
+                <TouchableOpacity disabled={isMediaUploadingOrIdle} style={{ width: MEDIA_ITEM_SIZE, height: MEDIA_ITEM_SIZE }} onPress={() => {
+                  const runAsync = async () => {
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                    const permissions = await ImagePicker.requestMediaLibraryPermissionsAsync();
+                    if (!permissions.granted) {
+                      await askAndRedirectIfDeclined("Gathr needs access to your Media Library in order to add photos and videos. Please grant access in Settings.")
+                      return;
                     }
-                  } else if (asset.type === "video") {
-                    if (asset.fileSize! > appConstants.VIDEO_UPLOAD_MAX_MB * 1024 * 1024) {
-                      if (asset.uri.toLowerCase().endsWith("mov")) {
-                        handleError(`Cannot upload videos larger than ${appConstants.VIDEO_UPLOAD_MAX_MB} MB! Try converting your file to MP4.`);
-                        continue;
-                      } else {
-                        handleError(`Cannot upload videos larger than ${appConstants.VIDEO_UPLOAD_MAX_MB} MB!`);
-                        continue;
+                    const pickerResult = await ImagePicker.launchImageLibraryAsync({
+                      allowsMultipleSelection: true,
+                      quality: 0,
+                      mediaTypes: ["images", "videos"],
+                      videoQuality: ImagePicker.UIImagePickerControllerQualityType.Low,
+                    });
+                    const assets = pickerResult.assets;
+                    if (assets === null || assets.length === 0) { return; }
+                    for (const asset of assets) {
+                      if (asset.type === "image") {
+                        if (asset.fileSize! > appConstants.IMAGE_UPLOAD_MAX_MB * 1024 * 1024) {
+                          handleError(`Cannot upload images larger than ${appConstants.IMAGE_UPLOAD_MAX_MB} MB!`);
+                          continue;
+                        }
+                      } else if (asset.type === "video") {
+                        if (asset.fileSize! > appConstants.VIDEO_UPLOAD_MAX_MB * 1024 * 1024) {
+                          if (asset.uri.toLowerCase().endsWith("mov")) {
+                            handleError(`Cannot upload videos larger than ${appConstants.VIDEO_UPLOAD_MAX_MB} MB! Try converting your file to MP4.`);
+                            continue;
+                          } else {
+                            handleError(`Cannot upload videos larger than ${appConstants.VIDEO_UPLOAD_MAX_MB} MB!`);
+                            continue;
+                          }
+                        }
+                      }
+                      const isWithinLimit = await FileUploadManager.addMediaItem(asset.uri, asset.type as "image" | "video");
+                      if (!isWithinLimit) {
+                        handleError(`You can only upload up to ${FileUploadManager.MAX_MEDIA_COUNT} media items!`);
+                        break;
                       }
                     }
+                    setSelectedMedia([...FileUploadManager.selectedMedia]);
+                    await uploadSelectedFiles();
+                    setSelectedMedia([...FileUploadManager.selectedMedia]);
                   }
-                  const isWithinLimit = await FileUploadManager.addMediaItem(asset.uri, asset.type as "image" | "video");
-                  if (!isWithinLimit) {
-                    handleError(`You can only upload up to ${FileUploadManager.MAX_MEDIA_COUNT} media items!`);
-                    break;
-                  }
-                }
-                setSelectedMedia([...FileUploadManager.selectedMedia]);
-                await uploadSelectedFiles();
-                setSelectedMedia([...FileUploadManager.selectedMedia]);
+                  runAsync();
+                }} className="rounded-md bg-appForeground p-4 justify-center items-center mr-3">
+                  <MaterialIcons
+                    name="add-photo-alternate"
+                    color={colors.appPrimary}
+                    size={30}
+                  />
+                </TouchableOpacity> :
+                <View style={{ width: 0, height: MEDIA_ITEM_SIZE }} />
               }
-              runAsync();
-            }} className="rounded-md bg-appForeground p-4 justify-center items-center mr-3">
-              <MaterialIcons
-                name="add-photo-alternate"
-                color={colors.appPrimary}
-                size={30}
+              <MemoizedHorizontalImageSelector
+                mediaItems={selectedMedia}
+                setMediaItems={setSelectedMedia}
+                showBottomSheetSelector={showBottomSheetSelector}
+                uploadSelectedFiles={uploadSelectedFiles}
+                onPreviewSelect={openImgPreview}
               />
-            </TouchableOpacity> :
-            <View style={{ width: 0, height: MEDIA_ITEM_SIZE }} />
-          }
-          <MemoizedHorizontalImageSelector
-            mediaItems={selectedMedia}
-            setMediaItems={setSelectedMedia}
-            showBottomSheetSelector={showBottomSheetSelector}
-            uploadSelectedFiles={uploadSelectedFiles}
-            onPreviewSelect={openImgPreview}
-          />
-          <LinearGradient
-            colors={[colors.appBackground + "00", colors.appBackground]}
-            start={[0, 0]}
-            end={[1, 0]}
-            style={{position: "absolute", right: 0, top: 0, height: "100%", width: 32, margin: 16}}
-            pointerEvents="none"
-          />
-        </View>
+              <LinearGradient
+                colors={[colors.appBackground + "00", colors.appBackground]}
+                start={[0, 0]}
+                end={[1, 0]}
+                style={{position: "absolute", right: 0, top: 0, height: "100%", width: 32, marginRight: 16}}
+                pointerEvents="none"
+              />
+            </View>
 
-        <View className="flex-row items-center justify-between px-4 mb-4">
-          <Text className="text-appPrimary text-xl font-bold mr-3">Event Title:</Text>
-          <View className="flex-1">
-            <TextInput
-              className="bg-appBackground2 rounded text-appPrimary justify-center px-2 py-2 android:py-1"
-              placeholder="GBM #1"
-              value={eventTitle}
-              onChangeText={setEventTitle}
-              maxLength={100}
-              placeholderTextColor={colors.appSecondary}
-              editable={!textInputsDisabled}
-            />
-          </View>
-        </View>
-        
-        <View className="flex-row items-center justify-between px-4 mb-2">
-          <Text className="text-appPrimary font-semibold text-lg">Start Date:</Text>
-          <DateTimePickerView
-            value={startDate}
-            onChange={(event, date) => { setDate(setStartDate, event, date); }}
-          />
-        </View>
-        <View className="flex-row items-center justify-between px-4 mb-4">
-          <Text className="text-appPrimary font-semibold text-lg">End Date:</Text>
-          <DateTimePickerView
-            value={endDate}
-            onChange={(event, date) => { setDate(setEndDate, event, date); }}
-            minimumDate={startDate}
-          />
-        </View>
+            <View className="flex-row items-center justify-between px-4 mb-3">
+              <Text className="text-appPrimary text-xl font-bold mr-3">Event Title:</Text>
+              <View className="flex-1">
+                <TextInput
+                  className="bg-appBackground2 rounded text-appPrimary justify-center px-2 py-2 android:py-1"
+                  placeholder="GBM #1"
+                  value={eventTitle}
+                  onChangeText={(text) => {
+                    setEventTitle(text);
+                    setPostDetailsChanged(true);
+                  }}
+                  maxLength={100}
+                  placeholderTextColor={colors.appSecondary}
+                  editable={!textInputsDisabled}
+                />
+              </View>
+            </View>
 
-        <View className="flex-row items-center justify-between px-4 mb-3">
-          <Text className="text-appPrimary font-semibold text-lg mr-3">Location:</Text>
-          <View className="flex-1">
-            <TextInput
-              className="bg-appBackground2 rounded text-appPrimary justify-center px-2 py-2 android:py-1"
-              placeholder="Reitz G123"
-              value={location}
-              onChangeText={setLocation}
-              maxLength={200}
-              placeholderTextColor={colors.appSecondary}
-              editable={!textInputsDisabled}
-            />
-          </View>
-        </View>
-        {/* <View className="px-4 mb-3">
-          <Text className="text-appPrimary font-semibold text-lg mb-1">Description:</Text>
-          <TextInput
-            multiline
-            className="bg-appBackground2 rounded text-appPrimary justify-center p-2 h-24"
-            placeholder="Event postponed to tomorrow..."
-            value={description}
-            onChangeText={setDescription}
-            maxLength={2500}
-            placeholderTextColor={colors.appSecondary}
-            editable={!textInputsDisabled}
-          />
-        </View> */}
-        {gathrPostData !== null &&
+            <View className="px-4 mb-4">
+              <Text className="text-appPrimary font-semibold text-lg mb-1">Description:</Text>
+              <TextInput
+                multiline
+                className="bg-appBackground2 rounded text-appPrimary justify-center p-2 h-24"
+                placeholder="We're excited to announce our first GBM of the semester..."
+                value={description}
+                onChangeText={(text) => {
+                  setDescription(text);
+                  setPostDetailsChanged(true);
+                }}
+                maxLength={2500}
+                placeholderTextColor={colors.appSecondary}
+                editable={!textInputsDisabled}
+              />
+            </View>
+          </>
+        }
+        {(isCreating || segmentedControlIdx === 1) &&
+          <>
+            <View className="flex-row items-center justify-between px-4 mb-2">
+              <Text className="text-appPrimary font-semibold text-lg">Start Date:</Text>
+              <DateTimePickerView
+                value={startDate}
+                onChange={(event, date) => { setDate(setStartDate, event, date); }}
+              />
+            </View>
+            <View className="flex-row items-center justify-between px-4 mb-4">
+              <Text className="text-appPrimary font-semibold text-lg">End Date:</Text>
+              <DateTimePickerView
+                value={endDate}
+                onChange={(event, date) => { setDate(setEndDate, event, date); }}
+                minimumDate={startDate}
+              />
+            </View>
+
+            <View className="flex-row items-center justify-between px-4 mb-3">
+              <Text className="text-appPrimary font-semibold text-lg mr-3">Location:</Text>
+              <View className="flex-1">
+                <TextInput
+                  className="bg-appBackground2 rounded text-appPrimary justify-center px-2 py-2 android:py-1"
+                  placeholder="Reitz G123"
+                  value={location}
+                  onChangeText={setLocation}
+                  maxLength={200}
+                  placeholderTextColor={colors.appSecondary}
+                  editable={!textInputsDisabled}
+                />
+              </View>
+            </View>
+          </>
+        }
+        {!isCreating && segmentedControlIdx === 1 &&
           <View className="px-4 mb-3">
             <Text className="text-appPrimary font-semibold text-lg mb-1">Update Message:</Text>
             <TextInput
@@ -490,20 +520,57 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean, setIsPreviewingM
             />
           </View>
         }
-        <View className="px-4 flex-1 mb-2">
-          <Text className="text-appPrimary font-semibold text-lg mb-1">Interests:</Text>
-          <View className="flex-row flex-wrap">
-            {tags.map((tag, idx) => <TagsPill key={idx} idx={idx} isSelected={tagSelectionState[idx]} text={tag[0]} icon={tag[1]} setSelection={setTagSelectionState} />)}
+        {(isCreating || segmentedControlIdx === 0) &&
+          <View className="px-4 flex-1 mb-2">
+            <Text className="text-appPrimary font-semibold text-lg">Interests:</Text>
+            <View className="flex-row flex-wrap">
+              {tags.map((tag, idx) => <TagsPill key={idx} idx={idx} isSelected={tagSelectionState[idx]} text={tag[0]} icon={tag[1]} setSelection={setTagSelectionState} onPress={() => { setPostDetailsChanged(true); }} />)}
+            </View>
           </View>
-        </View>
+        }
+        {segmentedControlIdx === 2 &&
+          <View className="px-4 mb-3">
+            <Text className="text-appPrimary font-semibold text-lg mb-1">Message:</Text>
+            <TextInput
+              multiline
+              className="bg-appBackground2 rounded text-appPrimary px-2 py-2 android:py-1 h-24"
+              placeholder="Just a quick reminder! Be sure to..."
+              value={genericPushMessage}
+              onChangeText={setGenericPushMessage}
+              maxLength={1000}
+              placeholderTextColor={colors.appSecondary}
+              editable={!textInputsDisabled}
+              textAlign="left"
+              textAlignVertical="top"
+            />
+          </View>
+        }
+        {(segmentedControlIdx === 1 || segmentedControlIdx === 2) &&
+          <Text className="text-appSecondary/70 italic text-sm mx-4">All users who RSVP'd or follow your organization will be notified.</Text>
+        }
       </ScrollView>
       <View className="w-full">
         <PossiblyDisabledButton
           isDanger={false}
-          disabled={isPostButtonDisabled || navigationDismissDisabled || (isCreating && !fileUploadReady)}
-          text={isCreating ? "Post" : "Update"}
+          disabled={
+            isTitleOrLocationBlank || navigationDismissDisabled || (isCreating && !fileUploadReady) || (!isCreating && (
+              (segmentedControlIdx === 0 && !postDetailsChanged) ||
+              (segmentedControlIdx === 1 && locationTimeNotChanged) ||
+              (segmentedControlIdx === 2 && genericPushMessage.trim() === "")
+            ))
+          }
+          text={
+            isCreating ? "Post" :
+            segmentedControlIdx === 0 ? "Save" :
+            segmentedControlIdx === 1 ? "Update Event" : "Send Message"
+          }
           action={async () => {
             Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
+            if (segmentedControlIdx === 2) {
+              await sendGenericPushMessage(gathrPostData!.docId, genericPushMessage);
+              router.dismissAll();
+              return;
+            }
             if (startDate < now) {
               Alert.alert("Invalid Start Date", "Start Date cannot be in the past.",
                 [{ text: "Got It", style: "cancel" }],
@@ -520,7 +587,7 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean, setIsPreviewingM
               return;
             }
             setNavigationDismissDisabled(true);
-            const createUpdateResult = await createOrUpdatePost(isCreating ? "create" : "update", mediaId, eventTitle, description === "" ? null : description, FileUploadManager.getUploadFileNames(), startDate.getTime(), endDate.getTime(), location, selectedTags, permalink, updateMessage, eventUpdateType);
+            const createUpdateResult = await createOrUpdatePost(isCreating ? "create" : "update", mediaId, eventTitle, description === "" ? null : description, FileUploadManager.getUploadFileNames(), startDate.getTime(), endDate.getTime(), location, selectedTags, permalink, updateMessage);
             if (createUpdateResult === null) return;
             propagatePostUpdate(isCreating ? "create" : "update", "mediaId", mediaId, {
               gathrPostData: {
@@ -538,8 +605,12 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean, setIsPreviewingM
               },
               rsvpItem: await RsvpCache.fetchRsvpItem(createUpdateResult.docId, true),
             });
+            if (!isCreating && segmentedControlIdx === 0) {
+              showAlert("Post details saved!");
+            } else {
+              router.dismissAll();
+            }
             GlobalData.writePostFlag = isCreating ? "create" : "update";
-            router.dismissAll();
             setNavigationDismissDisabled(false);
           }}
         />

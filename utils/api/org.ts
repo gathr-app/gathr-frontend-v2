@@ -60,8 +60,8 @@ export const getNamesForEmails = async (emails: string[]): Promise<(string | nul
 export const sendAnalyticsMail = async (title: string, csvContent: string): Promise<boolean> => {
   try {
     const functions = getFunctions();
-    const sendMail = httpsCallable(functions, "sendMail");
-    await sendMail({
+    const sendAnalyticsMailFunc = httpsCallable(functions, "sendAnalyticsMail");
+    await sendAnalyticsMailFunc({
       mode: "attendance",
       title: title,
       csvContent: csvContent,
@@ -504,6 +504,7 @@ export class FileUploadManager {
   private static isUploading = false;
   private static indicesLeft = this.newArr();
   static _uuidOrder: string[] = [];
+  private static cancelSilently = false;
 
   private static getStorageIdx = (target?: number) => {
     if (this.indicesLeft.length === 0) throw new Error("No indices left to pop");
@@ -586,20 +587,15 @@ export class FileUploadManager {
   static removeMediaItem = (idx: number) => {
     if (idx < 0 || idx >= this.selectedMedia.length) throw new Error("Index out of bounds");
     const storageIdx = this.selectedMedia[idx].storageIdx;
+    const _uuid = this.selectedMedia[idx]._uuid;
     this.indicesLeft.push(storageIdx);
     this.selectedMedia.splice(idx, 1);
+    this._uuidOrder = this._uuidOrder.filter((u) => u !== _uuid);
   };
 
   static startUploadMediaJob = async (orgId: string, handlers: { onEachUpdate: () => void }) => {
     if (this.isUploading) return;
     this.isUploading = true;
-    this.selectedMedia.forEach((item) => {
-      if (item.uploadStatus !== "completed") {
-        item.uploadStatus = "uploading";
-        item.uploadPercentage = 0;
-      }
-    });
-    handlers.onEachUpdate();
     const storageUploadTaskPromises = this.selectedMedia.map(async (mediaItem) => {
       if (mediaItem.uploadStatus === "completed") { return null; }
       const response = await fetch(mediaItem.uri);
@@ -636,7 +632,7 @@ export class FileUploadManager {
     } catch (error) {
       handleError(error);
       this.selectedMedia.forEach((item) => {
-        if (item.uploadStatus === "uploading") {
+        if (item.uploadStatus === "idle") {
           item.uploadStatus = "error";
         }
       });
@@ -678,7 +674,7 @@ export class FileUploadManager {
       }
     });
     await Promise.allSettled(completionPromises);
-    if (uploadError) {
+    if (uploadError && !this.cancelSilently) {
       handleError(uploadError);
     }
     this.isUploading = false;
@@ -706,8 +702,9 @@ export class FileUploadManager {
   static terminateAllUploads() {
     for (let i = 0; i < this.selectedMedia.length; i++) {
       const mediaItem = this.selectedMedia[i];
+      this.cancelSilently = true;
       if (mediaItem.uploadTask) {
-        mediaItem.uploadTask.forEach((task_) => { task_.cancel(); });
+        Promise.allSettled(mediaItem.uploadTask.map((task_) => task_.cancel())).then(() => { this.cancelSilently = false; });
         mediaItem.uploadStatus = "idle";
         mediaItem.uploadPercentage = 0;
         mediaItem.uploadTask = null;

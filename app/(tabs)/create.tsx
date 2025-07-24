@@ -19,10 +19,11 @@ import { setUserFromAuthUser } from "@/utils/user";
 import SemesterSummary from "@/components/createTabs/semesterSummary";
 import { LICENSED_DOMAINS } from "@/utils/constants";
 import { handleInstagramOauth } from "@/utils/api/oauth";
-import { FormResponseHandler } from "@/utils/api/org";
+import { FileUploadManager, FormResponseHandler } from "@/utils/api/org";
 import { MemberListCache, ProfileCache } from "@/utils/cache";
 import ContextMenu from "react-native-context-menu-view";
 import { getUniversityDomain } from "@/utils/helpers";
+import { useIsFocused } from "@react-navigation/native";
 
 const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
@@ -34,6 +35,7 @@ const Create = () => {
   const slideAnimationOffset = useRef(new Animated.Value(0)).current;
   const sliderOptions = useRef(["Create", "Stats"]).current;
   const { width } = useWindowDimensions();
+  const isFocused = useIsFocused();
 
   const [igLoginLoading, setIgLoginLoading] = useState(false);
   const [igLogoutLoading, setIgLogoutLoading] = useState(false);
@@ -53,6 +55,11 @@ const Create = () => {
     };
     runAsync();
   }, [user.orgId]);
+  useEffect(() => {
+    if (isFocused) {
+      FileUploadManager.terminateAllUploads();
+    }
+  }, [isFocused]);
 
   if (igLogoutLoading) {
     return (

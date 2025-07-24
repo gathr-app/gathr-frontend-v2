@@ -249,7 +249,7 @@ const RootLayout: React.FC = () => {
         router.dismissAll();
       }
       router.replace("create");
-    } else if (data.mode === "respondCreate" || data.mode === "respondUpdate") {
+    } else if (data.mode === "respondCreate" || data.mode === "respondUpdate" || data.mode === "respondGenericUpdate") {
       goToBasePost(data.docId as string, user.email);
     }
   };
