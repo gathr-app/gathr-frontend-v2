@@ -10,13 +10,13 @@ import { IgPostLoader } from "./instagram";
 import { Image } from "expo-image";
 import { appConstants } from "../constants";
 
-export const setLicensedOrgClaimsIfPresent = async (): Promise<boolean> => {
+export const setLicensedOrgClaimsIfPresent = async (targetOrgId?: string): Promise<boolean> => {
   const functions = getFunctions();
   const setOrgClaimsIfPresentFunc = httpsCallable(functions, "setLicensedOrgClaimsIfPresent");
   try {
-    await setOrgClaimsIfPresentFunc();
+    await setOrgClaimsIfPresentFunc({ targetOrgId });
     return true;
-  } catch {
+  } catch (e) {
     return false; // error expected if not an org
   }
 };
@@ -60,8 +60,8 @@ export const getNamesForEmails = async (emails: string[]): Promise<(string | nul
 export const sendAnalyticsMail = async (title: string, csvContent: string): Promise<boolean> => {
   try {
     const functions = getFunctions();
-    const sendAnalyticsMailFunc = httpsCallable(functions, "sendAnalyticsMail");
-    await sendAnalyticsMailFunc({
+    const sendMail = httpsCallable(functions, "sendMail");
+    await sendMail({
       mode: "attendance",
       title: title,
       csvContent: csvContent,
@@ -255,7 +255,7 @@ class FormResponseIndividualHandler {
         email: email,
         name: name,
         showedUp: true,
-        showedUpTime: showedUpItem.timestamp,
+        showedUpTime: showedUpItem.timestamp.toDate(),
         rsvpStatus: rsvp,
         isMember: isMember,
         additionalData: formAdditionalDataMappings[email],

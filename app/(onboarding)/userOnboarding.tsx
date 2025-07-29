@@ -1,8 +1,8 @@
 import { View, Text, ScrollView, TouchableOpacity, LayoutAnimation } from "react-native"
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 
 import { FixedSafeAreaView } from "@/components/fixedSafeAreaView";
-import { tags, majors } from "@/utils/constants";
+import { tags, majors, LICENSED_DOMAINS } from "@/utils/constants";
 import { TagsPill } from "@/components/interestsPill";
 import { Dropdown } from "@/components/dropdown";
 import { useGlobalContext } from "../_layout";
@@ -13,7 +13,7 @@ import { MaterialIcons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Haptics from "expo-haptics";
 import { Image } from "expo-image";
-import { getOnboardingImage } from "@/utils/helpers";
+import { getOnboardingImage, getUniversityDomain } from "@/utils/helpers";
 
 const years = Array.from({ length: 6 }, (_, idx) => String(idx + new Date().getFullYear()));
 
@@ -31,6 +31,14 @@ const UserOnboarding = () => {
   const givenName = useMemo(() => user.name.split(",")[1]?.trim() ?? user.name, []);
 
   const router = useRouter();
+  const isLicensed = LICENSED_DOMAINS.includes(getUniversityDomain(user.email));
+
+  useEffect(() => {
+    if (isLicensed) {
+      setIsCreateOptionHidden(false);
+      AsyncStorage.setItem("pref_isCreateOptionHidden", "false");
+    }
+  }, [])
 
   return (
     <FixedSafeAreaView className="flex-1 bg-appBackground items-start w-full">
@@ -52,22 +60,24 @@ const UserOnboarding = () => {
           textPrefix="Class of "
         />
       </View>
-      <TouchableOpacity
-        className="flex-row items-center mx-4 gap-2 mt-2 mr-auto"
-        onPress={() => {
-          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Rigid);
-          LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-          setIsCreateOptionHidden(!isCreateOptionHidden);
-          AsyncStorage.setItem("pref_isCreateOptionHidden", String(!isCreateOptionHidden));
-        }}
-      >
-        <MaterialIcons
-          color={isCreateOptionHidden ? colors.appSecondary : colors.appForeground}
-          name={isCreateOptionHidden ? "radio-button-unchecked" : "task-alt"}
-          size={20}
-        />
-        <Text className={isCreateOptionHidden ? "text-appSecondary" : "text-appForeground"}>I Am Joining as an Organization</Text>
-      </TouchableOpacity>
+      {!isLicensed &&
+        <TouchableOpacity
+          className="flex-row items-center mx-4 gap-2 mt-2 mr-auto"
+          onPress={() => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Rigid);
+            LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+            setIsCreateOptionHidden(!isCreateOptionHidden);
+            AsyncStorage.setItem("pref_isCreateOptionHidden", String(!isCreateOptionHidden));
+          }}
+        >
+          <MaterialIcons
+            color={isCreateOptionHidden ? colors.appSecondary : colors.appForeground}
+            name={isCreateOptionHidden ? "radio-button-unchecked" : "task-alt"}
+            size={20}
+          />
+          <Text className={isCreateOptionHidden ? "text-appSecondary" : "text-appForeground"}>I Am Joining as an Organization</Text>
+        </TouchableOpacity>
+      }
       <Text className="mt-4 mb-2 mx-4 text-lg text-center text-appPrimary">What are your interests?</Text>
       <ScrollView showsVerticalScrollIndicator={false}>
         <View className="flex-row flex-wrap px-4">

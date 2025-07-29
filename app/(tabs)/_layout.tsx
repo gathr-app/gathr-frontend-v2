@@ -10,6 +10,7 @@ import { IgPostLoader } from "@/utils/api/instagram";
 import { UpcomingEventPostLoader } from "@/utils/api/feed";
 import { CreatedPostLoader, JoinedOrgLoader } from "@/utils/api/org";
 import { ProfileCache } from "@/utils/cache";
+import { useIsFocused } from "@react-navigation/native";
 
 const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
@@ -25,13 +26,11 @@ const tabs = [
 
 const TabLayout = () => {
 
-  const { isCreateOptionHidden, setNavigationAnimation, navigationDismissDisabled } = useGlobalContext();
+  const { isCreateOptionHidden, navigationDismissDisabled } = useGlobalContext();
   const pathname = usePathname();
+  const isFocused = useIsFocused();
 
   useEffect(() => {
-    setTimeout(() => {
-      setNavigationAnimation("default");
-    }, 300); // need small delay before resetting fade transition
     return () => {
       IgPostLoader.resetPosts();
       UpcomingEventPostLoader.reset();

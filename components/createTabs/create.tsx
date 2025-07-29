@@ -45,6 +45,7 @@ const CreateTab: React.FC<{ igLoginLoading: boolean, setIgLoginLoading: React.Di
   useEffect(() => {
     const runAsync = async () => {
       CreatedPostLoader.reset();
+      IgPostLoader.resetPosts();
       await loadPosts(); // load posts on auth success
     };
     runAsync();
@@ -155,7 +156,7 @@ const CreateTab: React.FC<{ igLoginLoading: boolean, setIgLoginLoading: React.Di
               setIgLoginLoading(false);
               return;
             }
-            const tokRes = await authUser.getIdTokenResult(true); // force token update to get claims
+            await authUser.getIdTokenResult(true); // force token update to get claims
             await setUserFromAuthUser(authUser, setUser);
             setTimeout(() => {
               setIgLoginLoading(false);

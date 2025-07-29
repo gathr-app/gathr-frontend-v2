@@ -1,5 +1,5 @@
 import { View, Text, FlatList, TouchableOpacity, BackHandler, TextInput, Keyboard } from "react-native";
-import React, { useState, useRef, useEffect } from "react";
+import React, { useState, useRef, useEffect, useCallback } from "react";
 import { MaterialIcons } from "@expo/vector-icons";
 import { Image } from "expo-image";
 import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
@@ -91,6 +91,7 @@ const SearchFocused: React.FC<{ isFocused: boolean, setIsFocused: React.Dispatch
   const searchBarRef = useRef<TextInput>(null); // automatically focuses the actual search bar
   const [searchQuery, setSearchQuery] = useState(""); // state to store the value of search 
   const [searchResults, setSearchResults] = useState<{ orgId: string, profileCache: ProfileCacheItem }[] | null>(null);
+  const [searchFetching, setSearchFetching] = useState(false);
   const router = useRouter();
 
   useEffect(() => {
@@ -102,16 +103,41 @@ const SearchFocused: React.FC<{ isFocused: boolean, setIsFocused: React.Dispatch
     }
   }, [isFocused]);
 
-  useEffect(() => { // fetch org list when search query changes
-    if (searchQuery) {
-      SearchManager.fetchOrgsByQuery(searchQuery).then((results) => {
-        setSearchResults(results);
-      });
-    } else {
-      setSearchResults(null);
-    }
-  }, [searchQuery])
+  const onScroll = useCallback(() => { Keyboard.dismiss(); }, []);
+  const keyExtractor = useCallback((item: { orgId: string, profileCache: ProfileCacheItem }) => item.orgId, []);
+  const renderItem = useCallback(({ item }: { item: { orgId: string, profileCache: ProfileCacheItem } }) => {
+    return (
+      <TouchableOpacity
+        className="mx-2"
+        onPress={() => {
+          Keyboard.dismiss();
+          router.push({
+            pathname: "/search/orgPage",
+            params: {
+              filterType: "_org",
+              filterKey: item.orgId,
+              shortName: item.profileCache.shortName,
+              description: item.profileCache.bio,
+              pfpUrl: encodeURI(item.profileCache.profilePicUrl),
+              memberCount: item.profileCache.memberCount,
+            }
+          });
+        }}
+      >
+        <View className="flex-row items-center my-3 mx-2">
+          <Image
+            source={{ uri: item.profileCache.profilePicUrl }}
+            className="w-10 h-10 rounded-full"
+          />
+          <Text className="ml-2 text-appPrimary">{item.profileCache.fullName}</Text>
+        </View>
+        <View className="h-[1] bg-appBackground2" />
+      </TouchableOpacity>
+    )
+  }, [router]);
 
+  const shouldShowSearchResult = searchResults && searchResults.length > 0;
+  const shouldShowSearchPrompt = !shouldShowSearchResult && (searchFetching || searchQuery.length === 0);
 
   return (
     <Animated.View
@@ -128,7 +154,27 @@ const SearchFocused: React.FC<{ isFocused: boolean, setIsFocused: React.Dispatch
             autoCapitalize="none"
             autoCorrect={false}
             value={searchQuery}
-            onChangeText={setSearchQuery}
+            onChangeText={(text) => {
+              setSearchQuery(text);
+              if (text) {
+                setSearchFetching(true);
+                SearchManager.fetchOrgsByQuery(text).then((results) => {
+                  setSearchResults((prev) => {
+                    if (
+                      prev &&
+                      prev.length === results.length &&
+                      prev.every((item, i) => item.orgId === results[i].orgId)
+                    ) {
+                      return prev;
+                    }
+                    return results;
+                  });
+                  setSearchFetching(false);
+                });
+              } else {
+                setSearchResults(null);
+              }
+            }}
             placeholder="Find your community"
             placeholderTextColor={colors.appSecondary}
             onFocus={() => setIsFocused(true)}
@@ -137,50 +183,24 @@ const SearchFocused: React.FC<{ isFocused: boolean, setIsFocused: React.Dispatch
             className="h-10 justify-center"
             onPress={() => { setIsFocused(false); }}
           >
-            <Text className="text-appPrimary text-sm">Cancel</Text>
+            <Text className="text-appPrimary rtext-sm">Cancel</Text>
           </TouchableOpacity>
         </View>
-        {searchQuery && searchResults && searchResults.length > 0 ? (
-          <FlatList
-            onScroll={() => { Keyboard.dismiss(); }}
-            keyboardShouldPersistTaps="handled"
-            showsVerticalScrollIndicator={false}
-            data={searchResults}
-            keyExtractor={(item) => item.orgId}
-            renderItem={({ item }) => {
-              return (
-                <TouchableOpacity
-                  className="mx-2"
-                  onPress={() => {
-                    Keyboard.dismiss();
-                    router.push({
-                      pathname: "/search/orgPage",
-                      params: {
-                        filterType: "_org",
-                        filterKey: item.orgId,
-                        shortName: item.profileCache.shortName,
-                        description: item.profileCache.bio,
-                        pfpUrl: encodeURI(item.profileCache.profilePicUrl),
-                        memberCount: item.profileCache.memberCount,
-                      }
-                    });
-                  }}
-                >
-                  <View className="flex-row items-center my-3 mx-2">
-                    <Image
-                      source={{ uri: item.profileCache.profilePicUrl }}
-                      className="w-10 h-10 rounded-full"
-                    />
-                    <Text className="ml-2 text-appPrimary">{item.profileCache.fullName}</Text>
-                  </View>
-                  <View className="h-[1] bg-appBackground2" />
-                </TouchableOpacity>
-              )
-            }}
-          />
-        ) : (
+        {shouldShowSearchPrompt &&
           <EmptySearch text1="Let's Gathr" text2="Search student organizations" />
-        )}
+        }
+        {!shouldShowSearchPrompt && !shouldShowSearchResult &&
+          <EmptySearch text1="We searched far and wide..." text2="But all we could find was this frog 🐸" />
+        }
+        <FlatList
+          className={shouldShowSearchResult ? undefined : "hidden"}
+          onScroll={onScroll}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+          data={searchResults}
+          keyExtractor={keyExtractor}
+          renderItem={renderItem}
+        />
       </FixedSafeAreaView>
     </Animated.View>
   );

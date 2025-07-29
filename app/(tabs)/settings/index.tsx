@@ -13,8 +13,9 @@ import { FixedSafeAreaView } from "@/components/fixedSafeAreaView";
 import { MetadataHandler } from "@/utils/api/metadata";
 import { updateOrg } from "@/utils/api/org";
 import { deleteUser } from "@/utils/api/user";
-import { backgroundToActiveOrUnknown } from "@/utils/helpers";
+import { backgroundToActiveOrUnknown, getUniversityDomain } from "@/utils/helpers";
 import { useGlobalContext } from "@/app/_layout";
+import { LICENSED_DOMAINS } from "@/utils/constants";
 
 const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
@@ -116,6 +117,8 @@ const Settings = () => {
   const [isDeleteScreenBlockShown, setIsDeleteScreenBlockShown] = useState(false); // block screen to prevent other actions on delete account
   const [lightMode, setLightMode] = useState(false);
 
+  const isLicensed = LICENSED_DOMAINS.includes(getUniversityDomain(user.email));
+
   useEffect(() => {
     AsyncStorage.getItem("pref_additionalReminderDisabled", (_, additionalReminderDisabled) => {
       setIsAdditionalReminderDisabled(additionalReminderDisabled === "true");
@@ -128,13 +131,6 @@ const Settings = () => {
       setIsIgCreateNotifEnabled(!Boolean(res.claims.in));
     });
   }, []);
-
-  useEffect(() => { // deep link handling
-    if (backgroundToActiveOrUnknown(appStates) && params.setting === "manageOrgs") {
-      router.replace("settings"); // do not use dismissTo here, if we do then the following push replaces instead of pushing for some reason
-      router.push("settings/manageOrgs");
-    }
-  }, [appStates]);
 
   const handleLogout = () => {
     Alert.alert(
@@ -237,37 +233,41 @@ const Settings = () => {
           /> */}
         </SettingsGroup>
         <SettingsGroup heading="Organization">
-          <SettingsToggleItem
-            text="Organization Mode"
-            icon="group"
-            isSelected={!isCreateOptionHidden}
-            description={!isCreateOptionHidden && user.igToken === null ? "Please connect an Instagram account to edit these settings" : undefined}
-            onPress={async () => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Rigid);
-              setIsCreateOptionHidden(!isCreateOptionHidden);
-              AsyncStorage.setItem("pref_isCreateOptionHidden", String(!isCreateOptionHidden));
-            }}
-          />
+          {!isLicensed &&
+            <SettingsToggleItem
+              text="Organization Mode"
+              icon="group"
+              isSelected={!isCreateOptionHidden}
+              description={!isCreateOptionHidden && user.igToken === null ? "Please connect an Instagram account to edit these settings" : undefined}
+              onPress={async () => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Rigid);
+                setIsCreateOptionHidden(!isCreateOptionHidden);
+                AsyncStorage.setItem("pref_isCreateOptionHidden", String(!isCreateOptionHidden));
+              }}
+            />
+          }
           <Animated.View layout={LinearTransition} className={`overflow-hidden ${isCreateOptionHidden ? "h-0" : "h-auto"}`}>
-            {user.igToken !== null &&
+            {(isLicensed || user.igToken !== null) &&
               <>
                 <SettingsItem text="Edit Organization" icon="manage-accounts" onPress={() => { router.push("settings/editOrg"); }} />
-                <SettingsToggleItem
-                  text="Instagram Event Reminders"
-                  description="When enabled, subsequent posts to Instagram will prompt a push notification that can be clicked to automatically post to Gathr"
-                  icon="notification-add"
-                  isSelected={isIgCreateNotifEnabled}
-                  onPress={async () => {
-                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Rigid);
-                    setIsIgCreateNotifEnabled((curr) => !curr);
-                    const isSuccess = await updateOrg({ createPostNotifs: !isIgCreateNotifEnabled });
-                    if (!isSuccess) {
+                {user.igToken !== null &&
+                  <SettingsToggleItem
+                    text="Instagram Event Reminders"
+                    description="When enabled, subsequent posts to Instagram will prompt a push notification that can be clicked to automatically post to Gathr"
+                    icon="notification-add"
+                    isSelected={isIgCreateNotifEnabled}
+                    onPress={async () => {
+                      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Rigid);
                       setIsIgCreateNotifEnabled((curr) => !curr);
-                    } else {
-                      await auth().currentUser?.getIdToken(true); // force refresh to propagate preference
-                    }
-                  }}
-                />
+                      const isSuccess = await updateOrg({ createPostNotifs: !isIgCreateNotifEnabled });
+                      if (!isSuccess) {
+                        setIsIgCreateNotifEnabled((curr) => !curr);
+                      } else {
+                        await auth().currentUser?.getIdToken(true); // force refresh to propagate preference
+                      }
+                    }}
+                  />
+                }
               </>
             }
           </Animated.View>

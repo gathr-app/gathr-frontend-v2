@@ -112,8 +112,8 @@ export class SearchManager {
       return {
         orgId,
         score: 0.4 * fullNameScore + 0.3 * shortNameScore + 0.3 * bioScore,
-      }
-    });
+      };
+    }).filter((item) => item.score > threshold) ;
     keysWithDistances.sort((a, b) => b.score - a.score);
     // firestore restriction of 30 for "in" query
     return keysWithDistances.slice(0, 30).map((item) => item.orgId);
@@ -145,7 +145,7 @@ export class SearchManager {
   static fetchOrgsByQuery = async (search: string): Promise<{ orgId: string, profileCache: ProfileCacheItem }[]> => {
     if (search === "") return [];
 
-    const orgIds = this.getIdsWithSimilarityThreshold(search, 5);
+    const orgIds = this.getIdsWithSimilarityThreshold(search, 0.4);
     if (orgIds.length === 0) return [];
 
     const profiles = await ProfileCache.getProfilesByIds(orgIds);

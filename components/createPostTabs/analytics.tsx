@@ -90,16 +90,13 @@ const Analytics: React.FC<{ gathrPostData: GathrPostData, rsvpItem: RsvpItem | n
       <View className="flex-row mt-2 mb-4 mx-2 justify-between items-center">
         <Text className="font-bold text-appPrimary text-lg">RSVP and Attendance Data</Text>
         <ContextMenu dropdownMenuMode actions={[
-          { title: "Copy prefilled attendance form link" },
-          { title: "Edit attendance form" },
+          { title: "Copy attendance link" },
           { title: "Export attendance and RSVP data" },
         ]} onPress={(e) => {
           if (e.nativeEvent.index === 0) {
             Clipboard.setUrlAsync(`https://getgathr.app/app/home?formId=${rsvpItem.formId}`);
             showAlert("Link copied!");
           } else if (e.nativeEvent.index === 1) {
-            Linking.openURL(`https://accounts.google.com/AccountChooser?continue=https://docs.google.com/forms/d/${rsvpItem.formId}/edit&Email=${user.email}`);
-          } else if (e.nativeEvent.index === 2) {
             Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Rigid);
             const csv = FormResponseHandler.getHandlerFromRsvpCache(rsvpItem!).constructCsv();
             if (csv === "") {

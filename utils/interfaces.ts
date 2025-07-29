@@ -20,7 +20,7 @@ export interface UserProps {
   orgId: string | null;
   orgFullName: string | null;
   orgShortName: string | null;
-  pictureUrl: string | null;
+  orgPictureUrl: string | null;
   igUserId: string | null;
   igDisplayName: string | null;
   igUsername: string | null;
@@ -40,8 +40,6 @@ export interface GlobalContextProps {
   setIsLoggedIn: React.Dispatch<React.SetStateAction<IsLoggedIn>>;
   user: UserProps;
   setUser: React.Dispatch<React.SetStateAction<UserProps>>;
-  navigationAnimation: StackAnimationTypes;
-  setNavigationAnimation: React.Dispatch<React.SetStateAction<StackAnimationTypes>>;
   navigationDismissDisabled: boolean;
   setNavigationDismissDisabled: React.Dispatch<React.SetStateAction<boolean>>;
   isCreateOptionHidden: boolean;
@@ -196,7 +194,7 @@ export interface RsvpItem {
 
 export interface ShowedUpItem {
   email: string;
-  timestamp: Date;
+  timestamp: FirebaseFirestoreTypes.Timestamp;
   name: string,
   additionalData?: Record<string, string | string[]>
 }

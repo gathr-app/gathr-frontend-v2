@@ -35,7 +35,7 @@ export class IsFirstAppOpen {
 }
 
 export const showAlert = (message: string, color: string = "success") => {
-  Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+  Haptics.notificationAsync(color === "danger" ? Haptics.NotificationFeedbackType.Error : Haptics.NotificationFeedbackType.Success);
   Notifier.showNotification({
     title: message,
     Component: NotifierComponents.Alert,

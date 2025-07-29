@@ -1,7 +1,8 @@
 import { View, Text, TouchableOpacity, ScrollView } from "react-native";
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState } from "react";
 import { MaterialIcons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
+import * as Haptics from "expo-haptics";
 
 import { useGlobalContext } from "../../../_layout";
 import { tags, majors } from "@/utils/constants";
@@ -10,6 +11,7 @@ import { Dropdown } from "@/components/dropdown";
 import PossiblyDisabledButton from "@/components/buttons/PossiblyDisabledButton";
 import { FixedSafeAreaView } from "@/components/fixedSafeAreaView";
 import { onboardUser } from "@/utils/api/user";
+import { showAlert } from "@/utils/helpers";
 
 const years = Array.from({ length: 6 }, (_, idx) => String(idx + new Date().getFullYear()));
 
@@ -39,7 +41,7 @@ const Edit = () => {
   const [tagSelectionState, setTagSelectionState] = useState<boolean[]>(getInitTagState(user.tags)); // fetches global user states for tags
 
   return (
-    <FixedSafeAreaView className="flex-1 bg-appBackground items-start w-full">
+    <FixedSafeAreaView disableBottomSafeArea className="flex-1 bg-appBackground items-start w-full">
       <TouchableOpacity className="flex-row my-6 ml-2 items-center" onPress={() => { router.dismiss(); }}>
         <MaterialIcons
           className="mr-2"
@@ -74,6 +76,7 @@ const Edit = () => {
       </ScrollView>
       <PossiblyDisabledButton text="Save" disabled={selectedMajorIdx === null || selectedYearIdx === null || isLoading} action={async () => {
         if (selectedMajorIdx === null || selectedYearIdx === null || isLoading) return;
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
         setIsLoading(true);
         const selectedTags = tags.filter((_, idx) => tagSelectionState[idx]).map((t) => t[0]);
         setNavigationDismissDisabled(true); // do not allow swipe back gesture while loading
@@ -87,6 +90,8 @@ const Edit = () => {
           tags: selectedTags,
         }));
         router.dismiss();
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        showAlert("Successfully updated!");
       }} />
     </FixedSafeAreaView>
   );

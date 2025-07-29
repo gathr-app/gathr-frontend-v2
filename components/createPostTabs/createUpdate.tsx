@@ -15,9 +15,9 @@ import { createOrUpdatePost, sendGenericPushMessage } from "@/utils/api/feed";
 import * as Haptics from "expo-haptics";
 import * as Crypto from "expo-crypto";
 import * as ImagePicker from "expo-image-picker";
-import { askAndRedirectIfDeclined, EventEmitHandler, handleError, showAlert } from "@/utils/helpers";
+import { askAndRedirectIfDeclined, EventEmitHandler, handleError, showAlert, showTutorialMessage } from "@/utils/helpers";
 import { FileUploadManager, propagatePostUpdate } from "@/utils/api/org";
-import { BottomSheetSelectorProps, SelectionItem, useBottomSheetHelper } from "@/components/bottomSheet";
+import { BottomSheetSelectorProps, BottomSheetSelectionItem, useBottomSheetHelper } from "@/components/bottomSheet";
 import ProgressRing from "../progressRing";
 import { useIsFocused } from "@react-navigation/native";
 import { Sortable, SortableItem, SortableRenderItemProps, SortableDirection } from "react-native-reanimated-dnd";
@@ -64,7 +64,7 @@ const formatDateTime = (date: Date | number) => {
 const HorizontalImageSelector: React.FC<{
   mediaItems: MediaUploadItem[],
   setMediaItems: React.Dispatch<React.SetStateAction<MediaUploadItem[]>>,
-  showBottomSheetSelector: (props: BottomSheetSelectorProps) => Promise<string | null>,
+  showBottomSheetSelector: (props: BottomSheetSelectorProps) => Promise<{ title: string, idx: number } | null>,
   uploadSelectedFiles: () => Promise<void>
   onPreviewSelect: (idx: number) => void
 }> = ({ mediaItems, setMediaItems, showBottomSheetSelector, uploadSelectedFiles, onPreviewSelect }) => {
@@ -97,28 +97,31 @@ const HorizontalImageSelector: React.FC<{
         onMove={(_, from, to) => {
           const [movedUuid] = FileUploadManager._uuidOrder.splice(from, 1);
           FileUploadManager._uuidOrder.splice(to, 0, movedUuid);
-          EventEmitHandler.emit("createPostReorder");
+          EventEmitHandler.emit("createPostReorderOrDelete");
         }}
       >
         <TouchableOpacity onPress={() => {
           const runAsync = async () => {
-            const items: SelectionItem[] = [
+            const items: BottomSheetSelectionItem[] = [
               { icon: "photo", title: "Preview" },
             ];
             if (item.uploadStatus === "error") {
               items.push({ icon: "refresh", title: "Retry Uploads" });
             }
-            items.push({ icon: "close", title: "Remove" });
+            if (FileUploadManager.selectedMedia.length > 1) {
+              items.push({ icon: "close", title: "Remove" });
+            }
             const sheetSelection = await showBottomSheetSelector({ items });
             if (sheetSelection === null) { return; }
-            if (sheetSelection === "Retry Uploads") {
+            if (sheetSelection.title === "Retry Uploads") {
               await uploadSelectedFiles();
               setMediaItems([...FileUploadManager.selectedMedia]);
-            } else if (sheetSelection === "Remove") {
+            } else if (sheetSelection.title === "Remove") {
               const idx = FileUploadManager.selectedMedia.findIndex((item_) => item_._uuid === item._uuid);
               FileUploadManager.removeMediaItem(idx);
+              EventEmitHandler.emit("createPostReorderOrDelete");
               setMediaItems([...FileUploadManager.selectedMedia]);
-            } else if (sheetSelection === "Preview") {
+            } else if (sheetSelection.title === "Preview") {
               const idx = FileUploadManager.selectedMedia.findIndex((item_) => item_._uuid === item._uuid);
               onPreviewSelect(idx);
             }
@@ -306,6 +309,9 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean, setIsPreviewingM
       FileUploadManager.presetMediaItems(mediaUrls, !isCreating);
       setSelectedMedia(FileUploadManager.selectedMedia);
       if (isCreating) {
+        if (FileUploadManager.selectedMedia.length > 1) {
+          showTutorialMessage("createPostDragToReorder", "Long-press and drag media to reorder!");
+        }
         uploadSelectedFiles();
       } else {
         setFileUploadReady(true);
@@ -318,7 +324,7 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean, setIsPreviewingM
 
   useEffect(() => {
     if (!isCreating) {
-      const unsub = EventEmitHandler.on("createPostReorder", () => { setPostDetailsChanged(true); });
+      const unsub = EventEmitHandler.on("createPostReorderOrDelete", () => { setPostDetailsChanged(true); });
       return unsub;
     }
   }, []);
@@ -337,6 +343,7 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean, setIsPreviewingM
     if (FileUploadManager.isUploadReady()) {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       setFileUploadReady(true);
+      setPostDetailsChanged(true);
     }
   }, []);
 
@@ -568,6 +575,7 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean, setIsPreviewingM
             Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
             if (segmentedControlIdx === 2) {
               await sendGenericPushMessage(gathrPostData!.docId, genericPushMessage);
+              showAlert("Message sent!");
               router.dismissAll();
               return;
             }
@@ -605,12 +613,14 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean, setIsPreviewingM
               },
               rsvpItem: await RsvpCache.fetchRsvpItem(createUpdateResult.docId, true),
             });
-            if (!isCreating && segmentedControlIdx === 0) {
+            if (isCreating) {
+              GlobalData.writePostFlag = "create";
+            } else if (segmentedControlIdx === 1) {
+              GlobalData.writePostFlag = "update";
+            } else if (segmentedControlIdx === 0) {
               showAlert("Post details saved!");
-            } else {
-              router.dismissAll();
             }
-            GlobalData.writePostFlag = isCreating ? "create" : "update";
+            router.dismissAll();
             setNavigationDismissDisabled(false);
           }}
         />

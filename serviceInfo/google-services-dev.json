@@ -14,11 +14,11 @@
       },
       "oauth_client": [
         {
-          "client_id": "505858820465-n1ca5dbbmjndda3abivimr0gcur275b7.apps.googleusercontent.com",
+          "client_id": "505858820465-ltinnaapnfsnk9qb44bnd56mhlai8o2j.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
             "package_name": "com.marchforth.gathrappdev",
-            "certificate_hash": "2782deda0f60a399df7575f2a167620d43df8fca"
+            "certificate_hash": "befeff3fe3b0493b40c4af50dd6055dae6865b67"
           }
         },
         {
@@ -39,10 +39,11 @@
               "client_type": 3
             },
             {
-              "client_id": "505858820465-9tmusf3642lq060rjaea6j3r6ve5nfa9.apps.googleusercontent.com",
+              "client_id": "505858820465-iptfg95qa51ovg3koui8ctpg6pu0t84s.apps.googleusercontent.com",
               "client_type": 2,
               "ios_info": {
-                "bundle_id": "com.marchforth.gathrapp-dev"
+                "bundle_id": "com.marchforth.gathrappdev",
+                "app_store_id": "6569248386"
               }
             }
           ]

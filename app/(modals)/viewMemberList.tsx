@@ -1,7 +1,7 @@
 import * as Clipboard from "expo-clipboard";
 import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
-import { Linking, ScrollView, Text, TouchableOpacity, View } from "react-native";
+import { Linking, Platform, ScrollView, Text, TouchableOpacity, View } from "react-native";
 import ContextMenu from "react-native-context-menu-view";
 import { MaterialIcons } from "@expo/vector-icons";
 
@@ -23,7 +23,7 @@ const ViewMemberList = () => {
   const router = useRouter();
 
   return (
-    <FixedSafeAreaView disableTopSafeArea className="bg-appBackground flex-1">
+    <FixedSafeAreaView disableTopSafeArea={Platform.OS === "ios"} className="bg-appBackground flex-1">
       <View className="flex-row py-2 px-2 items-center bg-appBackground2 mb-4">
         <TouchableOpacity onPress={() => { router.dismiss(); }}>
           <MaterialIcons

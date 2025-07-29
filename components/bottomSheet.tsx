@@ -3,17 +3,17 @@ import { View, Text, TouchableOpacity } from "react-native";
 import BottomSheet, { BottomSheetBackdrop, BottomSheetView } from "@gorhom/bottom-sheet";
 import { MaterialIcons } from "@expo/vector-icons";
 
-export interface SelectionItem {
+export interface BottomSheetSelectionItem {
   title: string;
-  icon: keyof typeof MaterialIcons.glyphMap;
+  icon?: keyof typeof MaterialIcons.glyphMap;
 }
 
 export interface BottomSheetSelectorProps {
-  items: SelectionItem[];
+  items: BottomSheetSelectionItem[];
 }
 
 interface BottomSheetHelperRef {
-  present: (props: BottomSheetSelectorProps) => Promise<string | null>;
+  present: (props: BottomSheetSelectorProps) => Promise<{ title: string, idx: number } | null>;
 }
 
 const tailwindConfig = require("@/tailwind.config");
@@ -22,9 +22,9 @@ const { colors } = tailwindConfig.theme.extend;
 const BottomSheetHelper = React.forwardRef<BottomSheetHelperRef, {}>((props, ref) => {
   const bottomSheetRef = useRef<BottomSheet>(null);
   const [sheetProps, setSheetProps] = useState<BottomSheetSelectorProps | null>(null);
-  const resolveRef = useRef<((value: string | null) => void) | null>(null);
+  const resolveRef = useRef<((value: { title: string, idx: number } | null) => void) | null>(null);
 
-  const present = useCallback((props: BottomSheetSelectorProps): Promise<string | null> => {
+  const present = useCallback((props: BottomSheetSelectorProps): Promise<{ title: string, idx: number } | null> => {
     return new Promise((resolve) => {
       resolveRef.current = resolve;
       setSheetProps(props);
@@ -32,10 +32,10 @@ const BottomSheetHelper = React.forwardRef<BottomSheetHelperRef, {}>((props, ref
     });
   }, []);
 
-  const dismiss = useCallback((title: string | null = null) => {
+  const dismiss = useCallback((res: { title: string, idx: number } | null = null) => {
     bottomSheetRef.current?.close();
     if (resolveRef.current) {
-      resolveRef.current(title);
+      resolveRef.current(res);
       resolveRef.current = null;
     }
   }, []);
@@ -58,8 +58,8 @@ const BottomSheetHelper = React.forwardRef<BottomSheetHelperRef, {}>((props, ref
     [dismiss]
   );
 
-  const handleItemPress = useCallback((title: string) => {
-    dismiss(title);
+  const handleItemPress = useCallback((res: { title: string, idx: number }) => {
+    dismiss(res);
   }, [dismiss]);
 
   React.useImperativeHandle(ref, () => ({
@@ -92,10 +92,12 @@ const BottomSheetHelper = React.forwardRef<BottomSheetHelperRef, {}>((props, ref
             <TouchableOpacity
               key={idx}
               className={`flex-row items-center pb-3 mb-3 px-1 ${idx !== sheetProps.items.length - 1 ? "border-b border-appSecondary/50" : ""}`}
-              onPress={() => handleItemPress(item.title)}
+              onPress={() => handleItemPress({ title: item.title, idx: idx })}
               activeOpacity={0.7}
             >
-              <MaterialIcons name={item.icon} size={24} color={colors.appPrimary} className="mr-3" />
+              {item.icon &&
+                <MaterialIcons name={item.icon} size={24} color={colors.appPrimary} className="mr-3" />
+              }
               <View className="flex-1">
                 <Text className="text-base font-medium text-appPrimary">{item.title}</Text>
               </View>

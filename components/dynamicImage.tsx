@@ -36,6 +36,8 @@ export const FeedImageOrVideo: React.FC<{
 
   useEventListener(player, "statusChange", ({ status }) => {
     if (status === "readyToPlay" && startPlayWhenReady.current) {
+      startPlayWhenReady.current = false;
+      player.replay();
       player.play();
     }
   });

@@ -6,7 +6,7 @@ import * as VideoThumbnails from "expo-video-thumbnails";
 
 export class ProfileCache {
   static cache: { [key: string]: ProfileCacheItem } = {}
-  private static makePfpUrl = (orgId: string) => `https://firebasestorage.googleapis.com/v0/b/${PROJECT_DETAILS.storageBucket}/o/profilePics%2F${orgId}?alt=media`;
+  static makePfpUrl = (orgId: string) => `https://firebasestorage.googleapis.com/v0/b/${PROJECT_DETAILS.storageBucket}/o/profilePics%2F${orgId}?alt=media&t=${Date.now()}`; // the `t` parameter forces a disk cache refresh in expo-image
   private static userEmail: string | null = null;
 
   static setEmail(email: string) {
@@ -143,10 +143,10 @@ export class MemberListCache {
     this.orgId = orgId;
   };
 
-  static async getMemberList(overrideOrgId?: string): Promise<string[]> {
+  static async getMemberList(overrideOrgId?: string, forceRefresh?: boolean): Promise<string[]> {
     if (overrideOrgId === undefined && this.orgId === null) throw new Error("ID not initialized");
     const targetOrgId = overrideOrgId ?? this.orgId!;
-    if (this.cache.hasOwnProperty(targetOrgId)) {
+    if (!forceRefresh && this.cache.hasOwnProperty(targetOrgId)) {
       return this.cache[targetOrgId];
     };
     const memberDoc = await getFirestore().collection("memberLists").doc(targetOrgId).get();

@@ -37,7 +37,7 @@ const config: ExpoConfig = {
     associatedDomains: [
       "applinks:getgathr.app",
     ],
-    appleTeamId: "KHCGUU36H6"
+    appleTeamId: "TV4S4RP7JW"
   },
   android: {
     softwareKeyboardLayoutMode : "pan",

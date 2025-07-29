@@ -46,7 +46,6 @@ const formatDeepLinkIfNeeded = (deepLink: string | null): string | null => {
   if (deepLink === null) return null;
   const editedPath = deepLink.replace("https://getgathr.app/", "gathr://"); // handle universal link same as deep link
   const allowedPaths = [
-    "settings",
     "home",
   ];
   const parsedPath = Linking.parse(editedPath);
@@ -85,7 +84,7 @@ const RootLayout: React.FC = () => {
     orgId: null,
     orgShortName: null,
     orgFullName: null,
-    pictureUrl: null,
+    orgPictureUrl: null,
     igUserId: null,
     igToken: null,
     igPictureUrl: null,
@@ -93,8 +92,6 @@ const RootLayout: React.FC = () => {
     igDisplayName: null,
   });
   // navigation animation, usually set to "fade" or "default" (fade is used for intro screen, and none is used to
-  // transition from the index.js screen to the auth.js screen if firebase auth not present)
-  const [navigationAnimation, setNavigationAnimation] = useState<StackAnimationTypes>("none");
   const [navigationDismissDisabled, setNavigationDismissDisabled] = useState(false); // during loading screens, we sometimes need to stop the user from breaking loading flow by dismiss gestures
   const [isCreateOptionHidden, setIsCreateOptionHidden] = useState(true); // used to differentiate between user and creator mod by not providing create button
   const [appStates, setAppStates] = useState<{ current: AppStateStatus; last: AppStateStatus }>({
@@ -107,7 +104,7 @@ const RootLayout: React.FC = () => {
   useEffect(() => {
     if (isLoggedIn === "unknown") { return; } // do not do anything on mount
     if (isLoggedIn === "no") {
-      router.dismissTo("auth"); // need to authenticate firebase
+      router.dismissTo({pathname: "auth", params: { navigationAnimation: "fade" }}); // need to authenticate firebase
       return;
     }
     const uid = auth().currentUser!.uid!;
@@ -116,7 +113,6 @@ const RootLayout: React.FC = () => {
       // we know the user has onboarded if their doc exist and does not contain the "isInit" flag that is set by the onCreate server trigger
       const isOnboarded = doc.exists && !doc.data()!.isInit;
       if (!isOnboarded) {
-        setNavigationAnimation("default");
         router.replace("userOnboarding");
       } else {
         messaging().getInitialNotification().then((initMessage) => {
@@ -130,7 +126,7 @@ const RootLayout: React.FC = () => {
                 deepLink = formatDeepLinkIfNeeded(dest);
               }
               if (deepLink === null) {
-                router.replace(isCreateOptionHiddenBool ? "home" : "create");
+                router.replace({pathname: isCreateOptionHiddenBool ? "home" : "create", params: { navigationAnimation: "fade" }});
               } else {
                 router.replace(deepLink);
               }
@@ -192,7 +188,6 @@ const RootLayout: React.FC = () => {
       ]);
       GlobalData.isReview = isReview;
       if (isLoggedIn !== null) {
-        setNavigationAnimation("fade");
         setIsLoggedIn(isLoggedIn);
       }
       removeAuthListener = auth().onAuthStateChanged((user_) => {
@@ -284,8 +279,6 @@ const RootLayout: React.FC = () => {
             setIsLoggedIn,
             user,
             setUser,
-            navigationAnimation,
-            setNavigationAnimation,
             navigationDismissDisabled,
             setNavigationDismissDisabled,
             isCreateOptionHidden,
@@ -295,11 +288,12 @@ const RootLayout: React.FC = () => {
         >{/* Global access to important values and state */}
           <Stack screenOptions={{
             headerShown: false,
-            animation: navigationAnimation,
+            animation: (globalSearchParams.navigationAnimation as StackAnimationTypes | undefined) ?? "default",
             gestureEnabled: !navigationDismissDisabled,
           }}>
             <Stack.Screen name="(modals)/igPostSelector" options={{ presentation: "modal" }} />
             <Stack.Screen name="(modals)/createPostWrapper" options={{ presentation: "modal" }} />
+            <Stack.Screen name="(modals)/checkin" options={{ presentation: "modal" }} />
             <Stack.Screen name="(onboarding)/orgOnboarding" options={{
               presentation: "modal",
               gestureEnabled: false

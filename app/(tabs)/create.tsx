@@ -4,8 +4,8 @@ import auth from "@react-native-firebase/auth";
 import { MaterialIcons } from "@expo/vector-icons";
 import { Image } from "expo-image";
 import { useRouter } from "expo-router";
-import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Animated, Text, TouchableOpacity, useWindowDimensions, View } from "react-native";
+import React, { useEffect, useRef, useState } from "react";
+import { Alert, Animated, Text, TouchableOpacity, useWindowDimensions, View } from "react-native";
 import PagerView from "react-native-pager-view";
 import * as Haptics from "expo-haptics";
 
@@ -13,17 +13,18 @@ import CreateTab from "@/components/createTabs/create";
 import { FixedSafeAreaView } from "@/components/fixedSafeAreaView";
 import { BasicHeader } from "@/components/header";
 import { Spinner } from "@/components/progress";
-import { IgPostLoader, unlinkInstagram } from "@/utils/api/instagram";
-import { IgGathrPostData } from "@/utils/interfaces";
+import { unlinkOrganization } from "@/utils/api/instagram";
 import { setUserFromAuthUser } from "@/utils/user";
 import SemesterSummary from "@/components/createTabs/semesterSummary";
 import { LICENSED_DOMAINS } from "@/utils/constants";
 import { handleInstagramOauth } from "@/utils/api/oauth";
-import { FileUploadManager, FormResponseHandler } from "@/utils/api/org";
-import { MemberListCache, ProfileCache } from "@/utils/cache";
+import { FileUploadManager, setLicensedOrgClaimsIfPresent } from "@/utils/api/org";
+import { ProfileCache } from "@/utils/cache";
 import ContextMenu from "react-native-context-menu-view";
-import { getUniversityDomain } from "@/utils/helpers";
+import { getUniversityDomain, handleError } from "@/utils/helpers";
 import { useIsFocused } from "@react-navigation/native";
+import { useBottomSheetHelper } from "@/components/bottomSheet";
+import { getFirestore } from "@react-native-firebase/firestore";
 
 const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
@@ -36,12 +37,21 @@ const Create = () => {
   const sliderOptions = useRef(["Create", "Stats"]).current;
   const { width } = useWindowDimensions();
   const isFocused = useIsFocused();
+  const { showBottomSheetSelector, BottomSheetComponent } = useBottomSheetHelper();
 
   const [igLoginLoading, setIgLoginLoading] = useState(false);
   const [igLogoutLoading, setIgLogoutLoading] = useState(false);
   const [memberCount, setMemberCount] = useState<number | null>(null);
 
-  const isLicensed = useMemo(() => LICENSED_DOMAINS.includes(getUniversityDomain(user.email)), [user]);
+  const isLicensed = LICENSED_DOMAINS.includes(getUniversityDomain(user.email));
+  const orgMenuOptions = isLicensed && user.igUserId && user.igToken ? [
+    { title: "Disconnect Instagram" },
+    { title: "Switch Organization" }
+  ] : isLicensed ? [
+    { title: "Switch Organization" },
+  ] : [
+    { title: "Disconnect Organization" }
+  ];
 
   useEffect(() => {
     const runAsync = async () => {
@@ -82,9 +92,9 @@ const Create = () => {
               const handleAsync = async () => {
                 Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
                 setIgLoginLoading(true);
-                await handleInstagramOauth();
+                const igAuthRes = await handleInstagramOauth();
                 const authUser = auth().currentUser;
-                if (authUser === null) return;
+                if (authUser === null || igAuthRes === null) return;
                 await authUser.getIdTokenResult(true); // force token update to get claims
                 await setUserFromAuthUser(authUser, setUser);
                 setIgLoginLoading(false);
@@ -136,78 +146,108 @@ const Create = () => {
   }
   
   return (
-    <View pointerEvents={igLoginLoading ? "none" : "auto"} className="bg-appBackground flex-1">
-      <FixedSafeAreaView className="z-10 bg-appBackground2" disableBottomSafeArea>
-        <View className="flex-row items-center justify-center px-3 w-screen pb-3">
-          {user.pictureUrl &&
-            <Image className="rounded-full mr-4" source={{ uri: user.pictureUrl }} style={{width: 60, height: 60}} />
-          }
-          <View className="flex-1 gap-1">
-            <Text className="text-appPrimary font-semibold">{user.orgShortName}</Text>
-            {memberCount !== null &&
-              <Text
-                className="text-appForeground italic"
-                onPress={() => {
-                  router.push("viewMemberList");
-                }}
-              >{`${memberCount} member${memberCount === 1 ? "" : "s"}`}</Text>
+    <>
+      <View pointerEvents={igLoginLoading ? "none" : "auto"} className="bg-appBackground flex-1">
+        <FixedSafeAreaView className="z-10 bg-appBackground2" disableBottomSafeArea>
+          <View className="flex-row items-center justify-center px-3 w-screen pb-3">
+            {user.orgPictureUrl &&
+              <Image className="rounded-full mr-4" source={{ uri: user.orgPictureUrl }} style={{width: 60, height: 60}} />
+            }
+            <View className="flex-1 gap-1">
+              <Text className="text-appPrimary font-semibold">{user.orgShortName}</Text>
+              {memberCount !== null &&
+                <Text
+                  className="text-appForeground italic"
+                  onPress={() => {
+                    router.push("viewMemberList");
+                  }}
+                >{`${memberCount} member${memberCount === 1 ? "" : "s"}`}</Text>
+              }
+            </View>
+            {(user.igUserId && user.igToken || isLicensed) &&
+              <ContextMenu dropdownMenuMode actions={orgMenuOptions} onPress={(e) => {
+                const runAsync = async () => {   
+                  const authUser = auth().currentUser;
+                  if (authUser === null) { return; }                 
+                  if (e.nativeEvent.name === "Disconnect Instagram" || e.nativeEvent.name === "Disconnect Organization") {
+                    setIgLogoutLoading(true);
+                    await unlinkOrganization(authUser); // removes auth token custom claims on server
+                    await setUserFromAuthUser(authUser, setUser); // remove token from global user
+                    setIgLogoutLoading(false);
+                  } else if (e.nativeEvent.name === "Switch Organization") {
+                    setIgLoginLoading(true);
+                    const snapshot = await getFirestore().collection("licensedOrgOwnerMappings").where("email", "==", user.email).get();
+                    if (snapshot.docs.length <= 1) {
+                      Alert.alert(
+                        "Cannot change organizations!",
+                        "You do not have access to any other organizations on Gathr. Please contact your university if you feel this is an error.",
+                        [{ text: "Got It", style: "cancel" }],
+                        { cancelable: true }
+                      );
+                      return;
+                    }
+                    const yourOrgs = await Promise.all(snapshot.docs.map(async (doc) => {
+                      const orgId = doc.data().orgId as string;
+                      const profileCache = await ProfileCache.getProfileById(orgId);
+                      if (profileCache === null) {
+                        throw new Error("Could not find organization for given ID");
+                      }
+                      return { title: profileCache.fullName, orgId: orgId };
+                    }));
+                    const selectionResult = await showBottomSheetSelector({
+                      items: yourOrgs,
+                    });
+                    if (selectionResult === null) return;
+                    if (yourOrgs[selectionResult.idx]?.orgId === user.orgId) return;
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Rigid);
+                    await setLicensedOrgClaimsIfPresent(snapshot.docs[selectionResult.idx].data().orgId);
+                    await auth().currentUser?.getIdTokenResult(true);
+                    await setUserFromAuthUser(authUser, setUser);
+                  }
+                };
+                runAsync().catch((e) => { handleError(e); }).finally(() => { setIgLoginLoading(false); });
+              }}>
+                <TouchableOpacity className="pl-4 pr-1">
+                  <MaterialIcons
+                    color={colors.appPrimary}
+                    name="more-vert"
+                    size={25}
+                  />
+                </TouchableOpacity>
+              </ContextMenu>
             }
           </View>
-          {user.igUserId && user.igToken &&
-            <ContextMenu dropdownMenuMode actions={[
-              { title: `Disconnect ${isLicensed ? "Instagram" : "Organization"}` }
-            ]} onPress={(e) => {
-              if (e.nativeEvent.index === 0) {
-                const runAsync = async () => {                    
-                  const authUser = auth().currentUser;
-                  if (authUser === null) { return; }
-                  setIgLogoutLoading(true);
-                  await unlinkInstagram(authUser); // removes auth token custom claims on server
-                  await setUserFromAuthUser(authUser, setUser); // remove token from global user
-                  setIgLogoutLoading(false);
-                };
-                runAsync();
-              }
-            }}>
-              <TouchableOpacity className="pl-4 pr-1">
-                <MaterialIcons
-                  color={colors.appPrimary}
-                  name="more-vert"
-                  size={25}
-                />
-              </TouchableOpacity>
-            </ContextMenu>
-          }
+        </FixedSafeAreaView>
+        <View className="flex-row relative bg-appBackground2/60">
+          <Animated.View
+            className="bg-appForeground absolute h-1 bottom-0"
+            style={{
+              width: width / 2,
+              left: Animated.multiply(slideAnimationOffset, width / 2)
+            }}
+          />
+          {sliderOptions.map((heading, idx) =>
+            <TouchableOpacity key={idx} onPress={() => {
+              pagerRef.current?.setPage(idx);
+            }} className="items-center justify-center h-10 py-1 flex-1">
+              <Text className="text-appPrimary">{heading}</Text>
+            </TouchableOpacity>
+          )}
         </View>
-      </FixedSafeAreaView>
-      <View className="flex-row relative bg-appBackground2/60">
-        <Animated.View
-          className="bg-appForeground absolute h-1 bottom-0"
-          style={{
-            width: width / 2,
-            left: Animated.multiply(slideAnimationOffset, width / 2)
+        <PagerView ref={pagerRef} style={{width: "100%", height: "100%"}}
+          initialPage={0}
+          collapsable={false}
+          overdrag
+          onPageScroll={(e) => {
+            slideAnimationOffset.setValue(e.nativeEvent.position + e.nativeEvent.offset);
           }}
-        />
-        {sliderOptions.map((heading, idx) =>
-          <TouchableOpacity key={idx} onPress={() => {
-            pagerRef.current?.setPage(idx);
-          }} className="items-center justify-center h-10 py-1 flex-1">
-            <Text className="text-appPrimary">{heading}</Text>
-          </TouchableOpacity>
-        )}
+        >
+          <CreateTab igLoginLoading={igLoginLoading} setIgLoginLoading={setIgLoginLoading} />
+          <SemesterSummary />
+        </PagerView>
       </View>
-      <PagerView ref={pagerRef} style={{width: "100%", height: "100%"}}
-        initialPage={0}
-        collapsable={false}
-        overdrag
-        onPageScroll={(e) => {
-          slideAnimationOffset.setValue(e.nativeEvent.position + e.nativeEvent.offset);
-        }}
-      >
-        <CreateTab igLoginLoading={igLoginLoading} setIgLoginLoading={setIgLoginLoading} />
-        <SemesterSummary />
-      </PagerView>
-    </View>
+      <BottomSheetComponent />
+    </>
   )
 }
 

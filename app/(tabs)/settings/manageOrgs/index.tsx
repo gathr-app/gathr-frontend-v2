@@ -1,12 +1,11 @@
-import { View, Text, FlatList, ViewToken, TouchableOpacity } from "react-native";
-import React, { useCallback, useEffect, useState } from "react";
+import { View, Text, FlatList, TouchableOpacity } from "react-native";
+import React, { useEffect, useState } from "react";
 import { ProfileCacheItem } from "@/utils/interfaces";
 import { JoinedOrgLoader } from "@/utils/api/org";
 import { Spinner } from "@/components/progress";
 import { FixedSafeAreaView } from "@/components/fixedSafeAreaView";
-import { useGlobalContext } from "@/app/_layout";
 import { MaterialIcons } from "@expo/vector-icons";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { useRouter } from "expo-router";
 import * as Haptics from "expo-haptics";
 import { ProfileCache } from "@/utils/cache";
 import { joinLeaveOrg } from "@/utils/api/user";
@@ -17,8 +16,6 @@ const { colors } = tailwindConfig.theme.extend;
 const ManageOrgs = () => {
 
   const router = useRouter();
-  const { user } = useGlobalContext();
-  const params = useLocalSearchParams();
 
   useEffect(() => {
     JoinedOrgLoader.reset();

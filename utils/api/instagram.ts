@@ -26,11 +26,11 @@ export const retrieveInstagramProfile: (igTok: string) => Promise<InstagramDetai
   }
 };
 
-export const unlinkInstagram: (authUser: FirebaseAuthTypes.User) => Promise<void> = async (authUser) => {
+export const unlinkOrganization: (authUser: FirebaseAuthTypes.User) => Promise<void> = async (authUser) => {
   try {
     const functions = getFunctions();
-    const unlinkInstagramFunc = httpsCallable(functions, "unlinkInstagram");
-    await unlinkInstagramFunc();
+    const unlinkOrganizationFunc = httpsCallable(functions, "unlinkOrganization");
+    await unlinkOrganizationFunc();
     await authUser.getIdTokenResult(true);
   } catch (error) {
     handleError(error);
@@ -45,11 +45,8 @@ export class IgPostLoader {
   static isLoading = false;
   static igUserId = "";
   static igToken = "";
+  static orgId = "";
   static firestore = getFirestore();
-
-  static isInactive() {
-    return this.igUserId === "" || this.igToken === "";
-  }
 
   static resetPosts() {
     this.nextUrl = null;
@@ -58,9 +55,10 @@ export class IgPostLoader {
     this.isLoading = false;
   }
 
-  static setCredentials(igUserId: string, igToken: string) {
+  static setCredentials(igUserId: string, igToken: string, orgId: string) {
     this.igUserId = igUserId;
     this.igToken = igToken;
+    this.orgId = orgId;
   }
 
   static paginateMediaUrl() {
@@ -96,7 +94,7 @@ export class IgPostLoader {
   };
 
   static async getOnePost(igMediaId: string): Promise<IgGathrPostData | null> { // create post from notificaction press
-    const snapshot = await this.firestore.collection("posts").where("mediaId", "==", `instagram_${igMediaId}`).get();
+    const snapshot = await this.firestore.collection("posts").where("mediaId", "==", `instagram_${igMediaId}`).where("orgId", "==", this.orgId).get();
     if (!snapshot.empty) return null; // do not get post if already posted
     const mediaUrl = `https://graph.instagram.com/v22.0/${igMediaId}?fields=id,caption,media_product_type,media_type,media_url,thumbnail_url,permalink,children{id,media_type,media_url,thumbnail_url}&access_token=${this.igToken}`;
     const igRespJson = await fetchJson(mediaUrl);
@@ -111,7 +109,7 @@ export class IgPostLoader {
   static async getPosts(): Promise<void> {
 
     const fetchGathrPostData = async (igMediaId: string): Promise<[GathrPostData | null, RsvpItem | null]> => {
-      const snapshot = await this.firestore.collection("posts").where("mediaId", "==", `instagram_${igMediaId}`).get();
+      const snapshot = await this.firestore.collection("posts").where("mediaId", "==", `instagram_${igMediaId}`).where("orgId", "==", this.orgId).get();
       if (snapshot.docs.length !== 1) return [null, null];
       const gathrPostData = {
         ...snapshot.docs[0].data(),

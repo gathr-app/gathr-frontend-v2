@@ -17,15 +17,13 @@ const Home = () => {
   useEffect(() => { // deep link handling
     if (backgroundToActiveOrUnknown(appStates)) {
       if (params.formId) {
-        router.dismissTo("home");
-        setTimeout(() => {
-          WebBrowser.openBrowserAsync(`https://docs.google.com/forms/d/${params.formId}/viewform?entry.0=${user.name}&entry.1=${user.email}`);
-        }, 300); // when dismissing from modal, a slight wait is needed for some reason
+        router.dismissTo({ pathname: "home", params: { navigationAnimation: "none" }});
+        router.push(`/checkin?formId=${params.formId}`);
       } else if (params.post) {
-        router.dismissTo("home");
+        router.dismissTo({ pathname: "home", params: { navigationAnimation: "none" }});
         goToBasePost(params.post as string, user.email);
       } else if (params.userId) {
-        router.dismissTo("home");
+        router.dismissTo({ pathname: "home", params: { navigationAnimation: "none" }});
         ProfileCache.getProfileById(params.userId as string).then((cacheItem) => {
           if (cacheItem === null) return;
           router.push({

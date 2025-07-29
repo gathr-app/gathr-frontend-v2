@@ -63,14 +63,14 @@ export const setUserFromAuthUser = async (authUser: FirebaseAuthTypes.User, setU
   UpcomingEventPostLoader.setEmail(email);
   SearchManager.setEmail(email);
   const retrieveInstagramProfilePromise = igToken !== undefined ? retrieveInstagramProfile(igToken) : Promise.resolve(null);
-  const getOrgDetailsPromise = orgId !== undefined ? ProfileCache.getProfileById(orgId) : Promise.resolve(null);
+  const getOrgDetailsPromise = orgId !== undefined ? ProfileCache.getProfileById(orgId, true) : Promise.resolve(null); // getProfileById with refresh due to forced follow your own org
   const [igDetails, orgDetails, userDetails] = await Promise.all([
     retrieveInstagramProfilePromise,
     getOrgDetailsPromise,
     getUserRemoteDetails(authUser),
   ]);
-  if (igToken && igDetails?.userId) {
-    IgPostLoader.setCredentials(igDetails.userId, igToken);
+  if (igToken && igDetails?.userId && orgId) {
+    IgPostLoader.setCredentials(igDetails.userId, igToken, orgId);
   }
   if (orgId) {
     MemberListCache.setCredentials(orgId);
@@ -89,7 +89,7 @@ export const setUserFromAuthUser = async (authUser: FirebaseAuthTypes.User, setU
       orgId: orgId ?? null,
       orgShortName: orgDetails?.shortName ?? null,
       orgFullName: orgDetails?.fullName ?? null,
-      pictureUrl: orgDetails?.profilePicUrl ?? null,
+      orgPictureUrl: orgDetails?.profilePicUrl ?? null,
       igToken: igToken ?? null,
       igPictureUrl: igDetails?.profilePictureUrl ?? null,
       igUserId: igDetails?.userId ?? null,
