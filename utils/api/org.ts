@@ -353,6 +353,12 @@ export class FormResponseHandler {
     guestAbsent: number;
   }> = {};
 
+  static clear() {
+    this.handlers = {};
+    this.semesterMappings = {};
+    this.stats = {};
+  }
+
   static setCredentials = (orgId: string) => {
     this.orgId = orgId;
   };

@@ -1,5 +1,5 @@
 import React, { useEffect } from "react";
-import { Tabs, usePathname } from "expo-router";
+import { Tabs, useGlobalSearchParams, usePathname, useRouter } from "expo-router";
 import * as Haptics from "expo-haptics";
 import { Platform } from "react-native";
 
@@ -8,7 +8,7 @@ import { useGlobalContext } from "../_layout";
 import { EventEmitHandler, requestAllBasePermissionsAskRedirectIfDeclined, showTutorialMessage } from "@/utils/helpers";
 import { IgPostLoader } from "@/utils/api/instagram";
 import { UpcomingEventPostLoader } from "@/utils/api/feed";
-import { CreatedPostLoader, JoinedOrgLoader } from "@/utils/api/org";
+import { CreatedPostLoader, FormResponseHandler, JoinedOrgLoader } from "@/utils/api/org";
 import { ProfileCache } from "@/utils/cache";
 import { useIsFocused } from "@react-navigation/native";
 
@@ -26,9 +26,8 @@ const tabs = [
 
 const TabLayout = () => {
 
-  const { isCreateOptionHidden, navigationDismissDisabled } = useGlobalContext();
+  const { isCreateOptionShown, navigationDismissDisabled } = useGlobalContext();
   const pathname = usePathname();
-  const isFocused = useIsFocused();
 
   useEffect(() => {
     return () => {
@@ -37,6 +36,7 @@ const TabLayout = () => {
       JoinedOrgLoader.reset();
       ProfileCache.clear(); // need to reset this as it contains properties of whether member or not
       CreatedPostLoader.reset();
+      FormResponseHandler.clear();
     };
   }, []);
 
@@ -77,7 +77,7 @@ const TabLayout = () => {
             options={{
               headerShown: false,
               title: capitalizedTab,
-              href: tab === "create" && isCreateOptionHidden ? null : undefined,
+              href: tab === "create" && !isCreateOptionShown ? null : undefined,
               tabBarIcon: ({ color }) => (
                 <TabIcon
                   iconName={iconName}

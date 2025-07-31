@@ -19,9 +19,9 @@ const UserOnboarding1 = () => {
   const [carouselIdx, setCarouselIdx] = useState(0);
   const router = useRouter();
   const carouselRef = useRef<CarouselRef>(null);
-  const { isCreateOptionHidden } = useGlobalContext();
+  const { isCreateOptionShown } = useGlobalContext();
 
-  const slides = isCreateOptionHidden ? [
+  const slides = !isCreateOptionShown ? [
     { imgId: 1, text: "Rediscover your campus", subText: "Gathr helps you find your community and stay connected with organizations you care about. Swipe to learn more." },
     { imgId: 2, text: "Discover organizations", subText: "Explore categories or search for what interests you." },
     { imgId: 3, text: "Stay connected", subText: "Get notified when your favorite organizations post. Never miss an event again." },
@@ -42,7 +42,7 @@ const UserOnboarding1 = () => {
       carouselRef.current?.snapTo(carouselIdx + 1);
     } else {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
-      router.replace(isCreateOptionHidden ? "home" : "create");
+      router.replace(isCreateOptionShown ? "create" : "home");
     }
   };
 

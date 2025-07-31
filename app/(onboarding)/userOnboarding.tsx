@@ -27,7 +27,7 @@ const UserOnboarding = () => {
   const [tagSelectionState, setTagSelectionState] = useState<boolean[]>(Array(tags.length).fill(false));
   const [isLoading, setIsLoading] = useState(false);
 
-  const { user, setUser, isCreateOptionHidden, setIsCreateOptionHidden } = useGlobalContext();
+  const { user, setUser, isCreateOptionShown, setIsCreateOptionShown } = useGlobalContext();
   const givenName = useMemo(() => user.name.split(",")[1]?.trim() ?? user.name, []);
 
   const router = useRouter();
@@ -35,10 +35,10 @@ const UserOnboarding = () => {
 
   useEffect(() => {
     if (isLicensed) {
-      setIsCreateOptionHidden(false);
-      AsyncStorage.setItem("pref_isCreateOptionHidden", "false");
+      setIsCreateOptionShown(true);
+      AsyncStorage.setItem("pref_isCreateOptionShown", "true");
     }
-  }, [])
+  }, []);
 
   return (
     <FixedSafeAreaView className="flex-1 bg-appBackground items-start w-full">
@@ -66,16 +66,16 @@ const UserOnboarding = () => {
           onPress={() => {
             Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Rigid);
             LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-            setIsCreateOptionHidden(!isCreateOptionHidden);
-            AsyncStorage.setItem("pref_isCreateOptionHidden", String(!isCreateOptionHidden));
+            setIsCreateOptionShown(!isCreateOptionShown);
+            AsyncStorage.setItem("pref_isCreateOptionShown", String(!isCreateOptionShown));
           }}
         >
           <MaterialIcons
-            color={isCreateOptionHidden ? colors.appSecondary : colors.appForeground}
-            name={isCreateOptionHidden ? "radio-button-unchecked" : "task-alt"}
+            color={isCreateOptionShown ? colors.appForeground : colors.appSecondary}
+            name={isCreateOptionShown ? "task-alt" : "radio-button-unchecked"}
             size={20}
           />
-          <Text className={isCreateOptionHidden ? "text-appSecondary" : "text-appForeground"}>I Am Joining as an Organization</Text>
+          <Text className={isCreateOptionShown ? "text-appForeground" : "text-appSecondary"}>I Am Joining as an Organization</Text>
         </TouchableOpacity>
       }
       <Text className="mt-4 mb-2 mx-4 text-lg text-center text-appPrimary">What are your interests?</Text>

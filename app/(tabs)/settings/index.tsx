@@ -108,7 +108,7 @@ const SettingsDropDownItem: React.FC<{ prefKey: string; options: [string, string
 
 const Settings = () => {
   const router = useRouter();
-  const { user, isCreateOptionHidden, setIsCreateOptionHidden, appStates, setNavigationDismissDisabled } = useGlobalContext();
+  const { user, isCreateOptionShown, setIsCreateOptionShown, appStates, setNavigationDismissDisabled } = useGlobalContext();
   const givenName = useMemo(() => user.name.split(",")[1]?.trim() ?? user.name, []);
   const params = useLocalSearchParams();
 
@@ -237,16 +237,16 @@ const Settings = () => {
             <SettingsToggleItem
               text="Organization Mode"
               icon="group"
-              isSelected={!isCreateOptionHidden}
-              description={!isCreateOptionHidden && user.igToken === null ? "Please connect an Instagram account to edit these settings" : undefined}
+              isSelected={isCreateOptionShown}
+              description={isCreateOptionShown && user.igToken === null ? "Please connect an Instagram account to edit these settings" : undefined}
               onPress={async () => {
                 Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Rigid);
-                setIsCreateOptionHidden(!isCreateOptionHidden);
-                AsyncStorage.setItem("pref_isCreateOptionHidden", String(!isCreateOptionHidden));
+                setIsCreateOptionShown(!isCreateOptionShown);
+                AsyncStorage.setItem("pref_isCreateOptionShown", String(!isCreateOptionShown));
               }}
             />
           }
-          <Animated.View layout={LinearTransition} className={`overflow-hidden ${isCreateOptionHidden ? "h-0" : "h-auto"}`}>
+          <Animated.View layout={LinearTransition} className={`overflow-hidden ${isCreateOptionShown ? "h-auto" : "h-0"}`}>
             {(isLicensed || user.igToken !== null) &&
               <>
                 <SettingsItem text="Edit Organization" icon="manage-accounts" onPress={() => { router.push("settings/editOrg"); }} />

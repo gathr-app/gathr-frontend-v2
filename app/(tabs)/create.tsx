@@ -18,10 +18,10 @@ import { setUserFromAuthUser } from "@/utils/user";
 import SemesterSummary from "@/components/createTabs/semesterSummary";
 import { LICENSED_DOMAINS } from "@/utils/constants";
 import { handleInstagramOauth } from "@/utils/api/oauth";
-import { FileUploadManager, setLicensedOrgClaimsIfPresent } from "@/utils/api/org";
+import { FileUploadManager, FormResponseHandler, setLicensedOrgClaimsIfPresent } from "@/utils/api/org";
 import { ProfileCache } from "@/utils/cache";
 import ContextMenu from "react-native-context-menu-view";
-import { getUniversityDomain, handleError } from "@/utils/helpers";
+import { EventEmitHandler, getUniversityDomain, handleError } from "@/utils/helpers";
 import { useIsFocused } from "@react-navigation/native";
 import { useBottomSheetHelper } from "@/components/bottomSheet";
 import { getFirestore } from "@react-native-firebase/firestore";
@@ -32,7 +32,7 @@ const Create = () => {
 
   const router = useRouter();
   const pagerRef = useRef<PagerView | null>(null);
-  const { setIsCreateOptionHidden, user, setUser } = useGlobalContext();
+  const { setIsCreateOptionShown, user, setUser } = useGlobalContext();
   const slideAnimationOffset = useRef(new Animated.Value(0)).current;
   const sliderOptions = useRef(["Create", "Stats"]).current;
   const { width } = useWindowDimensions();
@@ -126,8 +126,8 @@ const Create = () => {
               Don't represent a student organization?{" "}
               <Text className="text-appForeground text-xs" onPress={() => {
                 if (igLoginLoading) { return; }
-                setIsCreateOptionHidden(true);
-                AsyncStorage.setItem("pref_isCreateOptionHidden", "true");
+                setIsCreateOptionShown(false);
+                AsyncStorage.setItem("pref_isCreateOptionShown", "false");
                 router.replace("home");
               }}>
                 Hide this tab.{" "}
@@ -150,22 +150,7 @@ const Create = () => {
       <View pointerEvents={igLoginLoading ? "none" : "auto"} className="bg-appBackground flex-1">
         <FixedSafeAreaView className="z-10 bg-appBackground2" disableBottomSafeArea>
           <View className="flex-row items-center justify-center px-3 w-screen pb-3">
-            {user.orgPictureUrl &&
-              <Image className="rounded-full mr-4" source={{ uri: user.orgPictureUrl }} style={{width: 60, height: 60}} />
-            }
-            <View className="flex-1 gap-1">
-              <Text className="text-appPrimary font-semibold">{user.orgShortName}</Text>
-              {memberCount !== null &&
-                <Text
-                  className="text-appForeground italic"
-                  onPress={() => {
-                    router.push("viewMemberList");
-                  }}
-                >{`${memberCount} member${memberCount === 1 ? "" : "s"}`}</Text>
-              }
-            </View>
-            {(user.igUserId && user.igToken || isLicensed) &&
-              <ContextMenu dropdownMenuMode actions={orgMenuOptions} onPress={(e) => {
+            <ContextMenu dropdownMenuMode actions={orgMenuOptions} onPress={(e) => {
                 const runAsync = async () => {   
                   const authUser = auth().currentUser;
                   if (authUser === null) { return; }                 
@@ -203,19 +188,24 @@ const Create = () => {
                     await setLicensedOrgClaimsIfPresent(snapshot.docs[selectionResult.idx].data().orgId);
                     await auth().currentUser?.getIdTokenResult(true);
                     await setUserFromAuthUser(authUser, setUser);
+                    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
                   }
                 };
                 runAsync().catch((e) => { handleError(e); }).finally(() => { setIgLoginLoading(false); });
               }}>
-                <TouchableOpacity className="pl-4 pr-1">
-                  <MaterialIcons
-                    color={colors.appPrimary}
-                    name="more-vert"
-                    size={25}
-                  />
-                </TouchableOpacity>
-              </ContextMenu>
-            }
+              <Image className="rounded-full mr-4" source={{ uri: user.orgPictureUrl }} style={{ width: 60, height: 60 }} />
+            </ContextMenu>
+            <View className="flex-1 gap-1">
+              <Text className="text-appPrimary font-semibold">{user.orgShortName}</Text>
+              {memberCount !== null &&
+                <Text
+                  className="text-appForeground italic"
+                  onPress={() => {
+                    router.push("viewMemberList");
+                  }}
+                >{`${memberCount} member${memberCount === 1 ? "" : "s"}`}</Text>
+              }
+            </View>
           </View>
         </FixedSafeAreaView>
         <View className="flex-row relative bg-appBackground2/60">

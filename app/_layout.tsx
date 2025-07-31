@@ -18,7 +18,7 @@ import { JoinedOrgLoader } from "@/utils/api/org";
 import { uploadFcm } from "@/utils/api/user";
 import { ProfileCache } from "@/utils/cache";
 import { GlobalData } from "@/utils/globalData";
-import { createEventFromGathrPostData, findEventInCalendar, handlePushBackgroundOperation } from "@/utils/helpers";
+import { createEventFromGathrPostData, findEventInCalendar, getUniversityDomain, handlePushBackgroundOperation } from "@/utils/helpers";
 import { GlobalContextProps, IsLoggedIn, UserProps } from "@/utils/interfaces";
 import "@/utils/interopCssHelper";
 import { setUserFromAuthUser } from "@/utils/user";
@@ -28,6 +28,7 @@ import { AppState, AppStateStatus, Platform, View } from "react-native";
 import "../global.css";
 import { SearchManager } from "@/utils/api/search";
 import { isReviewMode } from "@/utils/api/metadata";
+import { LICENSED_DOMAINS } from "@/utils/constants";
 
 const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
@@ -68,6 +69,7 @@ const RootLayout: React.FC = () => {
 
   const router = useRouter();
   const globalSearchParams = useGlobalSearchParams();
+  console.log(globalSearchParams)
 
   // can be "unknown", "no", or "yes"
   // "unknown" is set initially
@@ -93,7 +95,7 @@ const RootLayout: React.FC = () => {
   });
   // navigation animation, usually set to "fade" or "default" (fade is used for intro screen, and none is used to
   const [navigationDismissDisabled, setNavigationDismissDisabled] = useState(false); // during loading screens, we sometimes need to stop the user from breaking loading flow by dismiss gestures
-  const [isCreateOptionHidden, setIsCreateOptionHidden] = useState(true); // used to differentiate between user and creator mod by not providing create button
+  const [isCreateOptionShown, setIsCreateOptionShown] = useState(false); // used to differentiate between user and creator mod by not providing create button
   const [appStates, setAppStates] = useState<{ current: AppStateStatus; last: AppStateStatus }>({
     current: "unknown",
     last: "unknown",
@@ -105,6 +107,7 @@ const RootLayout: React.FC = () => {
     if (isLoggedIn === "unknown") { return; } // do not do anything on mount
     if (isLoggedIn === "no") {
       router.dismissTo({pathname: "auth", params: { navigationAnimation: "fade" }}); // need to authenticate firebase
+      router.setParams({ navigationAnimation: "default"});
       return;
     }
     const uid = auth().currentUser!.uid!;
@@ -117,16 +120,21 @@ const RootLayout: React.FC = () => {
       } else {
         messaging().getInitialNotification().then((initMessage) => {
           if (initMessage === null) { // the app wasn't opened from a push notif so go to app as usual
-            AsyncStorage.getItem("pref_isCreateOptionHidden", (_, isCreateOptionHidden_) => {
-              const isCreateOptionHiddenBool = isCreateOptionHidden_ === "true" || !isCreateOptionHidden_; // true if not defined
-              setIsCreateOptionHidden(isCreateOptionHiddenBool);
+            AsyncStorage.getItem("pref_isCreateOptionShown", (_, isCreateOptionShown_) => {
+              const isCreateOptionShownBool = isCreateOptionShown_ === "true";
+              setIsCreateOptionShown(isCreateOptionShownBool);
               let deepLink: string | null = null;
               const dest = globalSearchParams.destination;
               if (typeof dest === "string") {
                 deepLink = formatDeepLinkIfNeeded(dest);
               }
               if (deepLink === null) {
-                router.replace({pathname: isCreateOptionHiddenBool ? "home" : "create", params: { navigationAnimation: "fade" }});
+                const isLicensed = LICENSED_DOMAINS.includes(getUniversityDomain(user.email));
+                if (isLicensed) {
+                  setIsCreateOptionShown(true);
+                  AsyncStorage.setItem("pref_isCreateOptionShown", "true");
+                }
+                router.replace({pathname: isCreateOptionShownBool || isLicensed ? "create" : "home", params: { navigationAnimation: "fade" }});
               } else {
                 router.replace(deepLink);
               }
@@ -281,8 +289,8 @@ const RootLayout: React.FC = () => {
             setUser,
             navigationDismissDisabled,
             setNavigationDismissDisabled,
-            isCreateOptionHidden,
-            setIsCreateOptionHidden,
+            isCreateOptionShown,
+            setIsCreateOptionShown,
             appStates,
           }}
         >{/* Global access to important values and state */}
@@ -291,15 +299,12 @@ const RootLayout: React.FC = () => {
             animation: (globalSearchParams.navigationAnimation as StackAnimationTypes | undefined) ?? "default",
             gestureEnabled: !navigationDismissDisabled,
           }}>
-            <Stack.Screen name="(modals)/igPostSelector" options={{ presentation: "modal" }} />
-            <Stack.Screen name="(modals)/createPostWrapper" options={{ presentation: "modal" }} />
-            <Stack.Screen name="(modals)/checkin" options={{ presentation: "modal" }} />
-            <Stack.Screen name="(onboarding)/orgOnboarding" options={{
-              presentation: "modal",
-              gestureEnabled: false
-            }} />
-            <Stack.Screen name="(modals)/viewMemberList" options={{ presentation: "modal" }} />
-            <Stack.Screen name="(modals)/summaryIndividual" options={{ presentation: "modal" }} />
+            <Stack.Screen name="(modals)/igPostSelector" options={{ presentation: "modal", animation: "default" }} />
+            <Stack.Screen name="(modals)/createPostWrapper" options={{ presentation: "modal", animation: "default" }} />
+            <Stack.Screen name="(modals)/checkin" options={{ presentation: "modal", animation: "default" }} />
+            <Stack.Screen name="(onboarding)/orgOnboarding" options={{ presentation: "modal", animation: "default", gestureEnabled: false }} />
+            <Stack.Screen name="(modals)/viewMemberList" options={{ presentation: "modal", animation: "default" }} />
+            <Stack.Screen name="(modals)/summaryIndividual" options={{ presentation: "modal", animation: "default" }} />
           </Stack>
           <NotifierRoot duplicateBehavior="proceed" useRNScreensOverlay />{/* React Native Notifier. duplicateBehavior="proceed" allows multiple notifs when user spams calendar add button. useRNScreensOverlay allows notif to appear over iOS modal */}
         </GlobalContext.Provider>

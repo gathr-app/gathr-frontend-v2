@@ -34,6 +34,8 @@ export const FeedImageOrVideo: React.FC<{
   const player = useVideoPlayer({ uri: mediaType === "video" ? mediaItem.url : undefined });
   const isFocused = useIsFocused();
 
+  const sizeStyle = { width: width, height: width * aspectRatio.actual * aspectRatio.scale };
+
   useEventListener(player, "statusChange", ({ status }) => {
     if (status === "readyToPlay" && startPlayWhenReady.current) {
       startPlayWhenReady.current = false;
@@ -101,23 +103,17 @@ export const FeedImageOrVideo: React.FC<{
   }, [isFocused]);
 
   return (
-    <View className="bg-appBackground items-center" style={{ width: width, height: width * aspectRatio.actual * aspectRatio.scale }}>
+    <View className="bg-appBackground items-center" style={sizeStyle}>
       {mediaType === "image" ?
         <Image
           contentFit="contain"
           style={{ width: "100%", height: "100%" }}
           source={mediaItem.url}
         /> :
-        <Pressable onPress={() => {
-          if (player.playing) {
-            videoPlayerRef.current?.enterFullscreen();
-          } else {
-            player.play();
-          }
-        }}>
+        <>
           <VideoView
             ref={videoPlayerRef}
-            style={{ width: width, height: width * aspectRatio.actual * aspectRatio.scale }}
+            style={sizeStyle}
             allowsFullscreen
             nativeControls={allowVidNativeControls}
             allowsVideoFrameAnalysis={false}
@@ -125,6 +121,15 @@ export const FeedImageOrVideo: React.FC<{
             onFullscreenEnter={() => { setAllowVidNativeControls(true); }}
             onFullscreenExit={() => { setAllowVidNativeControls(false); }}
           />
+          <Pressable className="absolute w-full h-full" onPress={() => {
+            if (player.playing) {
+              setAllowVidNativeControls(true); // redundantly set this or we get stuck in fullscreen for some reason in android
+              videoPlayerRef.current?.enterFullscreen();
+            } else {
+              player.play();
+            }
+          }}>
+          </Pressable>
           {isVidReplayShown &&
             <Pressable onPress={() => {
               player.replay();
@@ -140,7 +145,7 @@ export const FeedImageOrVideo: React.FC<{
               </View>
             </Pressable>
           }
-        </Pressable>
+        </>
       }
     </View>
   )

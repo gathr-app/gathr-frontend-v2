@@ -42,8 +42,8 @@ export interface GlobalContextProps {
   setUser: React.Dispatch<React.SetStateAction<UserProps>>;
   navigationDismissDisabled: boolean;
   setNavigationDismissDisabled: React.Dispatch<React.SetStateAction<boolean>>;
-  isCreateOptionHidden: boolean;
-  setIsCreateOptionHidden: React.Dispatch<React.SetStateAction<boolean>>;
+  isCreateOptionShown: boolean;
+  setIsCreateOptionShown: React.Dispatch<React.SetStateAction<boolean>>;
   appStates: {
     last: AppStateStatus;
     current: AppStateStatus;

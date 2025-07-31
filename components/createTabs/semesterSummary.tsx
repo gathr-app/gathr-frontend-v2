@@ -1,5 +1,5 @@
 import { View, Text, TouchableOpacity, RefreshControl, ScrollView, Alert } from "react-native";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { formatPercentage, getRecentSemesters, showAlert } from "@/utils/helpers";
 import { FormResponseHandler, sendAnalyticsMail } from "@/utils/api/org";
 import ContextMenu from "react-native-context-menu-view";
@@ -11,6 +11,7 @@ import { summaryBarColors } from "@/utils/constants";
 import { BarChartItem } from "../barChartItem";
 // import SegmentedControl from "@react-native-segmented-control/segmented-control";
 import * as Haptics from "expo-haptics";
+import { useGlobalContext } from "@/app/_layout";
 
 const semesterOptions = getRecentSemesters(12);
 
@@ -56,9 +57,17 @@ const SemesterSummary = () => {
     isLoading: true,
   });
 
+  const { user } = useGlobalContext();
+  const lastCheckedOrgId = useRef(user.orgId)
   useEffect(() => {
+    console.log("q")
+    if (lastCheckedOrgId.current !== user.orgId) {
+      console.log("w")
+      FormResponseHandler.clear();
+      lastCheckedOrgId.current = user.orgId;
+    }
     loadSummaryData();
-  }, [selectedSemester]);
+  }, [selectedSemester, user.orgId]);
 
   const metrics = summaryData.stats ? [
     formatPercentage((summaryData.stats.memberPresent + summaryData.stats.guestPresent) / (summaryData.stats.memberPresent + summaryData.stats.guestPresent + summaryData.stats.memberAbsent + summaryData.stats.guestAbsent)),
