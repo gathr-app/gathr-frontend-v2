@@ -273,7 +273,11 @@ const Settings = () => {
           </Animated.View>
         </SettingsGroup>
         <SettingsGroup heading="Let's Talk">
-          <SettingsItem text="Leave a Review" icon="star" onPress={() => { Linking.openURL("https://apps.apple.com/app/id6569248386?action=write-review"); }} isNotNavigator />
+          <SettingsItem text="Leave a Review" icon="star" onPress={() => {
+            MetadataHandler.getMetadataItem(Platform.OS === "ios" ? "appStoreReviewUrl" : "playStoreReviewUrl").then((reviewUrl) => {
+              reviewUrl && Linking.openURL(reviewUrl);
+            });
+          }} isNotNavigator />
           <SettingsItem text="Follow Us on Instagram" icon="instagram" onPress={() => { Linking.openURL("https://instagram.com/theofficialgathr"); }} isNotNavigator />
           <ContextMenu
             dropdownMenuMode
@@ -294,7 +298,7 @@ const Settings = () => {
           >
             <SettingsItem text="Talk to a Founder" icon="call" onPress={() => { }} isNotNavigator />
           </ContextMenu>
-          <SettingsItem text="Report a Bug" icon="bug-report" onPress={() => {
+          <SettingsItem text="Report Bug / Leave Feedback" icon="bug-report" onPress={() => {
             MetadataHandler.getMetadataItem("reportBug").then((reportBug) => {
               if (reportBug === null) {
                 currentlyNotAvailable();

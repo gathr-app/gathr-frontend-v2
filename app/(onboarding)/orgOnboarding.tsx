@@ -1,4 +1,4 @@
-import { View, Text, ScrollView, TouchableOpacity, LayoutAnimation, Alert } from "react-native"
+import { View, Text, ScrollView, TouchableOpacity, LayoutAnimation, Alert, Platform } from "react-native"
 import React, { useState } from "react";
 import { useRouter } from "expo-router";
 import * as Haptics from "expo-haptics";
@@ -26,7 +26,7 @@ const OrgOnboarding = () => {
   const router = useRouter();
 
   return (
-    <FixedSafeAreaView className="flex-1 bg-appBackground" disableTopSafeArea>
+    <FixedSafeAreaView className="flex-1 bg-appBackground" disableTopSafeArea={Platform.OS === "ios"}>
       <Text className="font-bold text-2xl text-appPrimary mt-6 mx-4 mb-1">{`Welcome, ${user.igDisplayName}!`}</Text>
       <Text className="text-appPrimary mb-3 mx-4">We need some basic information to better connect you with students who may be interested in your organization.</Text>
       <View className="h-[1] bg-appSecondary mx-4 mb-4" />
@@ -57,7 +57,7 @@ const OrgOnboarding = () => {
         <View>
           <Text className="mb-3 mx-4 text-appPrimary">Select up to 3 categories that your organization best identifies with.</Text>
           <DropdownSet
-            choices={displayCategories.map((c) => c.name)}
+            choices={displayCategories.map((c) => c.name.replaceAll("\n", " "))}
             limit={3}
             onSelectionChange={setSelectedTags}
             placeholderPrefix="Category"

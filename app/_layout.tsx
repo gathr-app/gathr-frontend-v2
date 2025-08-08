@@ -18,7 +18,7 @@ import { JoinedOrgLoader } from "@/utils/api/org";
 import { uploadFcm } from "@/utils/api/user";
 import { ProfileCache } from "@/utils/cache";
 import { GlobalData } from "@/utils/globalData";
-import { createEventFromGathrPostData, findEventInCalendar, getUniversityDomain, handlePushBackgroundOperation } from "@/utils/helpers";
+import { getUniversityDomain, handlePushBackgroundOperation, IsFirstAppOpen } from "@/utils/helpers";
 import { GlobalContextProps, IsLoggedIn, UserProps } from "@/utils/interfaces";
 import "@/utils/interopCssHelper";
 import { setUserFromAuthUser } from "@/utils/user";
@@ -69,7 +69,6 @@ const RootLayout: React.FC = () => {
 
   const router = useRouter();
   const globalSearchParams = useGlobalSearchParams();
-  console.log(globalSearchParams)
 
   // can be "unknown", "no", or "yes"
   // "unknown" is set initially
@@ -107,7 +106,7 @@ const RootLayout: React.FC = () => {
     if (isLoggedIn === "unknown") { return; } // do not do anything on mount
     if (isLoggedIn === "no") {
       router.dismissTo({pathname: "auth", params: { navigationAnimation: "fade" }}); // need to authenticate firebase
-      router.setParams({ navigationAnimation: "default"});
+      //outer.setParams({ navigationAnimation: "default"});
       return;
     }
     const uid = auth().currentUser!.uid!;
@@ -182,8 +181,16 @@ const RootLayout: React.FC = () => {
     let removeAuthListener: (() => void) | undefined = undefined;
     const prepareAuth: () => Promise<IsLoggedIn | null> = async () => {
       const user = auth().currentUser; // is firebase user available (is logged in?)
+      const APP_MIGRATION_FLAG = await IsFirstAppOpen.check("2.1.1");
+      if (APP_MIGRATION_FLAG) {
+        await AsyncStorage.clear();
+        await AsyncStorage.setItem("isFirstAppOpenFlag_2.1.1", "true");
+      }
       if (user !== null && user.email !== null) {
-        await setUserFromAuthUser(user, setUser); // always use this function to set user details (3rd argument is optional)
+        if (APP_MIGRATION_FLAG) {
+          await user.getIdTokenResult(true);
+        }
+        await setUserFromAuthUser(user, setUser); // always use this function to set user details
         return "yes";
       } else {
         return null; // don't return "no" as the "no" state will be set by the auth listener below
@@ -192,7 +199,7 @@ const RootLayout: React.FC = () => {
     const onAppStart = async () => {
       const [isLoggedIn, isReview] = await Promise.all([
         prepareAuth(),
-        isReviewMode()
+        isReviewMode(),
       ]);
       GlobalData.isReview = isReview;
       if (isLoggedIn !== null) {
@@ -251,7 +258,7 @@ const RootLayout: React.FC = () => {
       if (router.canDismiss()) {
         router.dismissAll();
       }
-      router.replace("create");
+      router.replace({ pathname: "create", params: { nonce: Date.now().toString() }}); // the nonce forces a rerender if already on create tab
     } else if (data.mode === "respondCreate" || data.mode === "respondUpdate" || data.mode === "respondGenericUpdate") {
       goToBasePost(data.docId as string, user.email);
     }

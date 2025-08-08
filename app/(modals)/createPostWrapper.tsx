@@ -18,8 +18,6 @@ const backButtonWidth = 40;
 
 const CreatePostWrapper = () => {
 
-  //TODO: test date picker functionality on android
-
   const { navigationDismissDisabled } = useGlobalContext();
   const router = useRouter();
   const pagerRef = useRef<PagerView | null>(null);
@@ -101,7 +99,7 @@ const CreatePostWrapper = () => {
           </PagerView>
         </View>
       </View>
-      <FixedSafeAreaView className="bg-appBackground" disableTopSafeArea />{/* Need this or appBackground2 seen at bottom of view (TODO: check) */}
+      <FixedSafeAreaView className="bg-appBackground" disableTopSafeArea />
     </FixedSafeAreaView>
   )
 }

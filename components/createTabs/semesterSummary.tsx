@@ -60,9 +60,7 @@ const SemesterSummary = () => {
   const { user } = useGlobalContext();
   const lastCheckedOrgId = useRef(user.orgId)
   useEffect(() => {
-    console.log("q")
     if (lastCheckedOrgId.current !== user.orgId) {
-      console.log("w")
       FormResponseHandler.clear();
       lastCheckedOrgId.current = user.orgId;
     }

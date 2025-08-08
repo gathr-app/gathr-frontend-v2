@@ -93,6 +93,8 @@ const EditOrg = () => {
             maxLength={200}
             placeholderTextColor={colors.appSecondary}
             editable={!navigationDismissDisabled}
+            textAlign="left"
+            textAlignVertical="top"
           />
         </View>
         <Text className="mb-3 mx-4 text-appPrimary">Select up to 5 majors that are most relevant to your organization.</Text>

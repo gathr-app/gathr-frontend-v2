@@ -16,7 +16,7 @@ const config: ExpoConfig = {
     "gathr",
     // "venmo2273" // to be used in future feature
   ],
-  version: "2.0.4",
+  version: "2.1.2",
   orientation: "portrait",
   icon: "./assets/splash.png",
   userInterfaceStyle: "dark",
@@ -32,7 +32,9 @@ const config: ExpoConfig = {
         "remote-notification",
         "remote-notification"
       ],
-      ITSAppUsesNonExemptEncryption: false
+      ITSAppUsesNonExemptEncryption: false,
+      NSCalendarsUsageDescription: "Gathr needs access to your calendar to sync event updates!",
+      NSUserNotificationUsageDescription: "Gathr needs permission to send you event reminders and updates!"
     },
     associatedDomains: [
       "applinks:getgathr.app",
@@ -60,7 +62,8 @@ const config: ExpoConfig = {
       foregroundImage: "./assets/app-icon-android.png",
     },
     package: IS_DEV ? "com.marchforth.gathrappdev" : "com.marchforth.gathrapp",
-    googleServicesFile: IS_DEV ? "./serviceInfo/google-services-dev.json" : "./serviceInfo/google-services.json"
+    googleServicesFile: IS_DEV ? "./serviceInfo/google-services-dev.json" : "./serviceInfo/google-services.json",
+    permissions: ["android.permission.POST_NOTIFICATIONS"],
   },
   plugins: [
     "expo-router",
@@ -72,7 +75,12 @@ const config: ExpoConfig = {
       {
         ios: {
           useFrameworks: "static"
-        }
+        },
+        android: {
+          compileSdkVersion: 35,
+          targetSdkVersion: 35,
+          buildToolsVersion: "35.0.0"
+        },
       }
     ],
     [

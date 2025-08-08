@@ -94,7 +94,10 @@ const Create = () => {
                 setIgLoginLoading(true);
                 const igAuthRes = await handleInstagramOauth();
                 const authUser = auth().currentUser;
-                if (authUser === null || igAuthRes === null) return;
+                if (authUser === null || igAuthRes === null) {
+                  setIgLoginLoading(false);
+                  return;
+                };
                 await authUser.getIdTokenResult(true); // force token update to get claims
                 await setUserFromAuthUser(authUser, setUser);
                 setIgLoginLoading(false);
@@ -141,9 +144,9 @@ const Create = () => {
     );
   }
 
-  if (user.orgId === null) {
-    throw new Error("Invariant violation: Org ID must be defined.");
-  }
+  // if (user.orgId === null) {
+  //   throw new Error("Invariant violation: Org ID must be defined.");
+  // }
   
   return (
     <>

@@ -20,7 +20,7 @@ import { FileUploadManager, propagatePostUpdate } from "@/utils/api/org";
 import { BottomSheetSelectorProps, BottomSheetSelectionItem, useBottomSheetHelper } from "@/components/bottomSheet";
 import ProgressRing from "../progressRing";
 import { useIsFocused } from "@react-navigation/native";
-import { Sortable, SortableItem, SortableRenderItemProps, SortableDirection } from "react-native-reanimated-dnd";
+import { Sortable, SortableItem, SortableRenderItemProps } from "@/components/sortable";
 import { LinearGradient } from "expo-linear-gradient";
 import * as VideoThumbnails from "expo-video-thumbnails";
 import { CreatorPreviewImageOrVideo } from "../dynamicImage";
@@ -72,35 +72,36 @@ const HorizontalImageSelector: React.FC<{
   const renderItem = useCallback((renderProps: SortableRenderItemProps<MediaUploadItem>) => {
     const {
       item,
+      index,
       id,
       positions,
       leftBound,
-      autoScrollHorizontalDirection,
       itemsCount,
       itemWidth,
       gap,
       paddingHorizontal,
+      containerWidth,
     } = renderProps;
     return (
       <SortableItem
+        index={index}
         data={item}
         id={id}
         key={id}
         positions={positions}
         leftBound={leftBound}
-        autoScrollHorizontalDirection={autoScrollHorizontalDirection}
         itemsCount={itemsCount}
-        direction={SortableDirection.Horizontal}
         itemWidth={itemWidth}
         gap={gap}
         paddingHorizontal={paddingHorizontal}
+        containerWidth={containerWidth}
         onMove={(_, from, to) => {
           const [movedUuid] = FileUploadManager._uuidOrder.splice(from, 1);
           FileUploadManager._uuidOrder.splice(to, 0, movedUuid);
           EventEmitHandler.emit("createPostReorderOrDelete");
         }}
       >
-        <TouchableOpacity onPress={() => {
+        <TouchableOpacity style={{ width: MEDIA_ITEM_SIZE, height: MEDIA_ITEM_SIZE }} onPress={() => {
           const runAsync = async () => {
             const items: BottomSheetSelectionItem[] = [
               { icon: "photo", title: "Preview" },
@@ -163,7 +164,6 @@ const HorizontalImageSelector: React.FC<{
     <Sortable
       data={sortedData}
       renderItem={renderItem}
-      direction={SortableDirection.Horizontal}
       itemWidth={MEDIA_ITEM_SIZE}
       gap={12}
       style={{ backgroundColor: colors.appBackground }}
@@ -424,20 +424,20 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean, setIsPreviewingM
                 </TouchableOpacity> :
                 <View style={{ width: 0, height: MEDIA_ITEM_SIZE }} />
               }
-              <MemoizedHorizontalImageSelector
-                mediaItems={selectedMedia}
-                setMediaItems={setSelectedMedia}
-                showBottomSheetSelector={showBottomSheetSelector}
-                uploadSelectedFiles={uploadSelectedFiles}
-                onPreviewSelect={openImgPreview}
-              />
-              <LinearGradient
+                <MemoizedHorizontalImageSelector
+                  mediaItems={selectedMedia}
+                  setMediaItems={setSelectedMedia}
+                  showBottomSheetSelector={showBottomSheetSelector}
+                  uploadSelectedFiles={uploadSelectedFiles}
+                  onPreviewSelect={openImgPreview}
+                />
+              {/* <LinearGradient
                 colors={[colors.appBackground + "00", colors.appBackground]}
                 start={[0, 0]}
                 end={[1, 0]}
                 style={{position: "absolute", right: 0, top: 0, height: "100%", width: 32, marginRight: 16}}
                 pointerEvents="none"
-              />
+              /> */}
             </View>
 
             <View className="flex-row items-center justify-between px-4 mb-3">
@@ -472,6 +472,8 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean, setIsPreviewingM
                 maxLength={2500}
                 placeholderTextColor={colors.appSecondary}
                 editable={!textInputsDisabled}
+                textAlign="left"
+                textAlignVertical="top"
               />
             </View>
           </>
@@ -615,10 +617,8 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean, setIsPreviewingM
             });
             if (isCreating) {
               GlobalData.writePostFlag = "create";
-            } else if (segmentedControlIdx === 1) {
+            } else if (segmentedControlIdx === 1 || segmentedControlIdx === 0) {
               GlobalData.writePostFlag = "update";
-            } else if (segmentedControlIdx === 0) {
-              showAlert("Post details saved!");
             }
             router.dismissAll();
             setNavigationDismissDisabled(false);

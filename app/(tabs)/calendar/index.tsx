@@ -134,7 +134,7 @@ const Calendar = () => {
                   source={item.profileCache.profilePicUrl}
                   style={{ width: 35, height: 35 }}
                 />
-                <View>
+                <View className="flex-1">
                   <TouchableOpacity onPress={() => {
                     router.push({
                       pathname: "/calendar/orgPage",
@@ -150,7 +150,7 @@ const Calendar = () => {
                     });
                   }}>
                     <View className="flex-row items-center">
-                      <View className="w-5/6">
+                      <View className="mr-auto">
                         <Text className="text-appPrimary text-lg font-semibold text-wrap">{item.gathrPostData.title}</Text>
                       </View>
                       <TouchableOpacity className="flex-row pr-2 pl-1 py-1" onPress={async () => {

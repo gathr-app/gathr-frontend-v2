@@ -9,7 +9,7 @@ import { IsLoggedIn, UserProps } from "@/utils/interfaces";
 import { setUserFromAuthUser } from "@/utils/user";
 import PossiblyDisabledButton from "./PossiblyDisabledButton";
 import { createUser } from "@/utils/api/user";
-import { getFunctions } from "@react-native-firebase/functions";
+import * as Application from "expo-application";
 
 const buttonTexts = [
   "Continue",
@@ -38,9 +38,10 @@ const GoogleSignIn: React.FC<{ textIdx: number | null }> = ({ textIdx }) => {
       if (domains[textIdx!] === "gmail.com") {
         await auth().signInWithEmailAndPassword("gathrappstore@gmail.com", "verification"); // for app store review
       } else {
+        console.log(Application.applicationId)
         GoogleSignin.configure({
           hostedDomain: domains[textIdx!],
-          webClientId: "505858820465-b152etrn1eakjb6o30def5rtvugj7m2n.apps.googleusercontent.com"
+          webClientId: Application.applicationId?.includes("dev") ? "505858820465-b152etrn1eakjb6o30def5rtvugj7m2n.apps.googleusercontent.com" : "4680074343-bktueod0dij0j520at9k2ho8hkde3q9l.apps.googleusercontent.com"
         });
         const potentialUserEmail = GoogleSignin.getCurrentUser()?.user.email;
         if (potentialUserEmail && getUniversityDomain(potentialUserEmail) !== domains[textIdx!]) {

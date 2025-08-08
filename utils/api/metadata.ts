@@ -1,11 +1,12 @@
 import { getFirestore } from "@react-native-firebase/firestore";
 import * as Application from "expo-application"
 import { IsFirstAppOpen } from "../helpers";
+import { Platform } from "react-native";
 
 export const isReviewMode = async (): Promise<boolean> => {
   const isFirstAppOpen = await IsFirstAppOpen.check();
   if (isFirstAppOpen) {
-    const reviewVer = await MetadataHandler.getMetadataItem("reviewVersion");
+    const reviewVer = await MetadataHandler.getMetadataItem(`${Platform.OS}ReviewVersion`);
     return reviewVer === Application.nativeApplicationVersion;
   }
   return false;

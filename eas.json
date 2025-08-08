@@ -30,6 +30,9 @@
       "distribution": "internal",
       "env": {
         "APP_VARIANT": "prod"
+      },
+      "android": {
+        "buildType": "apk"
       }
     },
     "previewDev": {

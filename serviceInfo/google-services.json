@@ -14,6 +14,14 @@
       },
       "oauth_client": [
         {
+          "client_id": "4680074343-j9mbbun30joe8clk0uo5tsdmakiuavgg.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.marchforth.gathrapp",
+            "certificate_hash": "5bd1dd20cf840d45ac9c9aed2eeebefc4b0a3305"
+          }
+        },
+        {
           "client_id": "4680074343-s0mnn5rg3qmumnpcuka2f94vsg33t6cb.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {

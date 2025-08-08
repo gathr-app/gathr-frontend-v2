@@ -1,11 +1,12 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import messaging, { FirebaseMessagingTypes } from "@react-native-firebase/messaging";
 import { createEventAsync, EntityTypes, Event, getCalendarsAsync, getDefaultCalendarAsync, getEventsAsync, requestCalendarPermissionsAsync, PermissionStatus, Alarm, Calendar, getCalendarPermissionsAsync, deleteEventAsync } from "expo-calendar";
-import { Alert, AppStateStatus, Linking, Platform } from "react-native";
+import { Alert, AppStateStatus, Linking, PermissionsAndroid, Platform } from "react-native";
 import { Notifier, NotifierComponents } from "react-native-notifier";
 import * as Haptics from "expo-haptics";
 import { requestReview } from "expo-store-review";
 import { createNanoEvents } from "nanoevents";
+import * as Application from "expo-application";
 
 import { GathrPostData, IgGathrPostData, MediaUrlItem, RsvpItem, RsvpStatus } from "./interfaces";
 import { GlobalData } from "@/utils/globalData";
@@ -20,11 +21,12 @@ export const getOnboardingImage = (id: number) => `https://firebasestorage.googl
 
 export class IsFirstAppOpen {
   private static currentStatus: boolean | null = null;
-  static async check() {
+  static async check(keyModifier: string = "") {
+    const isFirstAppOpenKey = `isFirstAppOpenFlag_${keyModifier}`;
     if (this.currentStatus === null) {
-      const isFirstAppOpenFlag = await AsyncStorage.getItem("isFirstAppOpenFlag");
+      const isFirstAppOpenFlag = await AsyncStorage.getItem(isFirstAppOpenKey);
       if (!isFirstAppOpenFlag) {
-        await AsyncStorage.setItem("isFirstAppOpenFlag", "true");
+        await AsyncStorage.setItem(isFirstAppOpenKey, "true");
         this.currentStatus = true;
       } else {
         this.currentStatus = false;
@@ -237,14 +239,20 @@ export const askAndRedirectIfDeclined = async (prompt: string) => {
 };
 
 export const requestAllBasePermissionsAskRedirectIfDeclined = async () => {
-  const messagingPermissions = await messaging().requestPermission();
+  let messagingGranted: boolean;
+  if (Platform.OS === "ios") {
+    const messagingPermissions = await messaging().requestPermission();
+    messagingGranted = messagingPermissions === messaging.AuthorizationStatus.AUTHORIZED;
+  } else {
+    const messagingPermissionsAndroid = await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS);
+    messagingGranted = messagingPermissionsAndroid === PermissionsAndroid.RESULTS.GRANTED;
+  }
   const calendarPermissions = await requestCalendarPermissionsAsync();
-  const messagingDenied = messagingPermissions === messaging.AuthorizationStatus.DENIED;
-  const calendarDenied = calendarPermissions.status === PermissionStatus.DENIED;
+  const calendarGranted = calendarPermissions.status === PermissionStatus.GRANTED;
   const denyStr =
-  messagingDenied && calendarDenied ? "to both access your calendar and send you notifications" :
-  messagingDenied ? "to send you notifications" :
-  calendarDenied ? "to access your calendar" : "";
+    !messagingGranted && !calendarGranted ? "to both access your calendar and send you notifications" :
+    !messagingGranted ? "to send you notifications" :
+    !calendarGranted ? "to access your calendar" : "";
   if (denyStr) {
     await askAndRedirectIfDeclined(`Gathr needs permission ${denyStr} in order to work properly! You will not be able to receive real-time event updates if not granted. Please grant access in Settings.`);
     return false;
