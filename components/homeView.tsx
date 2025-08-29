@@ -1,5 +1,5 @@
 import { FlatList, View, Text, RefreshControl, Animated, useWindowDimensions, Pressable, TouchableOpacity, LayoutAnimation, Alert, Linking } from "react-native";
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Easing } from "react-native-reanimated";
 import { ResumableZoom } from "react-native-zoom-toolkit"
 import ContextMenu from "react-native-context-menu-view";
@@ -20,7 +20,7 @@ import { joinLeaveOrg } from "@/utils/api/user";
 import { useIsFocused } from "@react-navigation/native";
 import { EventEmitHandler, requestReviewWithKey } from "@/utils/helpers";
 import { GlobalData } from "@/utils/globalData";
-import { Gesture, GestureDetector } from "react-native-gesture-handler";
+import { GestureDetector } from "react-native-gesture-handler";
 
 const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
@@ -60,25 +60,28 @@ const HomeView: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHo
   const isFocused = useIsFocused();
   // We instantiate a post loader for every feed on the stack (for example, we navigate from home to org page, now there are 2 post loaders)
   // Need to instantiate with feed filter and key if needed (if key not needed, use empty string), as well as university domain, following list, and interest list
-  const postLoader = useRef(new GathrPostLoader({ filterType: filterTypeState, filterKey: filterKeyState }, user.email, user.following, user.tags)).current;
+  const postLoader = useRef(null) as unknown as React.MutableRefObject<GathrPostLoader>;
+  if (postLoader.current == null) {
+    postLoader.current = new GathrPostLoader({ filterType: filterTypeState, filterKey: filterKeyState }, user.email, user.following, user.tags)
+  }
 
   const loadPosts = async () => { // load posts and then set state to the loaded posts
     if (orgProps.injectedPost) { // single post view
       setPostPropsList([JSON.parse(orgProps.injectedPost)]);
       return;
     }
-    if (postLoader.isLoading || postLoader.noMoreLeft) return;
+    if (postLoader.current.isLoading || postLoader.current.noMoreLeft) return;
     setIsPostsLoading(true);
-    await postLoader.getPosts();
-    setPostPropsList(postLoader.postPropsList);
+    await postLoader.current.getPosts();
+    setPostPropsList(postLoader.current.postPropsList);
     setIsPostsLoading(false);
   };
 
   const reloadFeed = async () => { // reset post loader list and load again
     setIsPullRefreshing(true);
-    postLoader.reset();
-    postLoader.orgs = user.following;
-    postLoader.tags = user.tags;
+    postLoader.current.reset();
+    postLoader.current.orgs = user.following;
+    postLoader.current.tags = user.tags;
     await loadPosts();
     setIsPullRefreshing(false);
   };
@@ -191,10 +194,12 @@ const HomeView: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHo
     ]).start();
   }, [zoomImageData]);
 
-  useEffect(() => { // changing rsvp on calendar tab should propagate changes in this view
-    if (postLoader.postPropsList.length === 0) return;
-    postLoader.propagateRsvpCache().then(() => {
-      setPostPropsList(postLoader.postPropsList);
+  useEffect(() => { // changing rsvp on calendar tab should propagate changes in this view. Also, if user updated their tags or orgs, need to reflect that here as well
+    postLoader.current.orgs = user.following;
+    postLoader.current.tags = user.tags;
+    if (postLoader.current.postPropsList.length === 0) return;
+    postLoader.current.propagateRsvpCache().then(() => {
+      setPostPropsList(postLoader.current.postPropsList);
     });
   }, [isFocused]);
 
@@ -206,11 +211,20 @@ const HomeView: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHo
       };
       setFilterTypeState("All");
       setFilterKeyState("");
-      postLoader.reset({ filterType: "All", filterKey: "" });
+      postLoader.current.reset({ filterType: "All", filterKey: "" });
       loadPosts();
     });
     return unsub;
   }, [filterTypeState]);
+
+  const flatListRenderItem = useCallback(({ item, index }: { item: BasePostExternalProps, index: number }) => (
+    <BasePost
+      {...item}
+      idx={index}
+      zoomIdx={zoomImageData?.idx ?? null}
+      setZoomImageData={setZoomImageData}
+    />
+  ), [zoomImageData, setZoomImageData])
 
   return (
     <>
@@ -309,19 +323,19 @@ const HomeView: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHo
                       if (filterTypeState === "Your Interests") return;
                       setFilterTypeState("Your Interests");
                       setFilterKeyState("");
-                      postLoader.reset({ filterType: "Your Interests", filterKey: "" });
+                      postLoader.current.reset({ filterType: "Your Interests", filterKey: "" });
                     } else { // specific interest, so "_interest"
                       if (e.nativeEvent.name === filterKeyState) return;
                       setFilterTypeState("_interest");
                       setFilterKeyState(e.nativeEvent.name);
-                      postLoader.reset({ filterType: "_interest", filterKey: e.nativeEvent.name });
+                      postLoader.current.reset({ filterType: "_interest", filterKey: e.nativeEvent.name });
                     }
                     loadPosts();
                   } else {
                     if (e.nativeEvent.name === filterTypeState) return; // either "All" or "Your Orgs"
                     setFilterTypeState(e.nativeEvent.name as FeedFilterChoice);
                     setFilterKeyState("");
-                    postLoader.reset({ filterType: e.nativeEvent.name as FeedFilterChoice, filterKey: "" });
+                    postLoader.current.reset({ filterType: e.nativeEvent.name as FeedFilterChoice, filterKey: "" });
                     loadPosts();
                   }
                 })}
@@ -341,7 +355,7 @@ const HomeView: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHo
                 const newFilter = filterTypeState === "Events Today" ? "All" : "Events Today"
                 setFilterTypeState(newFilter);
                 setFilterKeyState("");
-                postLoader.reset({ filterType: newFilter as FeedFilterChoice, filterKey: "" });
+                postLoader.current.reset({ filterType: newFilter as FeedFilterChoice, filterKey: "" });
                 loadPosts();
               }}>
                 <Text className={`${filterTypeState === "Events Today" ? "text-appBackground2" : "text-appPrimary"} text-xs`}>Events Today</Text>
@@ -352,65 +366,60 @@ const HomeView: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHo
       <View className="relative flex-1">
         <GestureDetector gesture={GlobalData.nativeScrollGesture}>
           <FlatList
-          ref={flatListRef}
-          style={{ paddingTop: orgDescriptionHeight + 16 }} // if in "_org" filter, need extra padding at top since description is absolutely positioned
-          contentContainerStyle={{ paddingBottom: orgDescriptionHeight }}
-          className="bg-appBackground"
-          showsVerticalScrollIndicator={false}
-          data={postPropsList}
-          keyExtractor={(_, index) => index.toString()}
-          renderItem={({ item, index }) => (
-            <BasePost
-              key={index}
-              {...item}
-              idx={index}
-              zoomIdx={zoomImageData?.idx ?? null}
-              setZoomImageData={setZoomImageData}
-            />
-          )}
-          ListEmptyComponent={ // shows a spinner on the first load
-            isPullRefreshing ? null : isPostsLoading ? (
-              <View className="mt-6">
-                <Spinner />
-              </View>
-            ) : (
-              <Text className="text-appPrimary italic text-sm m-auto">There's nothing here :(</Text>
-            )
-          }
-          refreshControl={
-            <RefreshControl
-              enabled={!isPostsLoading}
-              refreshing={isPullRefreshing}
-              onRefresh={reloadFeed}
-              progressViewOffset={orgDescriptionHeight}
-            />
-          }
-          onEndReached={loadPosts}
-          onEndReachedThreshold={0.5}
-          onScroll={(e) => {
-            // hide organization description if scrolled down
-            if (!orgDescriptionHeight || filterTypeState !== "_org") return;
-            const { y } = e.nativeEvent.contentOffset;
-            const shouldBeHidden = y > orgDescriptionHeight;
-            if (isOrgDescriptionHidden === shouldBeHidden) return;
-            LayoutAnimation.configureNext({
-              duration: 200,
-              update: {
-                type: LayoutAnimation.Types.easeInEaseOut,
-              },
-            });
-            setIsOrgDescriptionHidden(filterTypeState === "_org" && y > orgDescriptionHeight);
-          }}
-          onViewableItemsChanged={(info) => {
-            const feedIndicesInView = info.viewableItems.map((item) => item.index).filter((idx) => idx !== null);
-            if (feedIndicesInView.length === 0) return;
-            const minVidIndex = Math.min(...feedIndicesInView);
-            EventEmitHandler.emit("feedItemViewChange", minVidIndex);
-          }}
-          viewabilityConfig={{
-            itemVisiblePercentThreshold: 100
-          }}
-        />
+            ref={flatListRef}
+            style={{ paddingTop: orgDescriptionHeight + 16 }} // if in "_org" filter, need extra padding at top since description is absolutely positioned
+            contentContainerStyle={{ paddingBottom: orgDescriptionHeight }}
+            className="bg-appBackground"
+            showsVerticalScrollIndicator={false}
+            data={postPropsList}
+            keyExtractor={(_, index) => index.toString()}
+            renderItem={flatListRenderItem}
+            ListEmptyComponent={ // shows a spinner on the first load
+              isPullRefreshing ? null : isPostsLoading ? (
+                <View className="mt-6">
+                  <Spinner />
+                </View>
+              ) : (
+                <Text className="text-appPrimary italic text-sm m-auto">There's nothing here :(</Text>
+              )
+            }
+            refreshControl={
+              <RefreshControl
+                enabled={!isPostsLoading}
+                refreshing={isPullRefreshing}
+                onRefresh={reloadFeed}
+                progressViewOffset={orgDescriptionHeight}
+              />
+            }
+            onEndReached={loadPosts}
+            onEndReachedThreshold={1}
+            onScroll={(e) => {
+              // hide organization description if scrolled down
+              if (!orgDescriptionHeight || filterTypeState !== "_org") return;
+              const { y } = e.nativeEvent.contentOffset;
+              const shouldBeHidden = y > orgDescriptionHeight;
+              if (isOrgDescriptionHidden === shouldBeHidden) return;
+              LayoutAnimation.configureNext({
+                duration: 200,
+                update: {
+                  type: LayoutAnimation.Types.easeInEaseOut,
+                },
+              });
+              setIsOrgDescriptionHidden(filterTypeState === "_org" && y > orgDescriptionHeight);
+            }}
+            onViewableItemsChanged={(info) => {
+              const feedIndicesInView = info.viewableItems.map((item) => item.index).filter((idx) => idx !== null);
+              if (feedIndicesInView.length === 0) return;
+              const minVidIndex = Math.min(...feedIndicesInView);
+              EventEmitHandler.emit("feedItemViewChange", minVidIndex);
+            }}
+            viewabilityConfig={{
+              itemVisiblePercentThreshold: 100
+            }}
+            removeClippedSubviews={true}
+            maxToRenderPerBatch={3}
+            windowSize={7}
+          />
         </GestureDetector>
         {/* Org description */}
         {filterTypeState === "_org" &&

@@ -17,7 +17,6 @@ const Auth: React.FC = () => {
   const [selectedIdx, setSelectedIdx] = useState<number | null>(0);
 
   useEffect(() => {
-
     Animated.parallel([
       Animated.timing(buttonPosition, {
         toValue: -80,
@@ -62,10 +61,10 @@ const Auth: React.FC = () => {
           className="absolute top-0"
           style={{ transform: [{ translateX: horizontalRightMovement }] }}
         >
-          <Text style={{fontSize: 90}} className="font-MABlackItalic text-appPrimary">athr</Text>
+          <Text style={{fontSize: 90}} className="font-MABlackItalic text-appPrimary p-1">athr</Text>
         </Animated.View>
-        <Animated.View className="bg-appBackground absolute top-0 right-0 h-28 w-72" />
-        <Text style={{fontSize: 90}} className="font-MABlackItalic text-appPrimary z-10">G</Text>
+        <Animated.View className="bg-appBackground absolute top-0 right-[1.5] h-28 w-72 rotate-6" />
+        <Text style={{fontSize: 90}} className="font-MABlackItalic text-appPrimary z-10 p-1">G</Text>
       </Animated.View>
       <Animated.View className="absolute w-screen bottom-0 items-center" style={[{
         transform: [{ translateY: buttonPosition }],

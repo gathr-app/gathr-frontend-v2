@@ -1,5 +1,5 @@
-import { View, Text } from "react-native";
-import { useFonts } from "expo-font";
+import { View } from "react-native";
+import { Image } from "expo-image";
 
 import "expo-router/entry";
 import messaging from "@react-native-firebase/messaging";
@@ -13,17 +13,11 @@ messaging().setBackgroundMessageHandler(async (message) => {
   await handlePushBackgroundOperation(message);
 });
 
-// this view effectively serves as the splash screen, performing calls on app start and determining auth state
-
 export default function App() {
-
-  const [loaded] = useFonts({"MABlackItalic": require("@/assets/fonts/MontserratAlternates-BlackItalic.ttf")})
 
   return (
     <View className="flex-1 justify-center items-center bg-appBackground">
-      {loaded &&
-        <Text style={{fontSize: 90}} className="font-MABlackItalic text-appPrimary">G</Text>
-      }
+      <Image style={{ width: 113, height: 113 }} source={require("@/assets/splash.png")} />
     </View>
   );
 

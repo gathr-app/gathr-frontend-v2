@@ -49,7 +49,7 @@ export const goToBasePost = (docId: string, email: string, baseRoute: string = "
 };
 
 export class GathrPostLoader {
-  lastDate: FirebaseFirestoreTypes.Timestamp | number | null;
+  lastDate: [number, FirebaseFirestoreTypes.Timestamp | number] | null;
   noMoreLeft: boolean;
   batchSize: number;
   postPropsList: BasePostExternalProps[];
@@ -64,7 +64,7 @@ export class GathrPostLoader {
 
   constructor(filter: FeedFilter, email: string, orgs: string[], tags: string[]) {
     this.lastDate = null;
-    this.batchSize = 5;
+    this.batchSize = 7;
     this.noMoreLeft = false;
     this.postPropsList = [];
     this.isLoading = false;
@@ -109,9 +109,9 @@ export class GathrPostLoader {
       if (this.feedFilterType === "Your Orgs") {
         const snapshotPromises: Promise<FirebaseFirestoreTypes.QuerySnapshot<FirebaseFirestoreTypes.DocumentData>>[] = [];
         for (let i = 0; i < this.orgs.length; i += 30) {
-          let query = collection.where("orgId", "in", this.orgs.slice(i, i + 30)).orderBy("createdAt", "desc");
+          let query = collection.where("orgId", "in", this.orgs.slice(i, i + 30)).orderBy("expired", "asc").orderBy("createdAt", "desc");
           if (this.lastDate) {
-            query = query.startAfter(this.lastDate);
+            query = query.startAfter(...this.lastDate);
           }
           snapshotPromises.push(query.limit(this.batchSize).get());
         }
@@ -129,18 +129,19 @@ export class GathrPostLoader {
         } else if (this.feedFilterType === "Your Interests") {
           query = collection.where("tags", "array-contains-any", this.tags);
         } else if (this.feedFilterType === "Events Today") {
-          const now = new Date();
+          const datStart = new Date();
+          datStart.setHours(0, 0, 0, 0);
           const dayEnd = new Date();
           dayEnd.setHours(23, 59, 59, 999);
-          query = collection.where("startDate", ">=", now.getTime()).where("endDate", "<=", dayEnd.getTime());
+          query = collection.where("startDate", ">=", Date.now()).where("endDate", "<=", dayEnd.getTime());
         } else {
           query = collection;
         }
         query = query.where("universityDomain", "==", this.universityDomain);
         if (this.feedFilterType !== "Events Today") {
-          query = query.orderBy("createdAt", "desc");
+          query = query.orderBy("expired", "asc").orderBy("createdAt", "desc");
           if (this.lastDate) {
-            query = query.startAfter(this.lastDate);
+            query = query.startAfter(...this.lastDate);
           }
         } else {
           this.noMoreLeft = true;
@@ -166,7 +167,7 @@ export class GathrPostLoader {
         return { docId: doc.id, profileCache, postData, rsvpStatus };
       });
       const postItems = await Promise.all(postPromises);
-      this.lastDate = postItems[postItems.length - 1].postData.createdAt!;
+      this.lastDate = [postItems[postItems.length - 1].postData.expired, postItems[postItems.length - 1].postData.createdAt];
       const newPosts: BasePostExternalProps[] = postItems.map((postItem) => ({
         profileCache: postItem.profileCache,
         gathrPostData: postItem.postData,
@@ -174,7 +175,9 @@ export class GathrPostLoader {
       }));
       this.postPropsList = [...this.postPropsList, ...newPosts];
     } catch (error) {
-      handleError(error);
+      if (!(error instanceof Error && error.message.includes("A non-empty array is required for 'array-contains-any' filters"))) {
+        handleError(error);
+      }
     } finally {
       this.isLoading = false;
     }
@@ -182,7 +185,7 @@ export class GathrPostLoader {
 };
 
 class UpcomingPostPaginator {
-  lastDate: number | null;
+  lastDate: number;
   noMoreLeft: boolean;
   email: string;
   rsvpStatus: RsvpStatus;
@@ -190,7 +193,9 @@ class UpcomingPostPaginator {
   firestore: FirebaseFirestoreTypes.Module;
 
   constructor(email: string, rsvpStatus: RsvpStatus, batchSize: number) {
-    this.lastDate = null;
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    this.lastDate = today.getTime();
     this.noMoreLeft = false;
     this.email = email;
     this.rsvpStatus = rsvpStatus;
@@ -199,7 +204,7 @@ class UpcomingPostPaginator {
   }
 
   reset = () => {
-    this.lastDate = null;
+    this.lastDate = Date.now();
     this.noMoreLeft = false;
   }
 
@@ -207,10 +212,7 @@ class UpcomingPostPaginator {
     if (this.noMoreLeft) {
       return {};
     }
-    let query = this.firestore.collection("rsvps").where(this.rsvpStatus, "array-contains", this.email).orderBy("startDateWithEntropy", "desc");
-    if (this.lastDate) {
-      query = query.startAfter(this.lastDate);
-    }
+    const query = this.firestore.collection("rsvps").where(this.rsvpStatus, "array-contains", this.email).orderBy("startDateWithEntropy", "asc").startAfter(this.lastDate);
     const snapshot = await query.limit(this.batchSize).get();
     if (snapshot.empty) {
       this.noMoreLeft = true;
@@ -285,7 +287,7 @@ export class UpcomingEventPostLoader {
       const postSnapshot = await this.firestore.collection("posts").where("__name__", "in", docIds).get();
       const orgIds = postSnapshot.docs.map((doc) => (doc.data() as GathrPostData).orgId);
       const profileCaches = await ProfileCache.getProfilesByIds(orgIds);
-      const postProps: BasePostExternalProps[] = [];
+      let postProps: BasePostExternalProps[] = [];
       if (profileCaches === null) return;
       for (let i = 0; i < postSnapshot.docs.length; i++) {
         const doc = postSnapshot.docs[i];
@@ -301,7 +303,8 @@ export class UpcomingEventPostLoader {
         } as BasePostExternalProps;
         postProps.push(basePostProps);
       }
-      postProps.sort((a, b) => b.gathrPostData.startDate - a.gathrPostData.startDate);
+      postProps = [...this.postPropsList.filter((item) => typeof item !== "string"), ...postProps];
+      postProps.sort((a, b) => a.gathrPostData.startDate - b.gathrPostData.startDate);
       const interLeavedPostProps: (string | BasePostExternalProps)[] = [];
       let lastMonth = "";
       for (const post of postProps) {
@@ -312,7 +315,7 @@ export class UpcomingEventPostLoader {
         }
         interLeavedPostProps.push(post);
       }
-      this.postPropsList = [...this.postPropsList, ...interLeavedPostProps];
+      this.postPropsList = interLeavedPostProps;
     } catch (error) {
       handleError(error);
     } finally {

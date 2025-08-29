@@ -11,7 +11,7 @@ import { StackAnimationTypes } from "react-native-screens";
 import { StatusBar } from "expo-status-bar";
 import { DarkTheme, ThemeProvider } from "@react-navigation/native";
 import * as SystemUI from "expo-system-ui";
-import * as NavigationBar from 'expo-navigation-bar';
+import * as NavigationBar from "expo-navigation-bar";
 
 import { goToBasePost, UpcomingEventPostLoader } from "@/utils/api/feed";
 import { JoinedOrgLoader } from "@/utils/api/org";
@@ -29,6 +29,7 @@ import "../global.css";
 import { SearchManager } from "@/utils/api/search";
 import { isReviewMode } from "@/utils/api/metadata";
 import { LICENSED_DOMAINS } from "@/utils/constants";
+import { loadAsync } from "expo-font";
 
 const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
@@ -181,15 +182,7 @@ const RootLayout: React.FC = () => {
     let removeAuthListener: (() => void) | undefined = undefined;
     const prepareAuth: () => Promise<IsLoggedIn | null> = async () => {
       const user = auth().currentUser; // is firebase user available (is logged in?)
-      const APP_MIGRATION_FLAG = await IsFirstAppOpen.check("2.1.1");
-      if (APP_MIGRATION_FLAG) {
-        await AsyncStorage.clear();
-        await AsyncStorage.setItem("isFirstAppOpenFlag_2.1.1", "true");
-      }
       if (user !== null && user.email !== null) {
-        if (APP_MIGRATION_FLAG) {
-          await user.getIdTokenResult(true);
-        }
         await setUserFromAuthUser(user, setUser); // always use this function to set user details
         return "yes";
       } else {
@@ -200,6 +193,7 @@ const RootLayout: React.FC = () => {
       const [isLoggedIn, isReview] = await Promise.all([
         prepareAuth(),
         isReviewMode(),
+        loadAsync("MABlackItalic", require("@/assets/fonts/MontserratAlternates-BlackItalic.ttf")),
       ]);
       GlobalData.isReview = isReview;
       if (isLoggedIn !== null) {
