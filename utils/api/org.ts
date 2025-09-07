@@ -493,7 +493,7 @@ export class CreatedPostLoader {
       const [postItems] = await Promise.all([
         Promise.all(postPromises),
       ]);
-      this.lastDate = postItems[postItems.length - 1].gathrPostData!.createdAt;
+      this.lastDate = postItems[postItems.length - 1].gathrPostData!.createdAt!;
       this.postData = [...this.postData, ...postItems];
     } catch (error) {
       handleError(error);

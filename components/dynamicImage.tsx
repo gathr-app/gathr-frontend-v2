@@ -1,5 +1,5 @@
 import { View, Text, useWindowDimensions, Pressable } from "react-native"
-import React, { useEffect, useMemo, useRef, useState } from "react"
+import React, { useEffect, useRef, useState } from "react"
 import { Image } from "expo-image"
 import { appConstants } from "@/utils/constants";
 import { useVideoPlayer, VideoView, VideoPlayer, PlayingChangeEventPayload } from "expo-video";
@@ -23,7 +23,7 @@ export const FeedImageOrVideo: React.FC<{
   width: number,
 }> = ({ feedIdx, mediaItem, isInCarouselView, width }) => {
 
-  const [mediaType, aspectRatio] = useMemo(() => aspectRatioFromMediaItem(mediaItem), []);
+  const [mediaType, aspectRatio] = aspectRatioFromMediaItem(mediaItem);
   const videoPlayerRef = useRef<VideoView>(null);
   const hasLoopedBack = useRef(false);
   const startPlayWhenReady = useRef(false);
@@ -109,6 +109,7 @@ export const FeedImageOrVideo: React.FC<{
           contentFit="contain"
           style={{ width: "100%", height: "100%" }}
           source={mediaItem.url}
+          transition={100}
         /> :
         <>
           <VideoView

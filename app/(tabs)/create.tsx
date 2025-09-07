@@ -5,9 +5,10 @@ import { MaterialIcons } from "@expo/vector-icons";
 import { Image } from "expo-image";
 import { useRouter } from "expo-router";
 import React, { useEffect, useRef, useState } from "react";
-import { Alert, Animated, Text, TouchableOpacity, useWindowDimensions, View } from "react-native";
+import { Alert, Animated, Platform, Text, TouchableOpacity, useWindowDimensions, View } from "react-native";
 import PagerView from "react-native-pager-view";
 import * as Haptics from "expo-haptics";
+import * as Clipboard from "expo-clipboard";
 
 import CreateTab from "@/components/createTabs/create";
 import { FixedSafeAreaView } from "@/components/fixedSafeAreaView";
@@ -21,17 +22,18 @@ import { handleInstagramOauth } from "@/utils/api/oauth";
 import { FileUploadManager, FormResponseHandler, setLicensedOrgClaimsIfPresent } from "@/utils/api/org";
 import { ProfileCache } from "@/utils/cache";
 import ContextMenu from "react-native-context-menu-view";
-import { EventEmitHandler, getUniversityDomain, handleError } from "@/utils/helpers";
+import { EventEmitHandler, getUniversityDomain, handleError, showAlert } from "@/utils/helpers";
 import { useIsFocused } from "@react-navigation/native";
 import { useBottomSheetHelper } from "@/components/bottomSheet";
 import { getFirestore } from "@react-native-firebase/firestore";
+import { tutorialOverlayRef } from "@/components/tutorialOverlay";
 
-const tailwindConfig = require("@/tailwind.config");
-const { colors } = tailwindConfig.theme.extend;
+
 const Create = () => {
 
   const router = useRouter();
-  const pagerRef = useRef<PagerView | null>(null);
+  const pagerRef = useRef<PagerView>(null);
+  const orgImageContainerRef = useRef<View>(null);
   const { setIsCreateOptionShown, user, setUser } = useGlobalContext();
   const slideAnimationOffset = useRef(new Animated.Value(0)).current;
   const sliderOptions = useRef(["Create", "Stats"]).current;
@@ -44,7 +46,7 @@ const Create = () => {
   const [memberCount, setMemberCount] = useState<number | null>(null);
 
   const isLicensed = LICENSED_DOMAINS.includes(getUniversityDomain(user.email));
-  const orgMenuOptions = isLicensed && user.igUserId && user.igToken ? [
+  let orgMenuOptions = isLicensed && user.igUserId && user.igToken ? [
     { title: "Disconnect Instagram" },
     { title: "Switch Organization" }
   ] : isLicensed ? [
@@ -52,6 +54,7 @@ const Create = () => {
   ] : [
     { title: "Disconnect Organization" }
   ];
+  orgMenuOptions.push({ title: "Copy Organization Link" });
 
   useEffect(() => {
     const runAsync = async () => {
@@ -70,6 +73,52 @@ const Create = () => {
       FileUploadManager.terminateAllUploads();
     }
   }, [isFocused]);
+  useEffect(() => {
+    let unsub = () => {};
+    AsyncStorage.getItem("tut_firstPostCreate").then((tutorialShown) => {
+      if (tutorialShown === "1") return;
+      unsub = EventEmitHandler.on("firstPostCreate", () => {
+        AsyncStorage.setItem("tut_firstPostCreate", "1");
+        orgImageContainerRef.current?.measure((_, __, w, h, px, py) => {
+          tutorialOverlayRef.current?.show([
+            {
+              ovalX: px,
+              ovalY: py + 120,
+              ovalWidth: w + 40,
+              ovalHeight: h + 40,
+              text: "Tap on your event again to edit details, change location/time, or message attendees. Location/time changes will automatically notify attendees!",
+              textY: py + 250
+            },
+            {
+              ovalX: width / 2 + 20,
+              ovalY: py + 90,
+              ovalWidth: width / 2 - 40,
+              ovalHeight: 10,
+              text: "Check your email for a QR code to take attendance. After your event, monitor attendance trends on this tab!",
+              textY: py + 170
+            },
+            {
+              ovalX: px,
+              ovalY: py,
+              ovalWidth: w + 10,
+              ovalHeight: h + 10,
+              text: "Tap your organization icon for a personalized link! Share it wherever you can—users will be taken directly to your page to follow you.",
+              textY: py + 70
+            },
+            {
+              ovalX: px + 70,
+              ovalY: py + 50,
+              ovalWidth: w,
+              ovalHeight: h - 80,
+              text: "Once more members join, view/contact them here",
+              textY: py + 70
+            },
+          ])
+        });
+      });
+    });
+    return unsub;
+  }, []);
 
   if (igLogoutLoading) {
     return (
@@ -192,11 +241,17 @@ const Create = () => {
                     await auth().currentUser?.getIdTokenResult(true);
                     await setUserFromAuthUser(authUser, setUser);
                     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+                  } else if (e.nativeEvent.name === "Copy Organization Link") {
+                    const setClipboard = Platform.OS === "ios" ? Clipboard.setUrlAsync : Clipboard.setStringAsync;
+                    setClipboard(`https://getgathr.app/app/home?userId=${user.orgId}`);
+                    showAlert("Link copied!");
                   }
                 };
                 runAsync().catch((e) => { handleError(e); }).finally(() => { setIgLoginLoading(false); });
               }}>
-              <Image className="rounded-full mr-4" source={{ uri: user.orgPictureUrl }} style={{ width: 60, height: 60 }} />
+              <View collapsable={false} ref={orgImageContainerRef}>
+                <Image className="rounded-full mr-4" source={{ uri: user.orgPictureUrl }} style={{ width: 60, height: 60 }} />
+              </View>
             </ContextMenu>
             <View className="flex-1 gap-1">
               <Text className="text-appPrimary font-semibold">{user.orgShortName}</Text>

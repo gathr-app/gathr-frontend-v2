@@ -238,7 +238,7 @@ export const askAndRedirectIfDeclined = async (prompt: string) => {
   });
 };
 
-export const requestAllBasePermissionsAskRedirectIfDeclined = async () => {
+export const requestAllBasePermissions = async (askRedirect: boolean) => {
   let messagingGranted: boolean;
   if (Platform.OS === "ios") {
     const messagingPermissions = await messaging().requestPermission();
@@ -254,7 +254,7 @@ export const requestAllBasePermissionsAskRedirectIfDeclined = async () => {
     !messagingGranted ? "to send you notifications" :
     !calendarGranted ? "to access your calendar" : "";
   if (denyStr) {
-    await askAndRedirectIfDeclined(`Gathr needs permission ${denyStr} in order to work properly! You will not be able to receive real-time event updates if not granted. Please grant access in Settings.`);
+    askRedirect && await askAndRedirectIfDeclined(`Gathr needs permission ${denyStr} in order to use this feature! You will not be able to receive real-time event updates if not granted. Please grant access in Settings.`);
     return false;
   } else {
     return true;

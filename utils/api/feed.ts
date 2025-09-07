@@ -167,7 +167,7 @@ export class GathrPostLoader {
         return { docId: doc.id, profileCache, postData, rsvpStatus };
       });
       const postItems = await Promise.all(postPromises);
-      this.lastDate = [postItems[postItems.length - 1].postData.expired, postItems[postItems.length - 1].postData.createdAt];
+      this.lastDate = [postItems[postItems.length - 1].postData.expired!, postItems[postItems.length - 1].postData.createdAt!];
       const newPosts: BasePostExternalProps[] = postItems.map((postItem) => ({
         profileCache: postItem.profileCache,
         gathrPostData: postItem.postData,

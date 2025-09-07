@@ -12,6 +12,7 @@ import { StatusBar } from "expo-status-bar";
 import { DarkTheme, ThemeProvider } from "@react-navigation/native";
 import * as SystemUI from "expo-system-ui";
 import * as NavigationBar from "expo-navigation-bar";
+import { setAudioModeAsync } from "expo-audio";
 
 import { goToBasePost, UpcomingEventPostLoader } from "@/utils/api/feed";
 import { JoinedOrgLoader } from "@/utils/api/org";
@@ -30,6 +31,7 @@ import { SearchManager } from "@/utils/api/search";
 import { isReviewMode } from "@/utils/api/metadata";
 import { LICENSED_DOMAINS } from "@/utils/constants";
 import { loadAsync } from "expo-font";
+import { TutorialOverlay } from "@/components/tutorialOverlay";
 
 const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
@@ -63,6 +65,7 @@ const formatDeepLinkIfNeeded = (deepLink: string | null): string | null => {
 };
 
 SystemUI.setBackgroundColorAsync("transparent"); // workaround for expo router white flicker on transition with presentation: modal on android
+setAudioModeAsync({ playsInSilentMode: true });
 
 global.Buffer = require("buffer").Buffer;
 
@@ -130,11 +133,13 @@ const RootLayout: React.FC = () => {
               }
               if (deepLink === null) {
                 const isLicensed = LICENSED_DOMAINS.includes(getUniversityDomain(user.email));
-                if (isLicensed) {
+                let isLicensedOrgOwner = false;
+                if (isLicensed && user.orgId) {
+                  isLicensedOrgOwner = true;
                   setIsCreateOptionShown(true);
                   AsyncStorage.setItem("pref_isCreateOptionShown", "true");
                 }
-                router.replace({pathname: isCreateOptionShownBool || isLicensed ? "create" : "home", params: { navigationAnimation: "fade" }});
+                router.replace({pathname: isCreateOptionShownBool || isLicensedOrgOwner ? "create" : "home", params: { navigationAnimation: "fade" }});
               } else {
                 router.replace(deepLink);
               }
@@ -307,7 +312,8 @@ const RootLayout: React.FC = () => {
             <Stack.Screen name="(modals)/viewMemberList" options={{ presentation: "modal", animation: "default" }} />
             <Stack.Screen name="(modals)/summaryIndividual" options={{ presentation: "modal", animation: "default" }} />
           </Stack>
-          <NotifierRoot duplicateBehavior="proceed" useRNScreensOverlay />{/* React Native Notifier. duplicateBehavior="proceed" allows multiple notifs when user spams calendar add button. useRNScreensOverlay allows notif to appear over iOS modal */}
+          <TutorialOverlay />
+          <NotifierRoot duplicateBehavior="proceed" useRNScreensOverlay />{/* React Native Notifier. useRNScreensOverlay allows notif to appear over iOS modal */}
         </GlobalContext.Provider>
       </GestureHandlerRootView>
       </ThemeProvider>

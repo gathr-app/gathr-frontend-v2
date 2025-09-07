@@ -1,24 +1,72 @@
-import { View, Text, LayoutAnimation, TouchableOpacity, useWindowDimensions, Pressable } from "react-native";
+import { View, Text, LayoutAnimation, TouchableOpacity, useWindowDimensions, Pressable, Animated, Platform } from "react-native";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { MaterialIcons } from "@expo/vector-icons";
 import { usePathname, useRouter } from "expo-router";
 import { Image, ImageSource } from "expo-image";
 import * as Haptics from "expo-haptics";
-import { Notifier, NotifierComponents } from "react-native-notifier";
+import { AnimationFunction, animationFunctions, limitTranslateBySwipeDirection, Notifier, NotifierComponents } from "react-native-notifier";
 
 import { RsvpStatus, BasePostProps } from "@/utils/interfaces";
 import { useGlobalContext } from "@/app/_layout";
 import { FeedImageOrVideo } from "../dynamicImage";
 import Carousel from "../Carousel";
-import { addEvent } from "@/utils/api/user";
-import { RsvpCache } from "@/utils/cache";
+import { addEvent, joinLeaveOrg } from "@/utils/api/user";
+import { ProfileCache, RsvpCache } from "@/utils/cache";
 import ContextMenu from "react-native-context-menu-view";
-import { aspectRatioFromMediaItem, createEventFromGathrPostData, findEventInCalendar, formatDateLocal, showTutorialMessage } from "@/utils/helpers";
+import { aspectRatioFromMediaItem, createEventFromGathrPostData, EventEmitHandler, findEventInCalendar, formatDateLocal, handleError, requestAllBasePermissions } from "@/utils/helpers";
 import { deleteEventAsync, Event, openEventInCalendarAsync } from "expo-calendar";
 import { GathrPostLoader } from "@/utils/api/feed";
+import { FixedSafeAreaView } from "../fixedSafeAreaView";
+import { interpolate, withSpring } from "react-native-reanimated";
+import { tutorialOverlayRef } from "../tutorialOverlay";
+import { BlurView } from "expo-blur";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 
 const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
+
+export const slideWithOpacity: AnimationFunction = ({ // override default animations.slide to get opacity
+  swipeDirection,
+  animationState,
+  hiddenTranslateXValue,
+  hiddenTranslateYValue,
+  swipeTranslationX,
+  swipeTranslationY,
+  shakingTranslationX,
+  shakingTranslationY,
+}) => {
+  const invertedState = Animated.subtract(1, animationState);
+  const animationTranslateX = Animated.multiply(
+    invertedState,
+    hiddenTranslateXValue
+  );
+  const animationTranslateY = Animated.multiply(
+    invertedState,
+    hiddenTranslateYValue
+  );
+  const { translateX, translateY } = limitTranslateBySwipeDirection({
+    swipeDirection,
+    translateX: swipeTranslationX,
+    translateY: swipeTranslationY,
+  });
+  return {
+    opacity: Animated.multiply(animationState, Animated.multiply(animationState, animationState)),
+    transform: [
+      {
+        translateX: Animated.add(
+          animationTranslateX,
+          Animated.add(translateX, shakingTranslationX)
+        ),
+      },
+      {
+        translateY: Animated.add(
+          animationTranslateY,
+          Animated.add(translateY, shakingTranslationY)
+        ),
+      },
+    ],
+  };
+};
 
 // [status, display text] mapping
 export const rsvpStatusText: Record<RsvpStatus, [string, string, string]> = {
@@ -49,9 +97,33 @@ export const rsvpStatusText: Record<RsvpStatus, [string, string, string]> = {
   ],
 };
 
+const JoinOrgNotif: React.FC<{ orgName: string }> = ({ orgName }) => {
+
+  useEffect(() => {
+    const unsub = EventEmitHandler.on("joinOrgNotifPressed", () => {
+      setClicked(true);
+    });
+    return unsub;
+  }, []);
+  const [clicked, setClicked] = useState(false);
+
+  return (
+    <FixedSafeAreaView disableTopSafeArea>
+      <Pressable className="bg-appForeground mx-auto mb-14 px-4 py-2 rounded-full flex flex-row items-center justify-center">
+        <MaterialIcons
+          name={clicked ? "check-circle" : "add-circle"}
+          color={colors.appPrimary}
+          size={20}
+        />
+        <Text className="text-appPrimary text-sm text-center ml-2">{`Join ${orgName}`}</Text>
+      </Pressable>
+    </FixedSafeAreaView>
+  )
+}
+
 const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, profileCache, gathrPostData, rsvpStatus }) => {
 
-  const { user } = useGlobalContext();
+  const { user, setUser } = useGlobalContext();
 
   const [isDescriptionShown, setIsDescriptionShown] = useState(false);
   const [carouselIdx, setCarouselIdx] = useState(0);
@@ -64,7 +136,7 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, pro
   }, [carouselIdx]);
   const { width } = useWindowDimensions();
   const feedMediaWidth = width - 16;
-  const carouselContainerRef = useRef<View | null>(null);
+  const carouselContainerRef = useRef<View>(null);
   const imgSourcesRef = useRef<(ImageSource | null)[]>([]);
   const router = useRouter();
   const isExpired = useRef(new Date().getTime() > gathrPostData.endDate);
@@ -77,6 +149,8 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, pro
       }
       return null;
     })).then((imgSources) => { imgSourcesRef.current = imgSources; });
+    const unsub = EventEmitHandler.on("feedItemViewChange", () => { Notifier.clearQueue(true); });
+    return unsub;
   }, []);
 
   const configureAnimation = useMemo(() => {
@@ -120,37 +194,44 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, pro
         await createEventFromGathrPostData(gathrPostData);
       }
     }
-    const isSuccess = await addEvent(gathrPostData.docId, newRsvpStatus);
-    if (isSuccess) {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      Notifier.showNotification({
-        title: "Success!",
-        description: oldRsvpStatus === "notInvited" ? `${gathrPostData.title} was added to your calendar.` : "Your response was updated.",
-        Component: NotifierComponents.Notification,
-        componentProps: {
-          titleStyle: {
-            color: colors.appPrimary
-          },
-          descriptionStyle: {
-            color: colors.appSecondary,
-          },
-          containerStyle: {
-            backgroundColor: colors.appBackground2,
-            shadowColor: colors.appSecondary
-          },
-        },
-        onPress: async () => {
-          if (newRsvpStatus === "declined") return;
-          const evt = await findEventInCalendar(gathrPostData);
-          if (evt === null) return;
-          openEventInCalendarAsync({ id: evt.id });
-        },
-        duration: 7000
-      });
+    if (newRsvpStatus === "accepted" && oldRsvpStatus === "notInvited" && !profileCache.isMember || true) {
       setTimeout(() => {
-        showTutorialMessage("firstCalendarAdd", `Interested in ${profileCache.fullName}? Click on their logo in the top-left to join them and get notified when they post!`);
-      }, 1000);
-    } else { // fallback if failed
+        Notifier.showNotification({
+          position: "bottom",
+          id: profileCache.fullName,
+          duplicateBehavior: "ignore",
+          animationFunction: slideWithOpacity,
+          Component: () => <JoinOrgNotif orgName={profileCache.fullName} />,
+          hideOnPress: false,
+          onPress: async () => {
+            const granted = await requestAllBasePermissions(true);
+            if (!granted) return;
+            EventEmitHandler.emit("joinOrgNotifPressed");
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
+            ProfileCache.cache[gathrPostData.orgId].isMember = true;
+            ProfileCache.cache[gathrPostData.orgId].memberCount += 1;
+            setUser((user) => ({ ...user, following: [...user.following, gathrPostData.orgId] }) );
+            setTimeout(() => {
+              Notifier.clearQueue(true);
+            }, 1000);
+            joinLeaveOrg(true, gathrPostData.orgId).then((isSuccess) => {
+              if (!isSuccess) {
+                ProfileCache.cache[gathrPostData.orgId].isMember = false;
+                ProfileCache.cache[gathrPostData.orgId].memberCount -= 1;
+                setUser((user) => ({
+                  ...user,
+                  following: user.following.filter((orgId) => orgId !== gathrPostData.orgId),
+                }));
+                handleError(`Failed to join ${profileCache.fullName}`);
+              }
+            });
+          },
+          duration: 5000
+        });
+      }, 500);
+    }
+    const isSuccess = await addEvent(gathrPostData.docId, newRsvpStatus);
+    if (!isSuccess) { // fallback if failed
       RsvpCache.setRsvpCacheForEmail(gathrPostData.docId, user.email, oldRsvpStatus);
       setRsvpStatusState(oldRsvpStatus);
       if (createdEvtId !== null) {
@@ -163,7 +244,45 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, pro
 
   return (
     <View className="mb-12">
-      <View className="mx-2 overflow-hidden z-10 relative">
+      <View
+        className="mx-2 overflow-hidden z-10 relative"
+        onLayout={async (e) => {
+          if (idx !== 0) return;
+          const target = e.currentTarget;
+          const shownTutorial = await AsyncStorage.getItem("tut_firstFeedLoad");
+          if (shownTutorial === "1") return;
+          AsyncStorage.setItem("tut_firstFeedLoad", "1");
+          await new Promise((res) => { setTimeout(res, 500); });
+          target.measure((_, __, ___, h, px, py) => {
+            tutorialOverlayRef.current?.show([
+              {
+                ovalX: px,
+                ovalY: py + h - 40,
+                ovalWidth: 100,
+                ovalHeight: 40,
+                text: "Add events you're interested in to your calendar",
+                textY: py + h - 170,
+              },
+              {
+                ovalX: px + 10,
+                ovalY: py + 10,
+                ovalWidth: 20,
+                ovalHeight: 20,
+                text: "Learn more about an organization and follow them to stay updated",
+                textY: py + 70,
+              },
+              {
+                ovalX: px,
+                ovalY: py - 50,
+                ovalWidth: 120,
+                ovalHeight: 20,
+                text: "Filter events by your preferences",
+                textY: py + 20,
+              }
+            ]);
+          })
+        }}
+      >
         <Pressable onPress={() => {
           if (zoomIdx !== null || imgSourcesRef.current.length === 0) return;
           if (carouselIdx === undefined) return;
@@ -207,7 +326,7 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, pro
           </View>
         </Pressable>
         <TouchableOpacity
-          className="absolute top-0 left-0 flex-row ml-1 mt-1 items-center self-start rounded-full p-1 bg-appBackground2/40"
+          className="absolute top-0 left-0 flex-row ml-1 mt-1 items-center self-start rounded-full p-1 bg-appBackground2/20"
           onPress={() => {
             router.push({
               pathname: `/${pathname.split("/")[1]}/orgPage`,
@@ -238,25 +357,39 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, pro
               {title: "Maybe"},
               {title: "Not Attending"},
             ]}
-            onPress={(e) => { eventAddHelper(
-              (["accepted", "tentative", "declined"] as RsvpStatus[])[e.nativeEvent.index]
-            )}}
+            onPress={(e) => {
+              requestAllBasePermissions(true).then((granted) => {
+                if (granted) {
+                  eventAddHelper(
+                    (["accepted", "tentative", "declined"] as RsvpStatus[])[e.nativeEvent.index]
+                  );
+                }
+              });
+            }}
           >
             <TouchableOpacity
               className="p-2"
               disabled={rsvpStatusState !== "notInvited" || isExpired.current}
-              onPress={() => { eventAddHelper("accepted"); }}
+              onPress={() => {
+                requestAllBasePermissions(true).then((granted) => {
+                  if (granted) {
+                    eventAddHelper("accepted");
+                  }
+                });
+              }}
             >
-              <View className="rounded-full p-1 mr-3 mt-3 flex-row items-center bg-appBackground2/40">
-                <MaterialIcons
-                  color={isExpired.current ? colors.appSecondary : rsvpStatusText[rsvpStatusState][1]}
-                  name={isExpired.current ? "event-busy" : rsvpStatusText[rsvpStatusState][2] as any}
-                  size={25}
-                />
-                {isExpired.current ?
-                  <Text className="text-appSecondary mx-1 font-semibold">Expired</Text> :
-                  <Text style={{color: rsvpStatusText[rsvpStatusState][1]}} className="mx-1 font-semibold">{rsvpStatusText[rsvpStatusState][0]}</Text>
-                }
+              <View className="rounded-full mr-3 mt-3 overflow-hidden border border-appPrimary/20 android:bg-appBackground2/40">
+                <BlurView intensity={Platform.OS === "android" ? 0 : undefined} className="flex-row items-center p-1">
+                  <MaterialIcons
+                    color={isExpired.current ? colors.appSecondary : rsvpStatusText[rsvpStatusState][1]}
+                    name={isExpired.current ? "event-busy" : rsvpStatusText[rsvpStatusState][2] as any}
+                    size={25}
+                  />
+                  {isExpired.current ?
+                    <Text className="text-appSecondary mx-1 font-semibold">Expired</Text> :
+                    <Text style={{color: rsvpStatusText[rsvpStatusState][1]}} className="mx-1 font-semibold">{rsvpStatusText[rsvpStatusState][0]}</Text>
+                  }
+                </BlurView>
               </View>
             </TouchableOpacity>
           </ContextMenu>
@@ -267,12 +400,14 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, pro
                 configureAnimation();
                 setIsDescriptionShown(!isDescriptionShown);
               }}>
-              <View className="p-1 ml-3 mt-3 rounded-full bg-appBackground2/40">
-                <MaterialIcons
-                  color={colors.appPrimary}
-                  name={isDescriptionShown ? "close" : "keyboard-arrow-down"}
-                  size={25}
-                />
+              <View className="ml-3 mt-3 rounded-full overflow-hidden border border-appPrimary/40 android:bg-appBackground2/40">
+                <BlurView intensity={Platform.OS === "android" ? 0 : undefined} className="p-1">
+                  <MaterialIcons
+                    color={colors.appPrimary}
+                    name={isDescriptionShown ? "close" : "keyboard-arrow-down"}
+                    size={25}
+                  />
+                </BlurView>
               </View>
             </TouchableOpacity>
           }

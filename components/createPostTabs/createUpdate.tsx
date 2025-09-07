@@ -238,6 +238,8 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean, setIsPreviewingM
   const isCreating = gathrPostData === null;
 
   const now = useRef(new Date()).current;
+  const hasChangedDate = useRef(!isCreating);
+
   const { navigationDismissDisabled, setNavigationDismissDisabled, user } = useGlobalContext();
   const orgId = user.orgId!;
   const router = useRouter();
@@ -484,14 +486,20 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean, setIsPreviewingM
               <Text className="text-appPrimary font-semibold text-lg">Start Date:</Text>
               <DateTimePickerView
                 value={startDate}
-                onChange={(event, date) => { setDate(setStartDate, event, date); }}
+                onChange={(event, date) => {
+                  hasChangedDate.current = true;
+                  setDate(setStartDate, event, date);
+                }}
               />
             </View>
             <View className="flex-row items-center justify-between px-4 mb-4">
               <Text className="text-appPrimary font-semibold text-lg">End Date:</Text>
               <DateTimePickerView
                 value={endDate}
-                onChange={(event, date) => { setDate(setEndDate, event, date); }}
+                onChange={(event, date) => {
+                  hasChangedDate.current = true;
+                  setDate(setEndDate, event, date);
+                }}
                 minimumDate={startDate}
               />
             </View>
@@ -595,6 +603,15 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean, setIsPreviewingM
                 { cancelable: true }
               );
               return;
+            }
+            if (!hasChangedDate.current) {
+              const proceed = await new Promise((resolve) => {
+                Alert.alert("Dates not changed", "It looks like you haven't changed the start or end date. Are you sure you want to proceed?", [
+                  { text: "Cancel", style: "cancel", onPress: () => { resolve(false); } },
+                  { text: "Proceed", style: "destructive", onPress: () => { resolve(true); } }
+                ]);
+              });
+              if (!proceed) return;
             }
             setNavigationDismissDisabled(true);
             const createUpdateResult = await createOrUpdatePost(isCreating ? "create" : "update", mediaId, eventTitle, description === "" ? null : description, FileUploadManager.getUploadFileNames(), startDate.getTime(), endDate.getTime(), location, selectedTags, permalink, updateMessage);

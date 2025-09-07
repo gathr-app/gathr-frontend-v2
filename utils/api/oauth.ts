@@ -10,11 +10,11 @@ export const handleInstagramOauth = async (): Promise<InstagramOAuthResponse | n
   try {
     const { INSTAGRAM_CLIENT_ID, INSTAGRAM_REDIRECT_URI, INSTAGRAM_PERMISSIONS } = instagram;
 
-    const authUrl = `https://www.instagram.com/oauth/authorize?client_id=${INSTAGRAM_CLIENT_ID}&redirect_uri=${INSTAGRAM_REDIRECT_URI}&scope=${INSTAGRAM_PERMISSIONS}&response_type=code&enable_fb_login=0&force_authentication=1`;
+    const authUrl = `https://www.instagram.com/oauth/authorize?client_id=${INSTAGRAM_CLIENT_ID}&redirect_uri=${INSTAGRAM_REDIRECT_URI}&scope=${INSTAGRAM_PERMISSIONS}&response_type=code`;
 
     if (Platform.OS === "ios") {
       //iOS flow
-      const result = await WebBrowser.openAuthSessionAsync(authUrl);
+      const result = await WebBrowser.openAuthSessionAsync(authUrl, undefined, { preferEphemeralSession: true });
 
       if (result.type === "cancel") return null;
       if (result.type !== "success") throw new Error("Failed to sign in with Instagram");
@@ -22,14 +22,12 @@ export const handleInstagramOauth = async (): Promise<InstagramOAuthResponse | n
       return await processInstagramRedirect(result.url);
     } else {
       // Android flow
-      const browserResult = await WebBrowser.openBrowserAsync(authUrl, {
+      await WebBrowser.openBrowserAsync(authUrl, {
         showTitle: false,
         showInRecents: false,
         enableDefaultShareMenuItem: false,
         createTask: false,
       });
-
-      if (browserResult.type === "cancel" || browserResult.type === "dismiss") return null;
 
       return await new Promise<InstagramOAuthResponse | null>((resolve, reject) => {
         const subscription = Linking.addEventListener("url", async ({ url }) => {

@@ -18,7 +18,7 @@ import { appConstants } from "@/utils/constants";
 import { ProfileCache } from "@/utils/cache";
 import { joinLeaveOrg } from "@/utils/api/user";
 import { useIsFocused } from "@react-navigation/native";
-import { EventEmitHandler, requestReviewWithKey } from "@/utils/helpers";
+import { EventEmitHandler, requestAllBasePermissions, requestReviewWithKey } from "@/utils/helpers";
 import { GlobalData } from "@/utils/globalData";
 import { GestureDetector } from "react-native-gesture-handler";
 
@@ -50,7 +50,7 @@ const HomeView: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHo
   const [memberCountState, setMemberCountState] = useState<number | undefined>(orgProps.memberCount === undefined ? undefined : Number(orgProps.memberCount));
 
   const { height } = useWindowDimensions();
-  const { user } = useGlobalContext();
+  const { user, setUser } = useGlobalContext();
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const positionAnim = useRef(new Animated.ValueXY({ x: 0, y: 0 })).current;
   const widthAnim = useRef(new Animated.Value(0)).current;
@@ -97,6 +97,10 @@ const HomeView: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHo
     setIsOrgJoinLeaveDisabled(true);
     ProfileCache.cache[filterKeyState].isMember = isJoining; // need to cache this action
     ProfileCache.cache[filterKeyState].memberCount += memberIncrement;
+    setUser((user) => ({
+      ...user,
+      following: isJoining ? [...user.following, filterKeyState] : user.following.filter((orgId) => orgId !== filterKeyState)
+    }));
     joinLeaveOrg(isJoining, filterKeyState).then((isSuccess) => {
       setIsOrgJoinLeaveDisabled(false);
       if (!isSuccess) {
@@ -104,6 +108,10 @@ const HomeView: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHo
         setMemberCountState((curr) => curr! - memberIncrement);
         ProfileCache.cache[filterKeyState].isMember = !isJoining;
         ProfileCache.cache[filterKeyState].memberCount -= memberIncrement;
+        setUser((user) => ({
+          ...user,
+          following: isJoining ? user.following.filter((orgId) => orgId !== filterKeyState) : [...user.following, filterKeyState]
+        }));
       }
     });
   };
@@ -257,7 +265,11 @@ const HomeView: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHo
               <TouchableOpacity
                 disabled={isOrgJoinLeaveDisabled}
                 className={`flex-row items-center justify-center pl-4 pr-2 h-full ${isOrgJoinLeaveDisabled ? "opacity-40" : ""}`}
-                onPress={() => {
+                onPress={async () => {
+                  if (!isJoined) {
+                    const granted = await requestAllBasePermissions(true);
+                    if (!granted) return;
+                  }
                   LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
                   if (isJoined) {
                     Alert.alert(

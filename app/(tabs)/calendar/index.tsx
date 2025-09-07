@@ -19,6 +19,8 @@ import { RsvpCache } from "@/utils/cache";
 import { backgroundToActiveOrUnknown, createEventFromGathrPostData, findEventInCalendar, formatDateRangeLocal, showTutorialMessage } from "@/utils/helpers";
 import { RsvpStatus, BasePostExternalProps } from "@/utils/interfaces";
 import { GlobalData } from "@/utils/globalData";
+import { tutorialOverlayRef } from "@/components/tutorialOverlay";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 
 
 const tailwindConfig = require("@/tailwind.config");
@@ -48,9 +50,6 @@ const Calendar = () => {
   const loadMorePosts = async () => {
     await UpcomingEventPostLoader.getPosts();
     setPostProps(UpcomingEventPostLoader.postPropsList);
-    if (UpcomingEventPostLoader.postPropsList.length > 0) {
-      showTutorialMessage("firstCalendarLoad", "Click on the calendar icon on each event to customize your event reminders!");
-    }
   };
 
   const acceptOrTentativeOrDeclineEvent = async (index: number, rsvpStatus: RsvpStatus) => {
@@ -162,6 +161,26 @@ const Calendar = () => {
                         }
                       }}>
                         <MaterialIcons
+                          onLayout={async (e) => {
+                            console.log(index);
+                            if (index !== 1) return; // index 0 is the month display, 1 is the first calendar item
+                            const target = e.currentTarget;
+                            const shownTutorial = await AsyncStorage.getItem("tut_firstCalendarLoad");
+                            if (shownTutorial === "1") return;
+                            await AsyncStorage.setItem("tut_firstCalendarLoad", "1");
+                            target.measure((_, __, w, h, px, py) => {
+                              tutorialOverlayRef.current?.show([
+                                {
+                                  ovalX: px,
+                                  ovalY: py,
+                                  ovalWidth: w,
+                                  ovalHeight: h,
+                                  text: "Customize your event reminders using the Calendar Icon",
+                                  textY: py + 30,
+                                }
+                              ]);
+                            });
+                          }}
                           color={colors.appPrimary}
                           name="calendar-month"
                           size={25}

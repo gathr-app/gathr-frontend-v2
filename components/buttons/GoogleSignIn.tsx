@@ -38,7 +38,6 @@ const GoogleSignIn: React.FC<{ textIdx: number | null }> = ({ textIdx }) => {
       if (domains[textIdx!] === "gmail.com") {
         await auth().signInWithEmailAndPassword("gathrappstore@gmail.com", "verification"); // for app store review
       } else {
-        console.log(Application.applicationId)
         GoogleSignin.configure({
           hostedDomain: domains[textIdx!],
           webClientId: Application.applicationId?.includes("dev") ? "505858820465-b152etrn1eakjb6o30def5rtvugj7m2n.apps.googleusercontent.com" : "4680074343-bktueod0dij0j520at9k2ho8hkde3q9l.apps.googleusercontent.com"

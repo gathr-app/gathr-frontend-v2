@@ -1,16 +1,15 @@
 import React, { useEffect } from "react";
-import { Tabs, useGlobalSearchParams, usePathname, useRouter } from "expo-router";
+import { Tabs, useGlobalSearchParams, useLocalSearchParams, usePathname, useRouter } from "expo-router";
 import * as Haptics from "expo-haptics";
 import { Platform } from "react-native";
 
 import { TabIcon } from "@/components/tabs";
 import { useGlobalContext } from "../_layout";
-import { EventEmitHandler, requestAllBasePermissionsAskRedirectIfDeclined, showTutorialMessage } from "@/utils/helpers";
+import { EventEmitHandler, requestAllBasePermissions, showTutorialMessage } from "@/utils/helpers";
 import { IgPostLoader } from "@/utils/api/instagram";
 import { UpcomingEventPostLoader } from "@/utils/api/feed";
 import { CreatedPostLoader, FormResponseHandler, JoinedOrgLoader } from "@/utils/api/org";
 import { ProfileCache } from "@/utils/cache";
-import { useIsFocused } from "@react-navigation/native";
 
 const tailwindConfig = require("@/tailwind.config");
 const { colors } = tailwindConfig.theme.extend;
@@ -30,6 +29,7 @@ const TabLayout = () => {
   const pathname = usePathname();
 
   useEffect(() => {
+    requestAllBasePermissions(false);
     return () => {
       IgPostLoader.resetPosts();
       UpcomingEventPostLoader.reset();
@@ -39,14 +39,6 @@ const TabLayout = () => {
       FormResponseHandler.clear();
     };
   }, []);
-
-  useEffect(() => {
-    requestAllBasePermissionsAskRedirectIfDeclined().then(() => {
-      if (pathname.startsWith("/home")) {
-        showTutorialMessage("firstHomeLoad", "You can browse upcoming events on this page. Use the Calendar Button on each event to receive updates about it!", "Welcome to Gathr!");
-      }
-    });
-  }, [pathname]);
 
   return (
     <Tabs

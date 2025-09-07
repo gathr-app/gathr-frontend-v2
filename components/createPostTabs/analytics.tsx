@@ -1,7 +1,7 @@
 import * as Clipboard from "expo-clipboard";
 import * as Haptics from "expo-haptics";
 import React, { useEffect, useState } from "react";
-import { Alert, Linking, RefreshControl, ScrollView, Text, TouchableOpacity, View } from "react-native";
+import { Alert, Linking, Platform, RefreshControl, ScrollView, Text, TouchableOpacity, View } from "react-native";
 import ContextMenu from "react-native-context-menu-view";
 
 import { FormResponseHandler, propagatePostUpdate, sendAnalyticsMail } from "@/utils/api/org";
@@ -94,7 +94,8 @@ const Analytics: React.FC<{ gathrPostData: GathrPostData, rsvpItem: RsvpItem | n
           { title: "Export attendance and RSVP data" },
         ]} onPress={(e) => {
           if (e.nativeEvent.index === 0) {
-            Clipboard.setUrlAsync(`https://getgathr.app/app/home?formId=${rsvpItem.formId}`);
+            const setClipboard = Platform.OS === "ios" ? Clipboard.setUrlAsync : Clipboard.setStringAsync;
+            setClipboard(`https://getgathr.app/app/home?formId=${rsvpItem.formId}`);
             showAlert("Link copied!");
           } else if (e.nativeEvent.index === 1) {
             Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Rigid);

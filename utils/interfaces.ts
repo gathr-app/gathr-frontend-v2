@@ -104,8 +104,8 @@ export interface GathrPostData {
   tags: string[];
   permalink: string;
   docId: string;
-  createdAt: FirebaseFirestoreTypes.Timestamp;
-  expired: number;
+  createdAt?: FirebaseFirestoreTypes.Timestamp;
+  expired?: number;
 }
 
 export interface IgGathrPostData {

@@ -64,7 +64,10 @@
     "react-native-screens": "~4.4.0",
     "react-native-svg": "15.8.0",
     "react-native-zoom-toolkit": "^4.0.2",
-    "typescript": "^5.7.2"
+    "typescript": "^5.7.2",
+    "@react-native-firebase/analytics": "21.6.1",
+    "expo-blur": "~14.0.3",
+    "expo-audio": "~0.3.5"
   },
   "devDependencies": {
     "@babel/core": "^7.24.3",
