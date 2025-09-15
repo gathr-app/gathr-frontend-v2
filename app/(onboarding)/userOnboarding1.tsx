@@ -1,192 +1,108 @@
-import { View, Text, useWindowDimensions, TouchableOpacity, Platform, PermissionsAndroid, Alert, Linking } from "react-native";
-import React, { useEffect, useRef, useState } from "react";
-import Carousel, { CarouselRef } from "@/components/Carousel";
-import { useRouter } from "expo-router";
-import { getOnboardingImage } from "@/utils/helpers";
+import { View, Text, ScrollView, TouchableOpacity, LayoutAnimation, Platform, PermissionsAndroid } from "react-native"
+import React, { useEffect, useMemo, useState } from "react";
+
 import { FixedSafeAreaView } from "@/components/fixedSafeAreaView";
-import { LinearGradient } from 'expo-linear-gradient';
+import { tags, majors, LICENSED_DOMAINS } from "@/utils/constants";
+import { TagsPill } from "@/components/interestsPill";
+import { Dropdown } from "@/components/dropdown";
 import { useGlobalContext } from "../_layout";
+import { useRouter } from "expo-router";
+import PossiblyDisabledButton from "@/components/buttons/PossiblyDisabledButton";
+import { joinLeaveOrg, onboardUser } from "@/utils/api/user";
+import { MaterialIcons } from "@expo/vector-icons";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Haptics from "expo-haptics";
 import { Image } from "expo-image";
-import { MaterialIcons } from "@expo/vector-icons";
-import PagerView from "react-native-pager-view";
+import { getOnboardingImage, getUniversityDomain } from "@/utils/helpers";
+import { getFirestore } from "@react-native-firebase/firestore";
+import { Spinner } from "@/components/progress";
 import messaging from "@react-native-firebase/messaging"
-import { requestCalendarPermissionsAsync, PermissionStatus } from "expo-calendar";
-import Animated, {
-  useSharedValue,
-  useAnimatedStyle,
-  withSpring,
-  withTiming,
-  withDelay,
-} from "react-native-reanimated";
+import { ProfileCache } from "@/utils/cache";
 
-
-const tailwindConfig = require("@/tailwind.config");
-const { colors } = tailwindConfig.theme.extend;
-
-const PermissionRequestScreen: React.FC<{
-  idx: number,
-  pageIdx: number,
-  heading: string,
-  iconStr: keyof typeof MaterialIcons.glyphMap,
-  text: string,
-  denyStr: string
-  requestFunc: () => Promise<boolean>,
-  onComplete: () => void
-}> = ({ idx, pageIdx, heading, iconStr, text, denyStr, requestFunc, onComplete }) => {
-
-  const hasAsked = useRef(false);
-
-  const iconOpacity = useSharedValue(0);
-  const iconTranslateY = useSharedValue(20);
-  const headingOpacity = useSharedValue(0);
-  const headingTranslateY = useSharedValue(20);
-  const textOpacity = useSharedValue(0);
-  const textTranslateY = useSharedValue(20);
-
-  useEffect(() => {
-    if (idx !== pageIdx) return;
-    iconOpacity.value = withDelay(150, withTiming(1, { duration: 300 }));
-    iconTranslateY.value = withDelay(150, withSpring(0));
-    headingOpacity.value = withDelay(300, withTiming(1, { duration: 300 }));
-    headingTranslateY.value = withDelay(300, withSpring(0));
-    textOpacity.value = withDelay(450, withTiming(1, { duration: 300 }));
-    textTranslateY.value = withDelay(450, withSpring(0));
-  }, [pageIdx]);
-
-  const iconStyle = useAnimatedStyle(() => ({
-    opacity: iconOpacity.value,
-    transform: [{ translateY: iconTranslateY.value }],
-  }));
-
-  const headingStyle = useAnimatedStyle(() => ({
-    opacity: headingOpacity.value,
-    transform: [{ translateY: headingTranslateY.value }],
-  }));
-
-  const textStyle = useAnimatedStyle(() => ({
-    opacity: textOpacity.value,
-    transform: [{ translateY: textTranslateY.value }],
-  }));
-
-  return (
-    <FixedSafeAreaView className="flex-1 bg-appBackground">
-      <View className="m-auto items-center">
-        <Animated.View
-          style={iconStyle}
-          className="bg-appBackground2 p-6 rounded-full"
-        >
-          <MaterialIcons name={iconStr} size={50} color={colors.appPrimary} />
-        </Animated.View>
-
-        <Animated.Text
-          style={headingStyle}
-          className="text-2xl text-appPrimary font-bold mt-6"
-        >
-          {heading}
-        </Animated.Text>
-
-        <Animated.View style={textStyle} className="w-2/3">
-          <Text className="text-appSecondary text-center mt-1 px-4 italic">
-            {text}
-          </Text>
-        </Animated.View>
-      </View>
-      <TouchableOpacity
-        className="bg-appForeground my-4 w-4/5 h-12 mx-auto items-center justify-center rounded-md"
-        onPress={async () => {
-          if (hasAsked.current) {
-            onComplete();
-            return;
-          }
-          hasAsked.current = true;
-          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
-          const granted = await requestFunc();
-          if (!granted) {
-            const settingsOpened = await new Promise<boolean>((res) => {
-              Alert.alert(
-                "Well, that's awkward...",
-                denyStr,
-                [
-                  { text: "Open Settings", onPress: () => {
-                    Linking.openSettings();
-                    res(true);
-                  }, style: "default" },
-                  { text: "Cancel", onPress: () => { res(false); }, style: "cancel" },
-                ],
-              );
-            });
-            if (!settingsOpened) {
-              onComplete();
-            }
-          } else {
-            onComplete();
-          }
-        }}
-      >
-        <Text className="text-appPrimary">Continue</Text>
-      </TouchableOpacity>
-    </FixedSafeAreaView>
-  )
-}
+const shufflArr = <T,>(array: T[]): T[] => {
+  let currentIndex = array.length;
+  while (currentIndex != 0) {
+    let randomIndex = Math.floor(Math.random() * currentIndex);
+    currentIndex--;
+    [array[currentIndex], array[randomIndex]] = [array[randomIndex], array[currentIndex]];
+  }
+  return array;
+};
 
 const UserOnboarding1 = () => {
 
-  const pagerRef = useRef<PagerView>(null);
-  const [pageIdx, setPageIdx] = useState<0 | 1>(0);
   const router = useRouter();
-  const { isCreateOptionShown } = useGlobalContext();
+  const { user } = useGlobalContext();
+
+  const [loadingOrgs, setLoadingOrgs] = useState(true);
+  const [joiningOrgs, setJoiningOrgs] = useState(false);
+  const [suggestedOrgs, setSuggestedOrgs] = useState<{ name: string, orgId: string, bio: string, selected: boolean }[]>([]);
+
+  useEffect(() => {
+    const runAsync = async () => {
+      const collection = getFirestore().collection("profileMappings");
+      const [s1, s2] = await Promise.all([
+        collection.where("majors", "array-contains", user.major).limit(10).get(),
+        collection.where("majors", "==", []).limit(30).get(),
+      ]);
+      const docs = [...s1.docs, ...shufflArr(s2.docs)].slice(0, 15);
+      const orgs = docs.map((doc) => {
+        const docData = doc.data();
+        return {
+          name: docData.fullName as string,
+          orgId: doc.id,
+          bio: docData.bio as string,
+          selected: false,
+        };
+      });
+      setSuggestedOrgs(orgs);
+      setLoadingOrgs(false);
+    }
+    runAsync();
+  }, [])
 
   return (
-    <View className="flex-1">
-      <PagerView
-        ref={pagerRef}
-        style={{ width: "100%", height: "100%" }}
-        initialPage={0}
-        scrollEnabled={false}
-        collapsable={true}
-      >
-        <PermissionRequestScreen
-          idx={0}
-          pageIdx={pageIdx}
-          heading="Enable Notifications"
-          iconStr="notifications-active"
-          text="Ever went to an event just to realize it was canceled? Don't worry, we got you covered."
-          denyStr="Without Notifications, you won't be able to hear from events and organizations you care about! Please grant access in Settings."
-          requestFunc={async () => {
-            let messagingGranted: boolean;
-            if (Platform.OS === "ios") {
-              const messagingPermissions = await messaging().requestPermission();
-              messagingGranted = messagingPermissions === messaging.AuthorizationStatus.AUTHORIZED;
-            } else {
-              const messagingPermissionsAndroid = await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS);
-              messagingGranted = messagingPermissionsAndroid === PermissionsAndroid.RESULTS.GRANTED;
-            }
-            return messagingGranted;
-          }}
-          onComplete={() => {
-            pagerRef.current?.setPage(1);
-            setPageIdx(1);
-          }}
-        />
-        <PermissionRequestScreen
-          idx={1}
-          pageIdx={pageIdx}
-          heading="Enable Calendar Access"
-          iconStr="calendar-month"
-          text="Add events with a single click. We'll take care of the rest!"
-          denyStr="Without Calendar Access, you won't be able to add events! Please grant access in Settings."
-          requestFunc={async () => {
-            const calendarPermissions = await requestCalendarPermissionsAsync();
-            return calendarPermissions.status === PermissionStatus.GRANTED;
-          }}
-          onComplete={() => {
-            router.replace("(onboarding)/userOnboarding2");
-          }}
-        />
-      </PagerView>
-    </View>
-  );
-};
-
+    <FixedSafeAreaView className="flex-1 bg-appBackground items-start w-full">
+      <Text className="font-bold text-2xl text-center text-appPrimary mt-6 mb-2 mx-4">Follow some organizations</Text>
+      <Text className="text-center text-appPrimary mb-4 mx-4">Here are a few we've picked out for you:</Text>
+      {loadingOrgs ?
+        <Spinner /> :
+        <View className="flex-1 w-full">
+          <ScrollView showsVerticalScrollIndicator={false}>
+            {suggestedOrgs.map((org, idx) => (
+              <TouchableOpacity
+                disabled={joiningOrgs}
+                key={idx}
+                className={`rounded-lg border flex-1 flex-row mx-4 p-2 mb-4 ${org.selected ? "border-appPrimary" : "border-appSecondary"}`}
+                onPress={() => {
+                  Haptics.selectionAsync();
+                  setSuggestedOrgs((curr) => {
+                    const currCopy = [...curr];
+                    currCopy[idx].selected = !currCopy[idx].selected;
+                    return currCopy;
+                  });
+                }}
+              >
+                <Image className="w-10 h-10 rounded-full mr-2" source={{ uri: ProfileCache.makePfpUrl(org.orgId) }} />
+                <View className="flex-1">
+                  <Text className={`font-bold text-lg leading-5 mb-1 ${org.selected ? "text-appPrimary" : "text-appSecondary"}`}>{org.name}</Text>
+                  {org.bio &&
+                    <Text className={`${org.selected ? "text-appPrimary" : "text-appSecondary"}`}>{org.bio}</Text>
+                  }
+                </View>
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
+        </View>
+      }
+      <PossiblyDisabledButton text={suggestedOrgs.every((org) => !org.selected) ? "Skip" : "Follow and Continue"} disabled={loadingOrgs || joiningOrgs} action={async () => {
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
+        setJoiningOrgs(true);
+        const promises = suggestedOrgs.map((org) => org.selected ? joinLeaveOrg(true, org.orgId) : Promise.resolve());
+        await Promise.allSettled(promises);
+        router.replace("(onboarding)/userOnboarding2");
+      }} />
+    </FixedSafeAreaView>
+  )
+}
 export default UserOnboarding1;

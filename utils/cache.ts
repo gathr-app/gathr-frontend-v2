@@ -6,7 +6,7 @@ import * as VideoThumbnails from "expo-video-thumbnails";
 
 export class ProfileCache {
   static cache: { [key: string]: ProfileCacheItem } = {}
-  static makePfpUrl = (orgId: string) => `https://firebasestorage.googleapis.com/v0/b/${PROJECT_DETAILS.storageBucket}/o/profilePics%2F${orgId}?alt=media&t=${Date.now()}`; // the `t` parameter forces a disk cache refresh in expo-image
+  static makePfpUrl = (orgId: string, forceCacheUpdate: boolean = false) => `https://firebasestorage.googleapis.com/v0/b/${PROJECT_DETAILS.storageBucket}/o/profilePics%2F${orgId}?alt=media&t=${forceCacheUpdate ? Date.now() : Math.floor(Date.now() / (1000 * 60 * 60 * 24))}`; // the `t` parameter forces a disk cache refresh in expo-image
   private static userEmail: string | null = null;
 
   static setEmail(email: string) {

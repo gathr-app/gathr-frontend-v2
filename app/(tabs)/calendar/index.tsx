@@ -149,7 +149,7 @@ const Calendar = () => {
                     });
                   }}>
                     <View className="flex-row items-center">
-                      <View className="mr-auto">
+                      <View className="mr-auto flex-1">
                         <Text className="text-appPrimary text-lg font-semibold text-wrap">{item.gathrPostData.title}</Text>
                       </View>
                       <TouchableOpacity className="flex-row pr-2 pl-1 py-1" onPress={async () => {
@@ -162,7 +162,6 @@ const Calendar = () => {
                       }}>
                         <MaterialIcons
                           onLayout={async (e) => {
-                            console.log(index);
                             if (index !== 1) return; // index 0 is the month display, 1 is the first calendar item
                             const target = e.currentTarget;
                             const shownTutorial = await AsyncStorage.getItem("tut_firstCalendarLoad");

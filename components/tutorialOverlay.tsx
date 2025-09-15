@@ -61,7 +61,6 @@ const TutorialOverlayImpl = forwardRef<TutorialOverlayRef>((_, ref) => {
 
   const show = (list: TutorialParams[]) => {
     if (!list.length) return;
-    console.log(list)
     setSteps(list);
     setCurrentIndex(0);
     animateIn();

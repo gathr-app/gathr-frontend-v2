@@ -1,6 +1,6 @@
 import { useGlobalContext } from "@/app/_layout";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import auth from "@react-native-firebase/auth";
+import auth, { firebase } from "@react-native-firebase/auth";
 import { MaterialIcons } from "@expo/vector-icons";
 import { Image } from "expo-image";
 import { useRouter } from "expo-router";
@@ -19,12 +19,12 @@ import { setUserFromAuthUser } from "@/utils/user";
 import SemesterSummary from "@/components/createTabs/semesterSummary";
 import { LICENSED_DOMAINS } from "@/utils/constants";
 import { handleInstagramOauth } from "@/utils/api/oauth";
-import { FileUploadManager, FormResponseHandler, setLicensedOrgClaimsIfPresent } from "@/utils/api/org";
+import { FileUploadManager, FormResponseHandler, setLicensedOrgClaimsIfPresent, setNonLicensedOrgClaims } from "@/utils/api/org";
 import { ProfileCache } from "@/utils/cache";
 import ContextMenu from "react-native-context-menu-view";
-import { EventEmitHandler, getUniversityDomain, handleError, showAlert } from "@/utils/helpers";
+import { EventEmitHandler, fetchJson, getUniversityDomain, handleError, showAlert } from "@/utils/helpers";
 import { useIsFocused } from "@react-navigation/native";
-import { useBottomSheetHelper } from "@/components/bottomSheet";
+import { BottomSheetSelectionItem, useBottomSheetHelper } from "@/components/bottomSheet";
 import { getFirestore } from "@react-native-firebase/firestore";
 import { tutorialOverlayRef } from "@/components/tutorialOverlay";
 
@@ -52,6 +52,7 @@ const Create = () => {
   ] : isLicensed ? [
     { title: "Switch Organization" },
   ] : [
+    { title: "Switch Organization" },
     { title: "Disconnect Organization" }
   ];
   orgMenuOptions.push({ title: "Copy Organization Link" });
@@ -120,11 +121,55 @@ const Create = () => {
     return unsub;
   }, []);
 
+  const nonLicensedIgLoginHelper = async () => {
+    const snapshot = await getFirestore().collection("nonLicensedTokenStore").where("email", "==", user.email).get();
+    const promises = snapshot.docs.map(async (doc) => {
+      const tok = doc.data().tok as string;
+      const profileUrl = `https://graph.instagram.com/v22.0/me?fields=user_id&access_token=${tok}`;
+      const respJson = await fetchJson(profileUrl);
+      if (respJson?.user_id === undefined) {
+        return null;
+      }
+      const mappingSnapshot = await getFirestore().collection("nonLicensedIgProfileMappings").where("igUserId", "==", respJson.user_id).get();
+      if (mappingSnapshot.empty) return null;
+      const orgId = mappingSnapshot.docs[0].data().orgId as string;
+      const profile = await ProfileCache.getProfileById(orgId);
+      if (profile === null) return null;
+      return { title: profile.fullName, img: profile.profilePicUrl, tok: tok, orgId: orgId };
+    });
+    const profiles_ = await Promise.all(promises);
+    const profiles: (BottomSheetSelectionItem & { tok?: string, orgId?: string })[] = profiles_.filter((p) => p !== null);
+    profiles.push({ title: "Connect Another Organization", icon: "add" });
+    let selectionResult: {
+        title: string;
+        idx: number;
+    } | null = { title: "Connect Another Organization", idx: 0 };
+    if (profiles.length > 1) {
+      selectionResult = await showBottomSheetSelector({ items: profiles });
+    }
+    if (selectionResult === null) return;
+    if (selectionResult.idx === profiles.length - 1) {
+      const igAuthRes = await handleInstagramOauth();
+      const authUser = auth().currentUser;
+      if (authUser === null || igAuthRes === null) return;
+      await authUser.getIdTokenResult(true); // force token update to get claims
+      await setUserFromAuthUser(authUser, setUser);
+    } else {
+      if (profiles[selectionResult.idx].orgId === user.orgId) return;
+      const authUser = auth().currentUser;
+      if (authUser === null) return;
+      const res = await setNonLicensedOrgClaims(profiles[selectionResult.idx].tok!);
+      await authUser.getIdTokenResult(true);
+      await setUserFromAuthUser(authUser, setUser);
+    }
+  }
+
   if (igLogoutLoading) {
     return (
       <>
         <BasicHeader headerName="Logging Out..." />
         <Spinner />
+        <BottomSheetComponent />
       </>
     );
   }
@@ -138,20 +183,9 @@ const Create = () => {
           <TouchableOpacity
             disabled={igLoginLoading}
             onPress={() => {
-              const handleAsync = async () => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
-                setIgLoginLoading(true);
-                const igAuthRes = await handleInstagramOauth();
-                const authUser = auth().currentUser;
-                if (authUser === null || igAuthRes === null) {
-                  setIgLoginLoading(false);
-                  return;
-                };
-                await authUser.getIdTokenResult(true); // force token update to get claims
-                await setUserFromAuthUser(authUser, setUser);
-                setIgLoginLoading(false);
-              };
-              handleAsync();
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
+              setIgLoginLoading(true);
+              nonLicensedIgLoginHelper().finally(() => { setIgLoginLoading(false); })
             }}
             className="relative flex-row w-4/5 h-12 bg-appForeground rounded-md items-center mx-auto "
           >
@@ -189,6 +223,7 @@ const Create = () => {
           }
         </View>
         <View className="my-auto" />
+        <BottomSheetComponent />
       </>
     );
   }
@@ -211,7 +246,7 @@ const Create = () => {
                     await unlinkOrganization(authUser); // removes auth token custom claims on server
                     await setUserFromAuthUser(authUser, setUser); // remove token from global user
                     setIgLogoutLoading(false);
-                  } else if (e.nativeEvent.name === "Switch Organization") {
+                  } else if (e.nativeEvent.name === "Switch Organization" && isLicensed) {
                     setIgLoginLoading(true);
                     const snapshot = await getFirestore().collection("licensedOrgOwnerMappings").where("email", "==", user.email).get();
                     if (snapshot.docs.length <= 1) {
@@ -231,9 +266,7 @@ const Create = () => {
                       }
                       return { title: profileCache.fullName, orgId: orgId };
                     }));
-                    const selectionResult = await showBottomSheetSelector({
-                      items: yourOrgs,
-                    });
+                    const selectionResult = await showBottomSheetSelector({ items: yourOrgs });
                     if (selectionResult === null) return;
                     if (yourOrgs[selectionResult.idx]?.orgId === user.orgId) return;
                     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Rigid);
@@ -241,6 +274,9 @@ const Create = () => {
                     await auth().currentUser?.getIdTokenResult(true);
                     await setUserFromAuthUser(authUser, setUser);
                     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+                  } else if (e.nativeEvent.name === "Switch Organization" && !isLicensed) {
+                    setIgLoginLoading(true);
+                    await nonLicensedIgLoginHelper();
                   } else if (e.nativeEvent.name === "Copy Organization Link") {
                     const setClipboard = Platform.OS === "ios" ? Clipboard.setUrlAsync : Clipboard.setStringAsync;
                     setClipboard(`https://getgathr.app/app/home?userId=${user.orgId}`);

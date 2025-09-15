@@ -2,10 +2,12 @@ import React, { useCallback, useRef, useState } from "react";
 import { View, Text, TouchableOpacity } from "react-native";
 import BottomSheet, { BottomSheetBackdrop, BottomSheetView } from "@gorhom/bottom-sheet";
 import { MaterialIcons } from "@expo/vector-icons";
+import { Image } from "expo-image";
 
 export interface BottomSheetSelectionItem {
   title: string;
   icon?: keyof typeof MaterialIcons.glyphMap;
+  img?: string;
 }
 
 export interface BottomSheetSelectorProps {
@@ -95,8 +97,11 @@ const BottomSheetHelper = React.forwardRef<BottomSheetHelperRef, {}>((props, ref
               onPress={() => handleItemPress({ title: item.title, idx: idx })}
               activeOpacity={0.7}
             >
-              {item.icon &&
-                <MaterialIcons name={item.icon} size={24} color={colors.appPrimary} className="mr-3" />
+              {item.icon ?
+                <MaterialIcons name={item.icon} size={24} color={colors.appPrimary} className="mr-3" /> :
+                item.img ?
+                  <Image style={{width: 24, height: 24}} source={{ uri: item.img }} className="mr-3 rounded-full" /> :
+                  null
               }
               <View className="flex-1">
                 <Text className="text-base font-medium text-appPrimary">{item.title}</Text>

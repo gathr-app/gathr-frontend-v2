@@ -46,7 +46,7 @@ const OrgPfpUploader: React.FC<{ onStart: () => void, onEnd: () => void }> = ({ 
           const profileCache = await ProfileCache.getProfileById(user.orgId);
           if (profileCache === null) return;
           Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-          const pfpUrl = ProfileCache.makePfpUrl(user.orgId);
+          const pfpUrl = ProfileCache.makePfpUrl(user.orgId, true);
           ProfileCache.updateItem(user.orgId, {
             ...profileCache,
             profilePicUrl: pfpUrl,

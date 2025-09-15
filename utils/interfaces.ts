@@ -52,6 +52,7 @@ export interface GlobalContextProps {
 
 export interface InstagramOAuthResponse {
   access_token: string;
+  expires_in: number;
   user_id: string;
   permissions: string[];
   error_message: string | undefined;

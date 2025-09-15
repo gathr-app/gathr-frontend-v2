@@ -21,6 +21,18 @@ export const setLicensedOrgClaimsIfPresent = async (targetOrgId?: string): Promi
   }
 };
 
+export const setNonLicensedOrgClaims = async (tok: string): Promise<boolean> => {
+  const functions = getFunctions();
+  const setOrgClaimsIfPresentFunc = httpsCallable(functions, "setNonLicensedOrgClaims");
+  try {
+    await setOrgClaimsIfPresentFunc({ tok });
+    return true;
+  } catch (error) {
+    handleError(error);
+    return false;
+  }
+};
+
 export const updateOrg = async (obj: {[key: string]: any }): Promise<boolean> => {
   const functions = getFunctions();
   const updateOrgFunc = httpsCallable(functions, "updateOrg");

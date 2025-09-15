@@ -344,7 +344,7 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, pro
           <Image className="rounded-full" style={{ width: 30, height: 30 }} source={{ uri: profileCache.profilePicUrl }} />
           {/* <Text className="text-appPrimary font-bold mx-1">{profileCache.shortName}</Text> */}
         </TouchableOpacity>
-        <View className="absolute bottom-0 flex-row justify-between w-full">
+        <View className="absolute bottom-0 flex-row justify-between w-full" pointerEvents="box-none">
           <ContextMenu
             disabled={rsvpStatusState === "notInvited" || isExpired.current}
             dropdownMenuMode
