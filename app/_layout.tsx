@@ -8,10 +8,10 @@ import React, { createContext, useContext, useEffect, useRef, useState } from "r
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { Notifier, NotifierComponents, NotifierRoot } from "react-native-notifier";
 import { StackAnimationTypes } from "react-native-screens";
-import { StatusBar } from "expo-status-bar";
+// import { StatusBar } from "expo-status-bar";
 import { DarkTheme, ThemeProvider } from "@react-navigation/native";
 import * as SystemUI from "expo-system-ui";
-import * as NavigationBar from "expo-navigation-bar";
+// import * as NavigationBar from "expo-navigation-bar";
 import { setAudioModeAsync } from "expo-audio";
 
 import { goToBasePost, UpcomingEventPostLoader } from "@/utils/api/feed";
@@ -117,7 +117,7 @@ const RootLayout: React.FC = () => {
     getFirestore().collection("users").doc(uid).get().then((doc) => {
       // if user had uninstalled app, we need to check from server whether onboarded
       // we know the user has onboarded if their doc exist and does not contain the "isInit" flag that is set by the onCreate server trigger
-      const isOnboarded = doc.exists && !doc.data()!.isInit;
+      const isOnboarded = doc.exists() && !doc.data()!.isInit;
       if (!isOnboarded) {
         router.replace("userOnboarding");
       } else {
@@ -217,11 +217,11 @@ const RootLayout: React.FC = () => {
         }
       });
     };
-    if (Platform.OS === "android") {
-      NavigationBar.setPositionAsync("absolute"); // edge-to-edge for android
-      NavigationBar.setBackgroundColorAsync("transparent");
-      NavigationBar.setButtonStyleAsync("dark");
-    }
+    // if (Platform.OS === "android") {
+    //   NavigationBar.setPositionAsync("absolute"); // edge-to-edge for android
+    //   NavigationBar.setBackgroundColorAsync("transparent");
+    //   NavigationBar.setButtonStyleAsync("dark");
+    // }
     onAppStart();
     return () => {
       if (removeAuthListener !== undefined) {
@@ -278,7 +278,6 @@ const RootLayout: React.FC = () => {
 
   return (
     <>
-      <StatusBar translucent />
       <ThemeProvider value = {{
         ...DarkTheme,
         colors: {

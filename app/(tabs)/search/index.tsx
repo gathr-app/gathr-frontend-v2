@@ -222,10 +222,8 @@ const Search = () => {
     // on search root view mount, we need to retrieve the list of all organizations
     // as firebase does not support full text search
     SearchManager.preloadOrgNames();
-    BackHandler.addEventListener("hardwareBackPress", handleBackPress); // android hardware back button
-    return () => {
-      BackHandler.removeEventListener("hardwareBackPress", handleBackPress);
-    };
+    const sub = BackHandler.addEventListener("hardwareBackPress", handleBackPress); // android hardware back button
+    return sub.remove;
   }, []);
 
   return (

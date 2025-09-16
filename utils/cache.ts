@@ -35,7 +35,7 @@ export class ProfileCache {
           .where("on", "==", orgId).get()
       ]);
       if (memberSnapshot.docs.length > 1) throw new Error(`Inconsistent member mapping length ${memberSnapshot.docs.length}`);
-      if (!profileDoc.exists) throw new Error("Profile does not exist");
+      if (!profileDoc.exists()) throw new Error("Profile does not exist");
       const res = {
         ...profileDoc.data() as Partial<ProfileCacheItem>,
         profilePicUrl: this.makePfpUrl(orgId),

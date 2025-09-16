@@ -9,7 +9,7 @@ import { FirebaseStorageTypes, getStorage } from "@react-native-firebase/storage
 export const getOneBasePost = async (docId: string, email: string): Promise<BasePostExternalProps | null> => {
   try {
     const doc = await getFirestore().collection("posts").doc(docId).get();
-    if (!doc.exists) return null;
+    if (!doc.exists()) return null;
     const gathrPostData = {
       ...doc.data()!,
       docId,

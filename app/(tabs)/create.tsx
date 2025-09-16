@@ -286,7 +286,7 @@ const Create = () => {
                 runAsync().catch((e) => { handleError(e); }).finally(() => { setIgLoginLoading(false); });
               }}>
               <View collapsable={false} ref={orgImageContainerRef}>
-                <Image className="rounded-full mr-4" source={{ uri: user.orgPictureUrl }} style={{ width: 60, height: 60 }} />
+                <Image className="rounded-full mr-4" source={{ uri: user.orgPictureUrl ?? undefined }} style={{ width: 60, height: 60 }} />
               </View>
             </ContextMenu>
             <View className="flex-1 gap-1">

@@ -14,9 +14,9 @@ const config: ExpoConfig = {
   slug: "gathr-v2",
   scheme: [
     "gathr",
-    // "venmo2273" // to be used in future feature
+    // "venmo2273" // to be used in future feature (probably not)
   ],
-  version: "2.1.6",
+  version: "2.1.7",
   orientation: "portrait",
   icon: "./assets/splash.png",
   userInterfaceStyle: "dark",
@@ -33,7 +33,7 @@ const config: ExpoConfig = {
         "remote-notification"
       ],
       ITSAppUsesNonExemptEncryption: false,
-      NSCalendarsUsageDescription: "Gathr needs access to your calendar to sync event updates!",
+      //NSCalendarsUsageDescription: "Gathr needs access to your calendar to sync event updates!",
       NSUserNotificationUsageDescription: "Gathr needs permission to send you event reminders and updates!"
     },
     associatedDomains: [
@@ -64,6 +64,7 @@ const config: ExpoConfig = {
     package: IS_DEV ? "com.marchforth.gathrappdev" : "com.marchforth.gathrapp",
     googleServicesFile: IS_DEV ? "./serviceInfo/google-services-dev.json" : "./serviceInfo/google-services.json",
     permissions: ["android.permission.POST_NOTIFICATIONS"],
+    edgeToEdgeEnabled: true,
   },
   plugins: [
     "expo-router",
@@ -74,7 +75,8 @@ const config: ExpoConfig = {
       "expo-build-properties",
       {
         ios: {
-          useFrameworks: "static"
+          useFrameworks: "static",
+          buildReactNativeFromSource: true, // remove when this issue closed https://github.com/invertase/react-native-firebase/issues/8657
         },
         android: {
           compileSdkVersion: 35,
@@ -118,16 +120,24 @@ const config: ExpoConfig = {
         }
       }
     ],
-    "expo-secure-store",
     "expo-font",
     "expo-video",
     "expo-audio",
+    [
+      "expo-calendar",
+      {
+        "calendarPermission": "Gathr needs access to your calendar to sync event updates!"
+      }
+    ]
   ],
   extra: {
     eas: {
       projectId: "c6e6b4a0-f830-4a66-822e-a6fbc0b7364c"
     }
-  }
+  },
+  experiments: {
+    reactCompiler: true,
+  },
 };
 
 export default config;

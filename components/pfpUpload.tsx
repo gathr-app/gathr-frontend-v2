@@ -66,7 +66,7 @@ const OrgPfpUploader: React.FC<{ onStart: () => void, onEnd: () => void }> = ({ 
         onEnd();
       });
     }}>
-      <Image source={{ uri: user.orgPictureUrl }} className="w-24 h-24 rounded-full" />
+      <Image source={{ uri: user.orgPictureUrl ?? undefined }} className="w-24 h-24 rounded-full" />
       <View className="absolute top-0 right-2 rounded-full p-1 bg-appBackground border border-appPrimary">
         <MaterialIcons
           name="edit"

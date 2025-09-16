@@ -1,0 +1,32 @@
+diff --git a/node_modules/react-native-context-menu-view/ios/ContextMenuView.m b/node_modules/react-native-context-menu-view/ios/ContextMenuView.m
+index 1bd75e0..82de761 100644
+--- a/node_modules/react-native-context-menu-view/ios/ContextMenuView.m
++++ b/node_modules/react-native-context-menu-view/ios/ContextMenuView.m
+@@ -18,6 +18,7 @@ - (UIMenuElement*) createMenuElementForAction:(ContextMenuAction *)action atInde
+ @implementation ContextMenuView {
+   BOOL _cancelled;
+   UIView *_customView;
++  UIView *_bgView;
+ }
+ 
+ - (id) init {
+@@ -90,6 +91,11 @@ - (nullable UIContextMenuConfiguration *)contextMenuInteraction:(nonnull UIConte
+ }
+ 
+ - (void)contextMenuInteraction:(UIContextMenuInteraction *)interaction willDisplayMenuForConfiguration:(UIContextMenuConfiguration *)configuration animator:(id<UIContextMenuInteractionAnimating>)animator API_AVAILABLE(ios(13.0)) {
++  _bgView = [[UIView alloc] init];
++  _bgView.backgroundColor = UIColor.clearColor;
++  _bgView.userInteractionEnabled = YES;
++  _bgView.frame = self.reactViewController.view.bounds;
++  [self.reactViewController.view addSubview: _bgView];
+   _cancelled = true;
+ }
+ 
+@@ -103,6 +109,7 @@ - (void)contextMenuInteraction:(UIContextMenuInteraction *)interaction willEndFo
+   if (_cancelled && self.onCancel) {
+     self.onCancel(@{});
+   }
++  [self.reactViewController.view removeReactSubview:_bgView];
+ }
+ 
+ - (UIPreviewParameters *)getPreviewParams {

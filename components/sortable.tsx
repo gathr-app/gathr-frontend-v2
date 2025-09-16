@@ -1,4 +1,3 @@
-
 import React, {
   memo,
   useCallback,
@@ -26,7 +25,6 @@ import Animated, {
   withTiming,
   runOnJS,
   runOnUI,
-  useAnimatedGestureHandler,
   useAnimatedReaction,
   useDerivedValue,
   SharedValue,
@@ -37,8 +35,8 @@ import Animated, {
 import {
   GestureHandlerRootView,
   ScrollView,
-  PanGestureHandler,
-  PanGestureHandlerGestureEvent,
+  Gesture,
+  GestureDetector,
 } from "react-native-gesture-handler";
 
 // =================================================================
@@ -186,7 +184,7 @@ export interface SortableRenderItemProps<TData> {
 }
 
 export interface SortableContextValue {
-  panGestureHandler: any;
+  gesture: any;
 }
 
 export interface SortableHandleProps {
@@ -218,7 +216,7 @@ export interface UseHorizontalSortableOptions<T> {
 
 export interface UseHorizontalSortableReturn {
   animatedStyle: StyleProp<ViewStyle>;
-  panGestureHandler: any;
+  gesture: any;
   isMoving: boolean;
   hasHandle: boolean;
 }
@@ -590,6 +588,11 @@ function useHorizontalSortable<T>(
   const left = useSharedValue(0);
   const initialX = useSharedValue(0);
 
+  // Context for gesture handling
+  const initialItemContentX = useSharedValue(0);
+  const initialFingerAbsoluteX = useSharedValue(0);
+  const initialLeftBound = useSharedValue(0);
+
   useEffect(() => {
     runOnUI(() => {
       "worklet";
@@ -726,52 +729,73 @@ function useHorizontalSortable<T>(
     [movingSV, itemWidth, gap, paddingHorizontal]
   );
 
-  type GestureContext = Record<string, number>;
-  const panGestureHandler = useAnimatedGestureHandler<
-    PanGestureHandlerGestureEvent,
-    GestureContext
-  >({
-    onStart(event, ctx) {
-      "worklet";
-      ctx.initialItemContentX = getItemXPosition(
-        positions.value[id],
-        itemWidth,
-        gap,
-        paddingHorizontal
-      );
-      ctx.initialFingerAbsoluteX = event.absoluteX;
-      ctx.initialLeftBound = leftBound.value;
-      positionX.value = ctx.initialItemContentX;
-      movingSV.value = true;
-      runOnJS(setIsMoving)(true);
-      if (onDragStart) {
-        runOnJS(onDragStart)(id, positions.value[id]);
-      }
-    },
-    onActive(event, ctx) {
-      "worklet";
-      const fingerDxScreen = event.absoluteX - ctx.initialFingerAbsoluteX;
-      const scrollDeltaSinceStart = leftBound.value - ctx.initialLeftBound;
-      positionX.value =
-        ctx.initialItemContentX + fingerDxScreen + scrollDeltaSinceStart;
-    },
-    onFinish() {
-      "worklet";
-      const finishPosition = getItemXPosition(
-        positions.value[id],
-        itemWidth,
-        gap,
-        paddingHorizontal
-      );
-      left.value = withTiming(finishPosition);
-      movingSV.value = false;
-      runOnJS(setIsMoving)(false);
-      if (onDrop) {
-        runOnJS(onDrop)(id, positions.value[id]);
-      }
-      currentOverItemId.value = null;
-    },
-  });
+  // Create the pan gesture using the new Gesture API
+  const panGesture = useMemo(
+    () =>
+      Gesture.Pan()
+        .activateAfterLongPress(hasHandle ? 0 : 200) // Only require long press if no handle
+        .onBegin(() => {
+          "worklet";
+          initialItemContentX.value = getItemXPosition(
+            positions.value[id],
+            itemWidth,
+            gap,
+            paddingHorizontal
+          );
+          initialLeftBound.value = leftBound.value;
+          positionX.value = initialItemContentX.value;
+          movingSV.value = true;
+          runOnJS(setIsMoving)(true);
+          if (onDragStart) {
+            runOnJS(onDragStart)(id, positions.value[id]);
+          }
+        })
+        .onUpdate((event) => {
+          "worklet";
+          if (initialFingerAbsoluteX.value === 0) {
+            initialFingerAbsoluteX.value = event.absoluteX;
+          }
+          const fingerDxScreen = event.absoluteX - initialFingerAbsoluteX.value;
+          const scrollDeltaSinceStart = leftBound.value - initialLeftBound.value;
+          positionX.value =
+            initialItemContentX.value + fingerDxScreen + scrollDeltaSinceStart;
+        })
+        .onEnd(() => {
+          "worklet";
+          const finishPosition = getItemXPosition(
+            positions.value[id],
+            itemWidth,
+            gap,
+            paddingHorizontal
+          );
+          left.value = withTiming(finishPosition);
+          movingSV.value = false;
+          runOnJS(setIsMoving)(false);
+          if (onDrop) {
+            runOnJS(onDrop)(id, positions.value[id]);
+          }
+          currentOverItemId.value = null;
+          initialFingerAbsoluteX.value = 0;
+        }),
+    [
+      hasHandle,
+      id,
+      positions,
+      leftBound,
+      itemWidth,
+      gap,
+      paddingHorizontal,
+      onDragStart,
+      onDrop,
+      movingSV,
+      positionX,
+      left,
+      currentOverItemId,
+      initialItemContentX,
+      initialFingerAbsoluteX,
+      initialLeftBound,
+    ]
+  );
 
   const translateX = useDerivedValue(() => {
     "worklet";
@@ -789,7 +813,7 @@ function useHorizontalSortable<T>(
 
   return {
     animatedStyle,
-    panGestureHandler,
+    gesture: panGesture,
     isMoving,
     hasHandle,
   };
@@ -881,9 +905,9 @@ const SortableHandle = ({ children, style }: SortableHandleProps) => {
     return <>{children}</>;
   }
   return (
-    <PanGestureHandler onGestureEvent={sortableContext.panGestureHandler}>
+    <GestureDetector gesture={sortableContext.gesture}>
       <Animated.View style={style}>{children}</Animated.View>
-    </PanGestureHandler>
+    </GestureDetector>
   );
 };
 
@@ -939,7 +963,7 @@ export function SortableItem<T>({
 
   const {
     animatedStyle: horizontalAnimatedStyle,
-    panGestureHandler: horizontalPanGestureHandler,
+    gesture: horizontalGesture,
     hasHandle: horizontalHasHandle,
   } = useHorizontalSortable<T>(horizontalOptions);
 
@@ -950,7 +974,7 @@ export function SortableItem<T>({
   ];
 
   const contextValue: SortableContextValue = {
-    panGestureHandler: horizontalPanGestureHandler,
+    gesture: horizontalGesture,
   };
 
   const content = (
@@ -965,13 +989,9 @@ export function SortableItem<T>({
     return content;
   } else {
     return (
-      <PanGestureHandler
-        onGestureEvent={horizontalPanGestureHandler}
-        activateAfterLongPress={200}
-        shouldCancelWhenOutside={false}
-      >
+      <GestureDetector gesture={horizontalGesture}>
         {content}
-      </PanGestureHandler>
+      </GestureDetector>
     );
   }
 }
