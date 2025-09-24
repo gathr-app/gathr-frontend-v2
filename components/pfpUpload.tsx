@@ -9,9 +9,7 @@ import { getStorage } from "@react-native-firebase/storage";
 import { appConstants } from "@/utils/constants";
 import { ProfileCache } from "@/utils/cache";
 import { MaterialIcons } from "@expo/vector-icons";
-
-const tailwindConfig = require("@/tailwind.config");
-const { colors } = tailwindConfig.theme.extend;
+import colors from "@/colors";
 
 const OrgPfpUploader: React.FC<{ onStart: () => void, onEnd: () => void }> = ({ onStart, onEnd }) => {
 

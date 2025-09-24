@@ -9,9 +9,7 @@ import { FixedSafeAreaView } from "@/components/fixedSafeAreaView";
 import { Spinner } from "@/components/progress";
 import { MemberListCache } from "@/utils/cache";
 import { showAlert } from "@/utils/helpers";
-
-const tailwindConfig = require("@/tailwind.config");
-const { colors } = tailwindConfig.theme.extend;
+import colors from "@/colors";
 
 const ViewMemberList = () => {
 
@@ -23,7 +21,10 @@ const ViewMemberList = () => {
   const router = useRouter();
 
   return (
-    <FixedSafeAreaView disableTopSafeArea={Platform.OS === "ios"} className="bg-appBackground flex-1">
+    <FixedSafeAreaView disableTopSafeArea className="bg-appBackground flex-1">
+      {Platform.OS === "android" &&
+        <FixedSafeAreaView disableBottomSafeArea className="bg-appBackground2" />
+      }
       <View className="flex-row py-2 px-2 items-center bg-appBackground2 mb-4">
         <TouchableOpacity onPress={() => { router.dismiss(); }}>
           <MaterialIcons

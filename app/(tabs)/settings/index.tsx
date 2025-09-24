@@ -16,9 +16,7 @@ import { deleteUser } from "@/utils/api/user";
 import { backgroundToActiveOrUnknown, getUniversityDomain } from "@/utils/helpers";
 import { useGlobalContext } from "@/app/_layout";
 import { LICENSED_DOMAINS } from "@/utils/constants";
-
-const tailwindConfig = require("@/tailwind.config");
-const { colors } = tailwindConfig.theme.extend;
+import colors from "@/colors";
 
 // isDanger displays in red
 // isNotNavigator hides the faint right caret symbol (meaning that its an option that does not take you to another view on the stack)
@@ -48,23 +46,27 @@ const SettingsGroup: React.FC<{ heading: string, children: React.ReactNode }> = 
   </Animated.View>
 )
 
-const SettingsToggleItem: React.FC<{ text: string; description?: string; icon: string; isSelected: boolean; onPress: () => Promise<void> }> = ({ text, description, icon, isSelected, onPress }) => {
+const SettingsToggleItem: React.FC<{ text: string; description?: string; icon: string; isSelected: boolean | null; onPress: () => Promise<void> }> = ({ text, description, icon, isSelected, onPress }) => {
   const [isDisabled, setIsDisabled] = useState(false);
   return (
     <View>
       <View className="flex-row items-center px-5 py-4">
         <MaterialIcons className="mr-2" size={20} name={icon as any} color={colors.appPrimary} />
         <Text className="font-semibold mr-auto text-appPrimary">{text}</Text>
-        <Switch
-          disabled={isDisabled}
-          value={isSelected}
-          onChange={() => {
-            setIsDisabled(true);
-            onPress().then(() => { setIsDisabled(false); })
-          }}
-          trackColor={{ true: colors.appForeground, false: colors.appBackground2 }}
-          thumbColor={colors.appPrimary}
-        />
+        <View className="h-8 justify-center">
+          {isSelected !== null &&
+            <Switch
+              disabled={isDisabled}
+              value={isSelected}
+              onChange={() => {
+                setIsDisabled(true);
+                onPress().then(() => { setIsDisabled(false); })
+              }}
+              trackColor={{ true: colors.appForeground, false: colors.appBackground2 }}
+              thumbColor={colors.appPrimary}
+            />
+          }
+        </View>
       </View>
       {description &&
         <Text className="text-appSecondary mx-6 font-light mb-5 text-xs leading-4">{description}</Text>
@@ -112,10 +114,10 @@ const Settings = () => {
   const givenName = useMemo(() => user.name.split(",")[1]?.trim() ?? user.name, []);
   const params = useLocalSearchParams();
 
-  const [isIgCreateNotifEnabled, setIsIgCreateNotifEnabled] = useState(true);
-  const [isAdditionalReminderDisabled, setIsAdditionalReminderDisabled] = useState(true);
+  const [isIgCreateNotifEnabled, setIsIgCreateNotifEnabled] = useState<boolean | null>(null);
+  const [isAdditionalReminderDisabled, setIsAdditionalReminderDisabled] = useState<boolean | null>(null);
+  const [lightMode, setLightMode] = useState<boolean | null>(null);
   const [isDeleteScreenBlockShown, setIsDeleteScreenBlockShown] = useState(false); // block screen to prevent other actions on delete account
-  const [lightMode, setLightMode] = useState(false);
 
   const isLicensed = LICENSED_DOMAINS.includes(getUniversityDomain(user.email));
 
@@ -127,7 +129,7 @@ const Settings = () => {
       setLightMode(lightMode_ === "true");
     });
     auth().currentUser?.getIdTokenResult().then((res) => {
-      // "claims.in" means "instagram post notifications not allowed" (the param is named "in" due to the 1000b firebase claims limit)
+      // "claims.in" means "instagram post notifications not allowed"
       setIsIgCreateNotifEnabled(!Boolean(res.claims.in));
     });
   }, []);

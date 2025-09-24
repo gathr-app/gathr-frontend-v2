@@ -4,7 +4,7 @@ import { formatDateLocal, getSemesterDates, handleError } from "../helpers";
 import { RsvpItem, AttendancePerson, RsvpStatus, GathrPostData, ProfileCacheItem, ShowedUpItem, IgGathrPostData, MediaUploadItem, MediaUrlItem } from "../interfaces";
 import { getFunctions, httpsCallable } from "@react-native-firebase/functions";
 import auth from "@react-native-firebase/auth";
-import { FirebaseStorageTypes, getStorage } from "@react-native-firebase/storage";
+import { getStorage } from "@react-native-firebase/storage";
 import * as Crypto from "expo-crypto";
 import { IgPostLoader } from "./instagram";
 import { Image } from "expo-image";
@@ -16,7 +16,7 @@ export const setLicensedOrgClaimsIfPresent = async (targetOrgId?: string): Promi
   try {
     await setOrgClaimsIfPresentFunc({ targetOrgId });
     return true;
-  } catch (e) {
+  } catch {
     return false; // error expected if not an org
   }
 };
@@ -33,7 +33,7 @@ export const setNonLicensedOrgClaims = async (tok: string): Promise<boolean> => 
   }
 };
 
-export const updateOrg = async (obj: {[key: string]: any }): Promise<boolean> => {
+export const updateOrg = async (obj: {[key: string]: any }): Promise<boolean> => { // eslint-disable-line
   const functions = getFunctions();
   const updateOrgFunc = httpsCallable(functions, "updateOrg");
   try {
@@ -283,7 +283,6 @@ class FormResponseIndividualHandler {
     });
     analyticsList.push(
       ...Array.from(memberSet).map((email) => {
-        const rsvp = rsvpMappings[email] ?? "notInvited";
         const name = emailNameMapping[email];
         const res: AttendancePerson = {
           email: email,
@@ -376,7 +375,7 @@ export class FormResponseHandler {
   };
 
   static getHandlerFromRsvpCache = (rsvpItem: RsvpItem) => {
-    if (this.handlers.hasOwnProperty(rsvpItem.formId)) {
+    if (Object.hasOwn(this.handlers, rsvpItem.formId)) {
       this.handlers[rsvpItem.formId].rsvpItem = rsvpItem;
       return this.handlers[rsvpItem.formId];
     } else {
@@ -444,7 +443,7 @@ export class FormResponseHandler {
       title: postData.gathrPostData.title,
       handler: this.getHandlerFromRsvpCache(postData.rsvpItem),
     }));
-    let additionalDataAllKeysFullSet = new Set<string>();
+    const additionalDataAllKeysFullSet = new Set<string>();
     titlesAndHandlers.forEach(({ handler }) => {
       Array.from(handler.additionalDataAllKeysSet).forEach((val) => {
         additionalDataAllKeysFullSet.add(val);
@@ -556,7 +555,6 @@ export class FileUploadManager {
     this.selectedMedia.length = 0;
     this._uuidOrder.length = 0;
 
-    let i = 0;
     for (const mediaItem of mediaItems_) {
       const _uuid = Crypto.randomUUID();
       this.selectedMedia.push({
@@ -572,7 +570,6 @@ export class FileUploadManager {
         _uuid
       });
       this._uuidOrder.push(_uuid);
-      i += 1;
     }
   };
 

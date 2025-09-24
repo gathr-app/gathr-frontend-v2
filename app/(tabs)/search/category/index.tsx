@@ -7,9 +7,7 @@ import { useRouter, useLocalSearchParams } from "expo-router";
 import { getCategoryImage } from "@/utils/helpers";
 import { ProfileCacheItem } from "@/utils/interfaces";
 import { SearchManager } from "@/utils/api/search";
-
-const tailwindConfig = require("@/tailwind.config");
-const { colors } = tailwindConfig.theme.extend;
+import colors from "@/colors";
 
 
 const Category = () => {

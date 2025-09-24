@@ -10,9 +10,7 @@ import CreateUpdatePost from "@/components/createPostTabs/createUpdate";
 import DeletePost from "@/components/createPostTabs/delete";
 import { FixedSafeAreaView } from "@/components/fixedSafeAreaView";
 import { GlobalData } from "@/utils/globalData";
-
-const tailwindConfig = require("@/tailwind.config");
-const { colors } = tailwindConfig.theme.extend;
+import colors from "@/colors";
 
 const backButtonWidth = 40;
 

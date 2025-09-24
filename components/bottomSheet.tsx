@@ -3,6 +3,7 @@ import { View, Text, TouchableOpacity } from "react-native";
 import BottomSheet, { BottomSheetBackdrop, BottomSheetView } from "@gorhom/bottom-sheet";
 import { MaterialIcons } from "@expo/vector-icons";
 import { Image } from "expo-image";
+import colors from "@/colors";
 
 export interface BottomSheetSelectionItem {
   title: string;
@@ -17,9 +18,6 @@ export interface BottomSheetSelectorProps {
 interface BottomSheetHelperRef {
   present: (props: BottomSheetSelectorProps) => Promise<{ title: string, idx: number } | null>;
 }
-
-const tailwindConfig = require("@/tailwind.config");
-const { colors } = tailwindConfig.theme.extend;
 
 const BottomSheetHelper = React.forwardRef<BottomSheetHelperRef, {}>((props, ref) => {
   const bottomSheetRef = useRef<BottomSheet>(null);

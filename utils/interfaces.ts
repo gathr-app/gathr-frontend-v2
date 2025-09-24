@@ -1,9 +1,7 @@
 import { FirebaseFirestoreTypes } from "@react-native-firebase/firestore";
 import { FirebaseStorageTypes } from "@react-native-firebase/storage";
 import { ImageSource } from "expo-image";
-import { ReactNode } from "react";
 import { AppStateStatus, TouchableOpacityProps, ViewProps } from "react-native";
-import { StackAnimationTypes } from "react-native-screens";
 
 export type IsLoggedIn = "yes" | "no" | "unknown";
 export type FeedFilterChoice = "Your Interests" | "Your Orgs" | "Events Today" | "All" | "_org" | "_interest";

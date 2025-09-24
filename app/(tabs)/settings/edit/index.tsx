@@ -12,11 +12,9 @@ import PossiblyDisabledButton from "@/components/buttons/PossiblyDisabledButton"
 import { FixedSafeAreaView } from "@/components/fixedSafeAreaView";
 import { onboardUser } from "@/utils/api/user";
 import { showAlert } from "@/utils/helpers";
+import colors from "@/colors";
 
 const years = Array.from({ length: 6 }, (_, idx) => String(idx + new Date().getFullYear()));
-
-const tailwindConfig = require("@/tailwind.config");
-const { colors } = tailwindConfig.theme.extend;
 
 // get index of item in array or return null of not found
 const indexOfOrNull = (arr: string[], str: string): number | null => {

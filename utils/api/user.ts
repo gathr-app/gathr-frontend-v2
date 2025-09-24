@@ -19,7 +19,7 @@ export const uploadFcm = async (tok: string): Promise<boolean> => {
   try {
     await uploadFcmFunc({ tok });
     return true;
-  } catch (error) {
+  } catch {
     return false; // first fail expected
   }
 };

@@ -6,15 +6,10 @@ import { Notifier, NotifierComponents } from "react-native-notifier";
 import * as Haptics from "expo-haptics";
 import { requestReview } from "expo-store-review";
 import { createNanoEvents } from "nanoevents";
-import * as Application from "expo-application";
-
-import { GathrPostData, IgGathrPostData, MediaUrlItem, RsvpItem, RsvpStatus } from "./interfaces";
+import { GathrPostData, MediaUrlItem, RsvpItem, RsvpStatus } from "./interfaces";
 import { GlobalData } from "@/utils/globalData";
 import { appConstants, PROJECT_DETAILS } from "@/utils/constants";
-import { VideoPlayer } from "expo-video";
-
-const tailwindConfig = require("@/tailwind.config");
-const { colors } = tailwindConfig.theme.extend;
+import colors from "@/colors";
 
 export const getCategoryImage = (fileName: string) => `https://firebasestorage.googleapis.com/v0/b/${PROJECT_DETAILS.storageBucket}/o/categories%2F${fileName}.jpg?alt=media`;
 export const getOnboardingImage = (id: number) => `https://firebasestorage.googleapis.com/v0/b/${PROJECT_DETAILS.storageBucket}/o/onboarding%2F${id}.png?alt=media`;
@@ -56,11 +51,12 @@ export const handleError: (err: unknown) => void = (err) => {
     showAlert(err, "danger");
   } else if (err instanceof Error) {
     console.error(err.stack);
+    console.error(err.message);
     showAlert(err.message, "danger");
   }
 };
 
-export const fetchJson: (url: string) => Promise<any> = async (url) => {
+export const fetchJson: (url: string) => Promise<any> = async (url) => { // eslint-disable-line
   const resp = await fetch(url, { method: "GET" });
   if (!resp.ok) { throw new Error(resp.statusText); }
   return await resp.json();
@@ -254,7 +250,9 @@ export const requestAllBasePermissions = async (askRedirect: boolean) => {
     !messagingGranted ? "to send you notifications" :
     !calendarGranted ? "to access your calendar" : "";
   if (denyStr) {
-    askRedirect && await askAndRedirectIfDeclined(`Gathr needs permission ${denyStr} in order to use this feature! You will not be able to receive real-time event updates if not granted. Please grant access in Settings.`);
+    if (askRedirect) {
+      await askAndRedirectIfDeclined(`Gathr needs permission ${denyStr} in order to use this feature! You will not be able to receive real-time event updates if not granted. Please grant access in Settings.`);
+    }
     return false;
   } else {
     return true;

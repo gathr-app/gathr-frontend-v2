@@ -1,4 +1,4 @@
-import { View, Text, ScrollView, TouchableOpacity, LayoutAnimation, Alert, Platform } from "react-native"
+import { View, Text, ScrollView, TouchableOpacity, Alert, Platform } from "react-native"
 import React, { useState } from "react";
 import { useRouter } from "expo-router";
 import * as Haptics from "expo-haptics";
@@ -11,9 +11,7 @@ import { useGlobalContext } from "../_layout";
 import PossiblyDisabledButton from "@/components/buttons/PossiblyDisabledButton";
 import { updateOrg } from "@/utils/api/org";
 import { showTutorialMessage } from "@/utils/helpers";
-
-const tailwindConfig = require("@/tailwind.config");
-const { colors } = tailwindConfig.theme.extend;
+import colors from "@/colors";
 
 const OrgOnboarding = () => {
 
@@ -35,7 +33,6 @@ const OrgOnboarding = () => {
         <TouchableOpacity
           className="flex-row items-center mx-4 gap-2 mb-4 mr-auto"
           onPress={() => {
-            LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
             setNoMajors(!noMajors);
           }}
         >

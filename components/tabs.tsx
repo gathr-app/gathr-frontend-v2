@@ -8,7 +8,7 @@ export const TabIcon: React.FC<{ iconName: string; color: string }> = ({ iconNam
     <View className="flex-1 w-full items-center justify-center">
       <MaterialIcons
         color={color}
-        name={iconName as any}
+        name={iconName as any} // eslint-disable-line
         size={28}
       />
     </View>

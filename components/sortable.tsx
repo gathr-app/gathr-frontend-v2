@@ -1,3 +1,5 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
+
 import React, {
   memo,
   useCallback,
@@ -15,7 +17,6 @@ import {
   StyleSheet,
   StyleProp,
   ViewStyle,
-  View,
   LayoutChangeEvent,
 } from "react-native";
 import Animated, {
@@ -23,12 +24,9 @@ import Animated, {
   useAnimatedStyle,
   withSpring,
   withTiming,
-  runOnJS,
-  runOnUI,
   useAnimatedReaction,
   useDerivedValue,
   SharedValue,
-  scrollTo,
   useAnimatedRef,
   useAnimatedScrollHandler,
 } from "react-native-reanimated";
@@ -38,6 +36,7 @@ import {
   Gesture,
   GestureDetector,
 } from "react-native-gesture-handler";
+import { scheduleOnRN, scheduleOnUI } from "react-native-worklets";
 
 // =================================================================
 // TYPES
@@ -192,7 +191,7 @@ export interface SortableHandleProps {
   style?: StyleProp<ViewStyle>;
 }
 
-export interface UseHorizontalSortableOptions<T> {
+export interface UseHorizontalSortableOptions<T> { // eslint-disable-line
   id: string;
   initialIndex: number;
   positions: SharedValue<{ [id: string]: number }>;
@@ -353,16 +352,11 @@ const dataHash = (data: any[]): string => {
   const str = data.reduce((acc, item) => acc + (item.id || ""), "");
   let hash = 0;
   for (let i = 0, len = str.length; i < len; i++) {
-    let chr = str.charCodeAt(i);
+    const chr = str.charCodeAt(i);
     hash = (hash << 5) - hash + chr;
     hash |= 0; // Convert to 32bit integer
   }
   return hash.toString();
-};
-
-let _nextDroppableId = 1;
-const _getUniqueDroppableId = (): number => {
-  return _nextDroppableId++;
 };
 
 // =================================================================
@@ -594,7 +588,7 @@ function useHorizontalSortable<T>(
   const initialLeftBound = useSharedValue(0);
 
   useEffect(() => {
-    runOnUI(() => {
+    scheduleOnUI(() => {
       "worklet";
       const initialLayoutX = getItemXPosition(
         initialIndex,
@@ -614,8 +608,7 @@ function useHorizontalSortable<T>(
 
       left.value = currentTargetX;
       positionX.value = currentTargetX;
-    })();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    });
   }, []);
 
   useEffect(() => {
@@ -673,7 +666,7 @@ function useHorizontalSortable<T>(
       if (onDragging) {
         const now = Date.now();
         if (now - onDraggingLastCallTimestamp.value > THROTTLE_INTERVAL) {
-          runOnJS(onDragging)(id, newOverItemId, Math.round(currentX));
+          scheduleOnRN(onDragging, id, newOverItemId, Math.round(currentX));
           onDraggingLastCallTimestamp.value = now;
         }
       }
@@ -721,7 +714,7 @@ function useHorizontalSortable<T>(
           );
           left.value = withSpring(newLeft);
           if (onMove) {
-            runOnJS(onMove)(id, previousPosition, currentPosition);
+            scheduleOnRN(onMove, id, previousPosition, currentPosition);
           }
         }
       }
@@ -745,9 +738,9 @@ function useHorizontalSortable<T>(
           initialLeftBound.value = leftBound.value;
           positionX.value = initialItemContentX.value;
           movingSV.value = true;
-          runOnJS(setIsMoving)(true);
+          scheduleOnRN(setIsMoving, true);
           if (onDragStart) {
-            runOnJS(onDragStart)(id, positions.value[id]);
+            scheduleOnRN(onDragStart, id, positions.value[id]);
           }
         })
         .onUpdate((event) => {
@@ -770,9 +763,9 @@ function useHorizontalSortable<T>(
           );
           left.value = withTiming(finishPosition);
           movingSV.value = false;
-          runOnJS(setIsMoving)(false);
+          scheduleOnRN(setIsMoving, false);
           if (onDrop) {
-            runOnJS(onDrop)(id, positions.value[id]);
+            scheduleOnRN(onDrop, id, positions.value[id]);
           }
           currentOverItemId.value = null;
           initialFingerAbsoluteX.value = 0;

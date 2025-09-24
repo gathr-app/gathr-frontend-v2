@@ -1,23 +1,19 @@
+import colors from "./colors";
+import nativewindPreset from "nativewind/preset";
+
 /** @type {import("tailwindcss").Config} */
-module.exports = {
+const config = {
   content: ["./app/**/*.{js,jsx,ts,tsx}", "./components/**/*.{js,jsx,ts,tsx}"],
-  presets: [require("nativewind/preset")],
+  presets: [nativewindPreset],
   theme: {
     extend: {
-      colors: {
-        appPrimary: "#FFFFFF",
-        appSecondary: "#8CA1B8",
-        appForeground: "#1974D0",
-        appBackground2: "#182538",
-        appBackground: "#0D151F",
-        appDanger: "#A80A0A",
-        appSuccess: "#1B7808",
-      },
+      colors,
       fontFamily: {
         MABlackItalic: ["MABlackItalic", "sans-serif"]
       }
     },
   },
   plugins: [],
-}
+};
+export default config;
 

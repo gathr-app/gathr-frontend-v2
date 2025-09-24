@@ -24,7 +24,7 @@ export class ProfileCache {
   static async getProfileById(orgId: string, forceRefresh: boolean = false): Promise<ProfileCacheItem | null> {
     try {
       if (this.userEmail === null) throw new Error("Email not initialized");
-      if (!forceRefresh && this.cache.hasOwnProperty(orgId)) {
+      if (!forceRefresh && Object.hasOwn(this.cache, orgId)) {
         return this.cache[orgId];
       }
       const firestore = getFirestore();
@@ -56,7 +56,7 @@ export class ProfileCache {
       if (orgIds.length > 30) throw new Error("Search query too long");
       const joinedIds = new Set<string>();
       const profilePartialMappings: { [key: string]: Partial<ProfileCacheItem> } = {};
-      const nonCachedIds = orgIds.filter((orgId) => !this.cache.hasOwnProperty(orgId));
+      const nonCachedIds = orgIds.filter((orgId) => !Object.hasOwn(this.cache, orgId));
       const firestore = getFirestore();
       if (nonCachedIds.length > 0) {
         const [profileSnapshot, memberSnapshot] = await Promise.all([
@@ -76,7 +76,7 @@ export class ProfileCache {
         });
       }
       return orgIds.map((orgId) => {
-        if (this.cache.hasOwnProperty(orgId)) {
+        if (Object.hasOwn(this.cache, orgId)) {
           return this.cache[orgId];
         } else {
           const cacheItem = {
@@ -100,8 +100,8 @@ export class ProfileCache {
       if (this.userEmail === null) throw new Error("Email not initialized");
       const joinedIds = new Set<string>();
       const profilePartialMappings: { [key: string]: Partial<ProfileCacheItem> } = {};
-      const nonCachedData = snapshot.docs.filter((doc) => !this.cache.hasOwnProperty(doc.id));
-      const nonCachedIds = snapshot.docs.map((doc) => doc.id).filter((id) => !this.cache.hasOwnProperty(id));
+      const nonCachedData = snapshot.docs.filter((doc) => !Object.hasOwn(this.cache, doc.id));
+      const nonCachedIds = snapshot.docs.map((doc) => doc.id).filter((id) => !Object.hasOwn(this.cache, id));
       const firestore = getFirestore();
       if (nonCachedData.length > 0) {
         const memberSnapshot = await firestore.collection("memberMappings")
@@ -116,7 +116,7 @@ export class ProfileCache {
       }
       return snapshot.docs.map((doc) => {
         const orgId = doc.id;
-        if (this.cache.hasOwnProperty(orgId)) {
+        if (Object.hasOwn(this.cache, orgId)) {
           return this.cache[orgId];
         } else {
           const cacheItem = {
@@ -146,7 +146,7 @@ export class MemberListCache {
   static async getMemberList(overrideOrgId?: string, forceRefresh?: boolean): Promise<string[]> {
     if (overrideOrgId === undefined && this.orgId === null) throw new Error("ID not initialized");
     const targetOrgId = overrideOrgId ?? this.orgId!;
-    if (!forceRefresh && this.cache.hasOwnProperty(targetOrgId)) {
+    if (!forceRefresh && Object.hasOwn(this.cache, targetOrgId)) {
       return this.cache[targetOrgId];
     };
     const memberDoc = await getFirestore().collection("memberLists").doc(targetOrgId).get();
@@ -164,7 +164,7 @@ export class RsvpCache {
   static rsvps: { [key: string]: RsvpItem } = {};
 
   static fetchRsvpItem = async (id: string, forceRefresh?: boolean) => {
-    if (!forceRefresh && this.rsvps.hasOwnProperty(id)) {
+    if (!forceRefresh && Object.hasOwn(this.rsvps, id)) {
       return this.rsvps[id];
     }
     const doc = await this.firestore.collection("rsvps").doc(id).get();
@@ -199,7 +199,7 @@ export class RsvpCache {
 export class VideoCreatorThumbnailCache {
   private static cache: Record<string, VideoThumbnails.VideoThumbnailsResult> = {};
   static getThumbnail = async (uri: string) => {
-    if (this.cache.hasOwnProperty(uri)) {
+    if (Object.hasOwn(this.cache, uri)) {
       return this.cache[uri];
     }
     const thumb = await VideoThumbnails.getThumbnailAsync(uri);

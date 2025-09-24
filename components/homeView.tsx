@@ -1,4 +1,4 @@
-import { FlatList, View, Text, RefreshControl, Animated, useWindowDimensions, Pressable, TouchableOpacity, LayoutAnimation, Alert, Linking } from "react-native";
+import { FlatList, View, Text, RefreshControl, Animated, useWindowDimensions, Pressable, TouchableOpacity, Alert, Linking } from "react-native";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Easing } from "react-native-reanimated";
 import { ResumableZoom } from "react-native-zoom-toolkit"
@@ -21,9 +21,8 @@ import { useIsFocused } from "@react-navigation/native";
 import { EventEmitHandler, requestAllBasePermissions, requestReviewWithKey } from "@/utils/helpers";
 import { GlobalData } from "@/utils/globalData";
 import { GestureDetector } from "react-native-gesture-handler";
-
-const tailwindConfig = require("@/tailwind.config");
-const { colors } = tailwindConfig.theme.extend;
+import colors from "@/colors";
+import Reanimated, { LinearTransition } from "react-native-reanimated";
 
 // TAGS = INTERESTS (we're too far into development to rename everything)
 // options for the filter dropdown
@@ -39,7 +38,7 @@ const HomeView: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHo
   const [zoomImageData, setZoomImageData] = useState<ZoomImageProps | null>(null); // zoom images are absolutely postioned on the actual post image, so we need to store the dimensions, location, and image itself
   const [filterTypeState, setFilterTypeState] = useState<FeedFilterChoice>(filterType); // filter types as described above, but _org and _interest require a filter key
   const [filterKeyState, setFilterKeyState] = useState<string>(filterKey); // for type _org and _interest, the string that represents the respective org or interest we filter by
-  const [isJoined, setIsJoined] = useState(ProfileCache.cache.hasOwnProperty(filterKeyState)); // has subscribed to org
+  const [isJoined, setIsJoined] = useState(Object.hasOwn(ProfileCache.cache, filterKeyState)); // has subscribed to org
   const [isOrgJoinLeaveDisabled, setIsOrgJoinLeaveDisabled] = useState(false); // clicking on join/leave, we need to wait for api call response before we enable button again to prevent race condition (prevent spam button)
   // Context Menu (for feed filter), when tap somewhere else to dismiss, can activate image zoom as well in the same press. Workaround is to block the screen when menu is active, so when clicked out, the screen block goes away and we can zoom the image in the next click
   const [isPostsLoading, setIsPostsLoading] = useState(false); // posts paginated by post loader batch size
@@ -51,27 +50,33 @@ const HomeView: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHo
 
   const { height } = useWindowDimensions();
   const { user, setUser } = useGlobalContext();
+  const orgDescriptionTopAnim = useRef(new Animated.Value(0)).current;
+  const isOrgDescriptionHiddenRef = useRef(false);
+
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const positionAnim = useRef(new Animated.ValueXY({ x: 0, y: 0 })).current;
   const widthAnim = useRef(new Animated.Value(0)).current;
   const heightAnim = useRef(new Animated.Value(0)).current;
-  const flatListRef = useRef<FlatList<BasePostExternalProps>>(null);
+  const flatListRef = useRef<Reanimated.FlatList<BasePostExternalProps>>(null);
   const router = useRouter();
   const isFocused = useIsFocused();
   // We instantiate a post loader for every feed on the stack (for example, we navigate from home to org page, now there are 2 post loaders)
   // Need to instantiate with feed filter and key if needed (if key not needed, use empty string), as well as university domain, following list, and interest list
-  const postLoader = useRef(null) as unknown as React.MutableRefObject<GathrPostLoader>;
+  const postLoader = useRef(null) as unknown as React.RefObject<GathrPostLoader>;
   if (postLoader.current == null) {
     postLoader.current = new GathrPostLoader({ filterType: filterTypeState, filterKey: filterKeyState }, user.email, user.following, user.tags)
   }
 
-  const loadPosts = async () => { // load posts and then set state to the loaded posts
+  const loadPosts = async (resetError = true) => { // load posts and then set state to the loaded posts
     if (orgProps.injectedPost) { // single post view
       setPostPropsList([JSON.parse(orgProps.injectedPost)]);
       return;
     }
     if (postLoader.current.isLoading || postLoader.current.noMoreLeft) return;
     setIsPostsLoading(true);
+    if (resetError) {
+      postLoader.current.errored = false;
+    }
     await postLoader.current.getPosts();
     setPostPropsList(postLoader.current.postPropsList);
     setIsPostsLoading(false);
@@ -155,10 +160,12 @@ const HomeView: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHo
   useEffect(() => {
     loadPosts(); // initial post load on mount
     // if we are on an org page, then we need to retrieve whether we are a member or not (this is cached)
-    filterTypeState === "_org" && ProfileCache.getProfileById(filterKeyState).then((profile) => {
-      if (!profile) return;
-      setIsJoined(profile.isMember);
-    });
+    if (filterTypeState === "_org") {
+      ProfileCache.getProfileById(filterKeyState).then((profile) => {
+        if (!profile) return;
+        setIsJoined(profile.isMember);
+      });
+    }
   }, []);
 
   useEffect(() => { // zoom in image
@@ -270,7 +277,6 @@ const HomeView: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHo
                     const granted = await requestAllBasePermissions(true);
                     if (!granted) return;
                   }
-                  LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
                   if (isJoined) {
                     Alert.alert(
                       `Leave ${orgProps.shortName}?`,
@@ -377,10 +383,11 @@ const HomeView: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHo
       </FixedSafeAreaView>
       <View className="relative flex-1">
         <GestureDetector gesture={GlobalData.nativeScrollGesture}>
-          <FlatList
+          <Reanimated.FlatList
+            itemLayoutAnimation={LinearTransition}
             ref={flatListRef}
             style={{ paddingTop: orgDescriptionHeight + 16 }} // if in "_org" filter, need extra padding at top since description is absolutely positioned
-            contentContainerStyle={{ paddingBottom: orgDescriptionHeight }}
+            contentContainerStyle={{ paddingBottom: orgDescriptionHeight, flexGrow: 1 }}
             className="bg-appBackground"
             showsVerticalScrollIndicator={false}
             data={postPropsList}
@@ -392,7 +399,7 @@ const HomeView: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHo
                   <Spinner />
                 </View>
               ) : (
-                <Text className="text-appPrimary italic text-sm m-auto">There's nothing here :(</Text>
+                <Text className="text-appPrimary italic text-sm mx-auto mb-auto">There's nothing here :(</Text>
               )
             }
             refreshControl={
@@ -403,21 +410,21 @@ const HomeView: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHo
                 progressViewOffset={orgDescriptionHeight}
               />
             }
-            onEndReached={loadPosts}
+            onEndReached={() => { loadPosts(false); }}
             onEndReachedThreshold={1}
             onScroll={(e) => {
               // hide organization description if scrolled down
               if (!orgDescriptionHeight || filterTypeState !== "_org") return;
               const { y } = e.nativeEvent.contentOffset;
               const shouldBeHidden = y > orgDescriptionHeight;
-              if (isOrgDescriptionHidden === shouldBeHidden) return;
-              LayoutAnimation.configureNext({
+              if (isOrgDescriptionHiddenRef.current === shouldBeHidden) return;
+              isOrgDescriptionHiddenRef.current = shouldBeHidden;
+              Animated.timing(orgDescriptionTopAnim, {
+                toValue: shouldBeHidden ? -orgDescriptionHeight : 0,
                 duration: 200,
-                update: {
-                  type: LayoutAnimation.Types.easeInEaseOut,
-                },
-              });
-              setIsOrgDescriptionHidden(filterTypeState === "_org" && y > orgDescriptionHeight);
+                useNativeDriver: false,
+                easing: Easing.out(Easing.ease),
+              }).start();
             }}
             onViewableItemsChanged={(info) => {
               const feedIndicesInView = info.viewableItems.map((item) => item.index).filter((idx) => idx !== null);
@@ -435,12 +442,14 @@ const HomeView: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHo
         </GestureDetector>
         {/* Org description */}
         {filterTypeState === "_org" &&
-          <View
+          <Animated.View
             onLayout={(e) => {
-              setOrgDescriptionHeight(e.nativeEvent.layout.height);
+              if (orgDescriptionHeight === 0) {
+                setOrgDescriptionHeight(e.nativeEvent.layout.height);
+              }
             }}
             className="absolute w-full left-0 bg-appBackground2"
-            style={{ top: isOrgDescriptionHidden ? -orgDescriptionHeight : 0 }}
+            style={{ top: orgDescriptionTopAnim }}
           >
             <Text className="text-appPrimary font-light mx-4 mb-1">{orgProps.description}</Text>
             <Text className="font-bold text-appSecondary mx-4 mb-3" onPress={() => {
@@ -449,7 +458,7 @@ const HomeView: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHo
                 Linking.openURL(`mailto:${cacheItem.mostRecentAdmin}?subject=${cacheItem.shortName} - Reaching Out`);
               })
             }}>Contact</Text>
-          </View>
+          </Animated.View>
         }
       </View>
       {/* Show zoomable image if present */}

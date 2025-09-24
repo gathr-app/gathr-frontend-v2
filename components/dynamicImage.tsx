@@ -1,8 +1,8 @@
-import { View, Text, useWindowDimensions, Pressable } from "react-native"
+import { View, useWindowDimensions, Pressable } from "react-native"
 import React, { useEffect, useRef, useState } from "react"
 import { Image } from "expo-image"
 import { appConstants } from "@/utils/constants";
-import { useVideoPlayer, VideoView, VideoPlayer, PlayingChangeEventPayload } from "expo-video";
+import { useVideoPlayer, VideoView, PlayingChangeEventPayload } from "expo-video";
 import { aspectRatioFromMediaItem, EventEmitHandler } from "@/utils/helpers";
 import { FixedSafeAreaView } from "./fixedSafeAreaView";
 import { ResumableZoom } from "react-native-zoom-toolkit";
@@ -10,11 +10,9 @@ import { Spinner } from "./progress";
 import { useEventListener } from "expo";
 import { MaterialIcons } from "@expo/vector-icons";
 import { MediaUrlItem } from "@/utils/interfaces";
-import { useNavigation, useNavigationContainerRef } from "expo-router";
 import { useIsFocused } from "@react-navigation/native";
-
-const tailwindConfig = require("@/tailwind.config");
-const { colors } = tailwindConfig.theme.extend;
+import Animated, { FadeIn } from "react-native-reanimated";
+import colors from "@/colors";
 
 export const FeedImageOrVideo: React.FC<{
   feedIdx: number,
@@ -103,13 +101,14 @@ export const FeedImageOrVideo: React.FC<{
   }, [isFocused]);
 
   return (
-    <View className="bg-appBackground items-center" style={sizeStyle}>
+    <Animated.View entering={FadeIn.duration(500)} className="bg-appBackground items-center" style={sizeStyle}>
       {mediaType === "image" ?
-        <Image
+        <Image // TODO: SDK 54 update has caused flicker on pull to refresh with disk cache, keep an eye on this if it gets fixed
           contentFit="contain"
           style={{ width: "100%", height: "100%" }}
           source={mediaItem.url}
-          transition={100}
+          transition={200}
+          cachePolicy="memory-disk"
         /> :
         <>
           <VideoView
@@ -148,7 +147,7 @@ export const FeedImageOrVideo: React.FC<{
           }
         </>
       }
-    </View>
+    </Animated.View>
   )
 };
 

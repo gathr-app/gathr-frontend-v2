@@ -10,9 +10,7 @@ import { FixedSafeAreaView } from "@/components/fixedSafeAreaView";
 import { getCategoryImage } from "@/utils/helpers";
 import { SearchManager } from "@/utils/api/search";
 import { ProfileCacheItem } from "@/utils/interfaces";
-
-const tailwindConfig = require("@/tailwind.config");
-const { colors } = tailwindConfig.theme.extend;
+import colors from "@/colors";
 
 // blank search query, or no results
 const EmptySearch: React.FC<{ text1: string, text2: string }> = ({ text1, text2 }) => (
@@ -146,7 +144,7 @@ const SearchFocused: React.FC<{ isFocused: boolean, setIsFocused: React.Dispatch
       entering={FadeIn.duration(200)}
       exiting={FadeOut.duration(200)}
     >
-      <FixedSafeAreaView disableBottomSafeArea className="flex-1">
+      <FixedSafeAreaView className="flex-1">
         <View className="flex-row items-center mt-2 px-3 mb-2 gap-2">
           <TextInput
             className="flex-1 bg-appBackground2 h-10 text-appPrimary px-3 rounded-2xl"
@@ -192,15 +190,18 @@ const SearchFocused: React.FC<{ isFocused: boolean, setIsFocused: React.Dispatch
         {!shouldShowSearchPrompt && !shouldShowSearchResult &&
           <EmptySearch text1="We searched far and wide..." text2="But all we could find was this frog 🐸" />
         }
-        <FlatList
-          className={shouldShowSearchResult ? undefined : "hidden"}
-          onScroll={onScroll}
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
-          data={searchResults}
-          keyExtractor={keyExtractor}
-          renderItem={renderItem}
-        />
+        <View className="flex-1 pb-12">
+          <FlatList
+            className={shouldShowSearchResult ? undefined : "hidden"}
+            onScroll={onScroll}
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
+            data={searchResults}
+            keyExtractor={keyExtractor}
+            renderItem={renderItem}
+            contentContainerClassName="flex-grow"
+          />
+        </View>
       </FixedSafeAreaView>
     </Animated.View>
   );

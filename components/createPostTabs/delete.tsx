@@ -1,4 +1,3 @@
-import { IgGathrPostData } from "@/utils/interfaces";
 import * as Haptics from "expo-haptics";
 import { useRouter } from "expo-router";
 import React, { useState } from "react";
@@ -7,13 +6,9 @@ import { Alert, Text, TextInput, View } from "react-native";
 import PossiblyDisabledButton from "../buttons/PossiblyDisabledButton";
 import { useGlobalContext } from "@/app/_layout";
 import { deletePost } from "@/utils/api/feed";
-import { IgPostLoader } from "@/utils/api/instagram";
 import { GlobalData } from "@/utils/globalData";
 import { propagatePostUpdate } from "@/utils/api/org";
-
-
-const tailwindConfig = require("@/tailwind.config");
-const { colors } = tailwindConfig.theme.extend;
+import colors from "@/colors";
 
 const DeletePost: React.FC<{ textInputsDisabled: boolean }> = ({ textInputsDisabled }) => {
 

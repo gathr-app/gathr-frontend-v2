@@ -129,7 +129,7 @@ export class SearchManager {
       }
 
       tagFilter = tagFilter.replaceAll("\n", " "); // some categories have newlines when displayed in search view
-      if (!this.resultsByFilter.hasOwnProperty(tagFilter)) {
+      if (!Object.hasOwn(this.resultsByFilter, tagFilter)) {
         this.resultsByFilter[tagFilter] = new SearchPaginator(tagFilter, this.email);
       }
       const paginator = this.resultsByFilter[tagFilter];

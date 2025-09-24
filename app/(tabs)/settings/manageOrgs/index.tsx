@@ -9,9 +9,7 @@ import { useRouter } from "expo-router";
 import * as Haptics from "expo-haptics";
 import { ProfileCache } from "@/utils/cache";
 import { joinLeaveOrg } from "@/utils/api/user";
-
-const tailwindConfig = require("@/tailwind.config");
-const { colors } = tailwindConfig.theme.extend;
+import colors from "@/colors";
 
 const ManageOrgs = () => {
 

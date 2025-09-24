@@ -1,10 +1,10 @@
-import { View, Text, LayoutAnimation, TouchableOpacity, useWindowDimensions, Pressable, Animated, Platform } from "react-native";
+import { View, Text, TouchableOpacity, useWindowDimensions, Pressable, Animated, Platform } from "react-native";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { MaterialIcons } from "@expo/vector-icons";
 import { usePathname, useRouter } from "expo-router";
 import { Image, ImageSource } from "expo-image";
 import * as Haptics from "expo-haptics";
-import { AnimationFunction, animationFunctions, limitTranslateBySwipeDirection, Notifier, NotifierComponents } from "react-native-notifier";
+import { AnimationFunction, limitTranslateBySwipeDirection, Notifier } from "react-native-notifier";
 
 import { RsvpStatus, BasePostProps } from "@/utils/interfaces";
 import { useGlobalContext } from "@/app/_layout";
@@ -14,16 +14,49 @@ import { addEvent, joinLeaveOrg } from "@/utils/api/user";
 import { ProfileCache, RsvpCache } from "@/utils/cache";
 import ContextMenu from "react-native-context-menu-view";
 import { aspectRatioFromMediaItem, createEventFromGathrPostData, EventEmitHandler, findEventInCalendar, formatDateLocal, handleError, requestAllBasePermissions } from "@/utils/helpers";
-import { deleteEventAsync, Event, openEventInCalendarAsync } from "expo-calendar";
-import { GathrPostLoader } from "@/utils/api/feed";
+import { deleteEventAsync, Event } from "expo-calendar";
 import { FixedSafeAreaView } from "../fixedSafeAreaView";
-import { interpolate, withSpring } from "react-native-reanimated";
 import { tutorialOverlayRef } from "../tutorialOverlay";
 import { BlurView } from "expo-blur";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import colors from "@/colors";
+import Reanimated, { EntryAnimationsValues, EntryExitAnimationFunction, ExitAnimationsValues, FlipInEasyX, FlipOutEasyX, LinearTransition, SlideInUp, SlideOutUp, StretchInY, withTiming } from "react-native-reanimated";
 
-const tailwindConfig = require("@/tailwind.config");
-const { colors } = tailwindConfig.theme.extend;
+const CustomEntering: EntryExitAnimationFunction = (
+  values: EntryAnimationsValues
+) => {
+  "worklet";
+  const animations = {
+    originY: withTiming(values.targetGlobalOriginY, { duration: 300 }),
+    opacity: withTiming(1, { duration: 300 }),
+  };
+  const initialValues = {
+    originY: values.targetGlobalOriginY - values.targetHeight / 2,
+    opacity: 0,
+  };
+  return {
+    initialValues,
+    animations,
+  };
+};
+
+const CustomExiting: EntryExitAnimationFunction = (
+  values: ExitAnimationsValues
+) => {
+  "worklet";
+  const animations = {
+    originY: withTiming(values.currentGlobalOriginY - values.currentHeight / 2, { duration: 300 }),
+    opacity: withTiming(0, { duration: 300 }),
+  };
+  const initialValues = {
+    originY: values.currentGlobalOriginY,
+    opacity: 1,
+  };
+  return {
+    initialValues,
+    animations,
+  };
+};
 
 export const slideWithOpacity: AnimationFunction = ({ // override default animations.slide to get opacity
   swipeDirection,
@@ -108,7 +141,7 @@ const JoinOrgNotif: React.FC<{ orgName: string }> = ({ orgName }) => {
   const [clicked, setClicked] = useState(false);
 
   return (
-    <FixedSafeAreaView disableTopSafeArea>
+    <FixedSafeAreaView disableTopSafeArea pointerEvents="none">
       <Pressable className="bg-appForeground mx-auto mb-14 px-4 py-2 rounded-full flex flex-row items-center justify-center">
         <MaterialIcons
           name={clicked ? "check-circle" : "add-circle"}
@@ -153,18 +186,6 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, pro
     return unsub;
   }, []);
 
-  const configureAnimation = useMemo(() => {
-    return () => {
-      LayoutAnimation.configureNext({
-        duration: 200,
-        update: {
-          type: LayoutAnimation.Types.easeOut,
-          property: LayoutAnimation.Properties.opacity,
-        },
-      });
-    };
-  }, []);
-
   useEffect(() => { // when postloader propagates rsvp cache change, need to reflect
     setRsvpStatusState(rsvpStatus)
   }, [rsvpStatus]);
@@ -194,7 +215,7 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, pro
         await createEventFromGathrPostData(gathrPostData);
       }
     }
-    if (newRsvpStatus === "accepted" && oldRsvpStatus === "notInvited" && !profileCache.isMember || true) {
+    if (newRsvpStatus === "accepted" && oldRsvpStatus === "notInvited" && !profileCache.isMember) {
       setTimeout(() => {
         Notifier.showNotification({
           position: "bottom",
@@ -290,7 +311,7 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, pro
           carouselContainerRef.current?.measure((_, __, ___, height, pageX, pageY) => {
             let imgTopOffset = 0
             if (imgSourcesRef.current.length > 0) {
-              const [_, aspectRatio] = aspectRatioFromMediaItem(gathrPostData.mediaUrls[carouselIdx]);
+              const [, aspectRatio] = aspectRatioFromMediaItem(gathrPostData.mediaUrls[carouselIdx]);
               const imgActualHeight = feedMediaWidth * aspectRatio.actual * aspectRatio.scale;
               imgTopOffset = (height - imgActualHeight) / 2;
             }
@@ -382,7 +403,7 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, pro
                 <BlurView intensity={Platform.OS === "android" ? 0 : undefined} className="flex-row items-center p-1">
                   <MaterialIcons
                     color={isExpired.current ? colors.appSecondary : rsvpStatusText[rsvpStatusState][1]}
-                    name={isExpired.current ? "event-busy" : rsvpStatusText[rsvpStatusState][2] as any}
+                    name={isExpired.current ? "event-busy" : rsvpStatusText[rsvpStatusState][2] as keyof typeof MaterialIcons.glyphMap}
                     size={25}
                   />
                   {isExpired.current ?
@@ -396,10 +417,7 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, pro
           {gathrPostData.description !== null &&
             <TouchableOpacity
               className="p-2"
-              onPress={() => {
-                configureAnimation();
-                setIsDescriptionShown(!isDescriptionShown);
-              }}>
+              onPress={() => { setIsDescriptionShown(!isDescriptionShown); }}>
               <View className="ml-3 mt-3 rounded-full overflow-hidden border border-appPrimary/40 android:bg-appBackground2/40">
                 <BlurView intensity={Platform.OS === "android" ? 0 : undefined} className="p-1">
                   <MaterialIcons
@@ -428,49 +446,50 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, pro
         }
       </View>
       {isDescriptionShown &&
-        <View className="bg-appBackground2 rounded-b-md mx-2 relative pt-2">
+        <Reanimated.View entering={CustomEntering} exiting={CustomExiting} className={`bg-appBackground2 rounded-b-md mx-2 relative pt-1`}>
+        
           <Text className="text-appSecondary mx-2 mt-4">{formatDateLocal(gathrPostData.startDate)}</Text>
-          {/* <View className="flex-row mb-2 mx-2 items-end">
-            <Icon
-              color={colors.appSecondary}
-              name="pin-drop"
-              size={18}
-              type="material"
-            />
-            <Text className="text-appSecondary ml-2">{location}</Text>
-          </View> */}
-          {gathrPostData.description &&
-            <Text className="text-appPrimary mx-2 mb-4 mt-3">
-              {gathrPostData.description}
-            </Text>
-          }
-          {gathrPostData.tags.length > 0 &&
-            <View className="flex-row flex-wrap mx-2 mb-4">
-              {
-                gathrPostData.tags.map((tag, idx_) =>
-                  <TouchableOpacity
-                    key={idx_}
-                    className="rounded-full bg-appForeground/70 p-1 m-[2]"
-                    onPress={() => {
-                      router.push({
-                        pathname: `/${pathname.split("/")[1]}/orgPage`,
-                        params: {
-                          filterType: "_interest",
-                          filterKey: gathrPostData.tags[idx_],
-                          shortName: profileCache.shortName,
-                          description: profileCache.bio,
-                          pfpUrl: encodeURI(profileCache.profilePicUrl),
-                        }
-                      });
-                    }}
-                  >
-                    <Text className="text-appPrimary font-light text-xs">{tag}</Text>
-                  </TouchableOpacity>
-                )
-              }
-            </View>
-          }
-        </View>
+        {/* <View className="flex-row mb-2 mx-2 items-end">
+          <MaterialIcons
+            color={colors.appSecondary}
+            name="pin-drop"
+            size={18}
+          />
+          <Text className="text-appSecondary ml-2">{gathrPostData.location}</Text>
+        </View> */}
+        {gathrPostData.description &&
+          <Text className="text-appPrimary mx-2 mb-4 mt-3">
+            {gathrPostData.description}
+          </Text>
+        }
+        {gathrPostData.tags.length > 0 &&
+          <View className="flex-row flex-wrap mx-2 mb-4">
+            {
+              gathrPostData.tags.map((tag, idx_) =>
+                <TouchableOpacity
+                  key={idx_}
+                  className="rounded-full bg-appForeground/70 p-1 m-[2]"
+                  onPress={() => {
+                    router.push({
+                      pathname: `/${pathname.split("/")[1]}/orgPage`,
+                      params: {
+                        filterType: "_interest",
+                        filterKey: gathrPostData.tags[idx_],
+                        shortName: profileCache.shortName,
+                        description: profileCache.bio,
+                        pfpUrl: encodeURI(profileCache.profilePicUrl),
+                      }
+                    });
+                  }}
+                >
+                  <Text className="text-appPrimary font-light text-xs">{tag}</Text>
+                </TouchableOpacity>
+              )
+            }
+          </View>
+
+        }
+      </Reanimated.View>
       }
     </View>
   )

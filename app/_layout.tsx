@@ -3,7 +3,7 @@ import auth from "@react-native-firebase/auth";
 import messaging, { FirebaseMessagingTypes } from "@react-native-firebase/messaging";
 import * as Haptics from "expo-haptics";
 import * as Linking from "expo-linking";
-import { Stack, useGlobalSearchParams, useRouter } from "expo-router";
+import { Stack, useGlobalSearchParams, useLocalSearchParams, usePathname, useRouter } from "expo-router";
 import React, { createContext, useContext, useEffect, useRef, useState } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { Notifier, NotifierComponents, NotifierRoot } from "react-native-notifier";
@@ -32,9 +32,8 @@ import { isReviewMode } from "@/utils/api/metadata";
 import { LICENSED_DOMAINS } from "@/utils/constants";
 import { loadAsync } from "expo-font";
 import { TutorialOverlay } from "@/components/tutorialOverlay";
-
-const tailwindConfig = require("@/tailwind.config");
-const { colors } = tailwindConfig.theme.extend;
+import colors from "@/colors";
+import { useRoute } from "@react-navigation/native";
 
 const GlobalContext = createContext<GlobalContextProps | undefined>(undefined);
 
@@ -73,6 +72,7 @@ const RootLayout: React.FC = () => {
 
   const router = useRouter();
   const globalSearchParams = useGlobalSearchParams();
+  const pathname = usePathname();
 
   // can be "unknown", "no", or "yes"
   // "unknown" is set initially
@@ -249,10 +249,12 @@ const RootLayout: React.FC = () => {
   }, [appStates]);
 
   const handlePushNotif = (message: FirebaseMessagingTypes.RemoteMessage, isLoggedIn_: IsLoggedIn) => {
-    if (isLoggedIn_ !== "yes") return;
+    setTimeout(() => {
+      if (isLoggedIn_ !== "yes") return;
     const data = message.data;
-    if (data === undefined) return;
-    if (data.mode === "create" && typeof data.igMediaId === "string") {
+    if (data === undefined) {
+      router.dismissTo({ pathname: "home", params: { navigationAnimation: "fade" }});
+    } else if (data.mode === "create" && typeof data.igMediaId === "string") {
       GlobalData.notifPressCode = data.igMediaId;
       if (router.canDismiss()) {
         router.dismissAll();
@@ -260,7 +262,10 @@ const RootLayout: React.FC = () => {
       router.replace({ pathname: "create", params: { nonce: Date.now().toString() }}); // the nonce forces a rerender if already on create tab
     } else if (data.mode === "respondCreate" || data.mode === "respondUpdate" || data.mode === "respondGenericUpdate") {
       goToBasePost(data.docId as string, user.email);
+    } else {
+      router.dismissTo({ pathname: "home", params: { navigationAnimation: "fade" }});
     }
+    }, 1000);
   };
 
   useEffect(() => { // deep link handling
@@ -275,6 +280,7 @@ const RootLayout: React.FC = () => {
     })
     return () => { sub.remove(); };
   }, []);
+
 
   return (
     <>

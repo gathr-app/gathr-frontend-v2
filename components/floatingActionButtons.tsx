@@ -9,19 +9,11 @@ import Animated, {
   SharedValue,
 } from 'react-native-reanimated';
 import { MaterialIcons } from "@expo/vector-icons";
-
-const tailwindConfig = require("@/tailwind.config");
-const { colors } = tailwindConfig.theme.extend;
+import colors from "@/colors";
 
 const AnimatedTouchableOpacity = Animated.createAnimatedComponent(TouchableOpacity);
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
-const AnimatedMaterialIcons = Animated.createAnimatedComponent(MaterialIcons);
 
-const SPRING_CONFIG = {
-  duration: 1200,
-  overshootClamping: true,
-  dampingRatio: 0.8,
-};
 const OFFSET = 80;
 
 const FloatingActionButton: React.FC<{
@@ -32,7 +24,12 @@ const FloatingActionButton: React.FC<{
 }> = ({ isExpanded, index, iconStr, onPress }) => {
   const animatedStyles = useAnimatedStyle(() => {
     const moveValue = isExpanded.value ? OFFSET * index : 0;
-    const translateValue = withSpring(-moveValue, SPRING_CONFIG);
+    const translateValue = withSpring(-moveValue, {
+      duration: 800,
+      //overshootClamping: true,
+      dampingRatio: 0.7,
+      mass: 20,
+    });
     const delay = index * 50;
 
     const opacityValue = isExpanded.value 
@@ -50,7 +47,10 @@ const FloatingActionButton: React.FC<{
   return (
     <AnimatedPressable onPress={onPress} className="p-4 absolute shadow-lg bg-appForeground rounded-full" style={animatedStyles}>
       {iconStr === "instagram" ?
-        <Image style={{ width: 25, height: 25 }} source={require("@/assets/instagram.png")} /> :
+        <Image
+          style={{ width: 25, height: 25 }}
+          source={require("@/assets/instagram.png")} // eslint-disable-line
+        /> :
         <MaterialIcons
           color={colors.appPrimary}
           name={iconStr}
@@ -110,7 +110,7 @@ const FloatingButtonSet = React.forwardRef<FloatingButtonSetRef, FloatingButtonS
           isExpanded.value = !isExpanded.value;
         }}
       >
-        <Animated.Image style={[plusIconStyle, { width: 25, height: 25 }]} source={require("@/assets/plus.png")} />{/* Cannot use vector due to issue: https://github.com/software-mansion/react-native-reanimated/issues/5677 */}
+        <Animated.Image style={[plusIconStyle, { width: 25, height: 25 }]} source={require("@/assets/plus.png")} />{/* Cannot use vector due to issue: https://github.com/software-mansion/react-native-reanimated/issues/5677 */}{/* eslint-disable-line */}
       </AnimatedTouchableOpacity>
     </View>
   );

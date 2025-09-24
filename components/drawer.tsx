@@ -1,13 +1,13 @@
 import React, { useEffect } from 'react';
-import { View, Text, useWindowDimensions, TouchableOpacity } from 'react-native';
-import { PanGestureHandler, Pressable, State } from 'react-native-gesture-handler';
+import { View, useWindowDimensions } from 'react-native';
+import { Gesture, GestureDetector, Pressable } from 'react-native-gesture-handler';
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
   withTiming,
   Easing,
-  runOnJS,
 } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 
 interface DrawerProps {
   isOpen: boolean;
@@ -29,15 +29,6 @@ const Drawer: React.FC<DrawerProps> = ({ isOpen, onClose, children }) => {
     animationPercentage.value = withAnimation(isOpen ? 0 : 1);
   }, [isOpen]);
 
-  const onGestureEnd = (event: any) => {
-    const { velocityX, translationX } = event.nativeEvent;
-    if (velocityX < -500 || translationX < -DRAWER_WIDTH / 2) {
-      runOnJS(onClose)();
-    } else {
-      animationPercentage.value = withAnimation(0);
-    }
-  };
-
   const animatedTranslationStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: animationPercentage.value * -DRAWER_WIDTH }],
     width: DRAWER_WIDTH,
@@ -48,6 +39,20 @@ const Drawer: React.FC<DrawerProps> = ({ isOpen, onClose, children }) => {
     display: animationPercentage.value === 1 ? "none" : "flex"
   }));
 
+  const panGesture = Gesture.Pan()
+    .onChange((event) => {
+      animationPercentage.value = Math.max(event.translationX / -DRAWER_WIDTH, 0);
+    })
+    .onEnd((event) => {
+      const { velocityX, translationX } = event;
+      if (velocityX < -500 || translationX < -DRAWER_WIDTH / 2) {
+        scheduleOnRN(onClose);
+      } else {
+        animationPercentage.value = withAnimation(0);
+      }
+    });
+
+
   return (
     <>
       <Animated.View className="absolute w-screen h-full bg-appBackground z-10" style={animatedOpacityStyle}>
@@ -55,23 +60,14 @@ const Drawer: React.FC<DrawerProps> = ({ isOpen, onClose, children }) => {
           <View className="w-full h-full" />
         </Pressable>
       </Animated.View>
-      <PanGestureHandler
-        onGestureEvent={(event) => {
-          animationPercentage.value = Math.max(event.nativeEvent.translationX / -DRAWER_WIDTH, 0);
-        }}
-        onHandlerStateChange={(event) => {
-          if (event.nativeEvent.state === State.END) {
-            onGestureEnd(event);
-          }
-        }}
-      >
+      <GestureDetector gesture={panGesture}>
         <Animated.View
           style={animatedTranslationStyle}
           className="absolute left-0 top-0 h-screen bg-appBackground2/80 z-10"
         >
           {children}
         </Animated.View>
-      </PanGestureHandler>
+      </GestureDetector>
     </>
   );
 };

@@ -1,4 +1,4 @@
-import { View, Text, ScrollView, TouchableOpacity, LayoutAnimation, TextInput } from "react-native"
+import { View, Text, ScrollView, TouchableOpacity, TextInput } from "react-native"
 import React, { useEffect, useState } from "react";
 import { useRouter } from "expo-router";
 import { MaterialIcons } from "@expo/vector-icons";
@@ -13,9 +13,7 @@ import { updateOrg } from "@/utils/api/org";
 import { ProfileCache } from "@/utils/cache";
 import OrgPfpUploader from "@/components/pfpUpload";
 import { showAlert } from "@/utils/helpers";
-
-const tailwindConfig = require("@/tailwind.config");
-const { colors } = tailwindConfig.theme.extend;
+import colors from "@/colors";
 
 const EditOrg = () => {
 
@@ -101,7 +99,6 @@ const EditOrg = () => {
         <TouchableOpacity
           className="flex-row items-center mx-4 gap-2 mb-4 mr-auto"
           onPress={() => {
-            LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
             setNoMajors(!noMajors);
           }}
         >

@@ -1,5 +1,5 @@
 import { Gesture } from "react-native-gesture-handler";
-import { BasePostExternalProps, IgGathrPostData, GathrPostData, RsvpItem } from "./interfaces";
+import { IgGathrPostData, GathrPostData, RsvpItem } from "./interfaces";
 
 export class GlobalData { // placed in separate file to avoid cyclic imports
   static notifPressCode: string | null = null;

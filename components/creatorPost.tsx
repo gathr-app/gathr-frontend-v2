@@ -1,16 +1,10 @@
 import { IgGathrPostData } from "@/utils/interfaces";
-import { View, Text, Pressable, TouchableOpacity } from "react-native";
+import { View, Text, TouchableOpacity } from "react-native";
 import { useRouter } from "expo-router";
 import { Image } from "expo-image";
 import * as Haptics from "expo-haptics";
-import * as VideoThumbnails from "expo-video-thumbnails";
 
 import { GlobalData } from "@/utils/globalData";
-import { useEffect, useState } from "react";
-import { VideoCreatorThumbnailCache } from "@/utils/cache";
-
-const tailwindConfig = require("@/tailwind.config");
-const { colors } = tailwindConfig.theme.extend;
 
 export const CreatorPostPreview: React.FC<{ fromInstagram?: boolean, post: IgGathrPostData, imgSize: number, isDisabled: boolean }> = ({ fromInstagram = false, post, imgSize, isDisabled }) => {
 
@@ -40,7 +34,10 @@ export const CreatorPostPreview: React.FC<{ fromInstagram?: boolean, post: IgGat
       }
       {!fromInstagram && post.gathrPostData?.mediaId.slice(0, 10) === "instagram_" &&
         <View className="flex-row absolute top-2 right-1 rounded-full p-1 bg-appBackground2 opacity-70">
-          <Image style={{ width: 15, height: 15 }} source={require("@/assets/instagram.png")} />
+          <Image
+            style={{ width: 15, height: 15 }}
+            source={require("@/assets/instagram.png")} // eslint-disable-line
+          />
         </View>
       }
     </TouchableOpacity>

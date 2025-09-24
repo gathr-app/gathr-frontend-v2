@@ -1,10 +1,9 @@
-import { View, Text, Animated, LayoutAnimation, TouchableOpacity, Pressable, Platform } from "react-native"
+import { View, Text, Animated, TouchableOpacity, Pressable, Platform } from "react-native"
 import React, { useEffect, useMemo, useRef, useState } from "react"
 import ContextMenu from "react-native-context-menu-view";
 import { MaterialIcons } from "@expo/vector-icons";
-
-const tailwindConfig = require("@/tailwind.config");
-const { colors } = tailwindConfig.theme.extend;
+import Reanimated, { EntryOrExitLayoutType, FadeIn, FadeOut, StretchOutY } from "react-native-reanimated";
+import colors from "@/colors";
 
 export const Dropdown: React.FC<{ defaultText: string, options: string[], selectedIdx: null | number, setSelectedIdx: (value: number | null) => void, textPrefix?: string, isInvalid?: boolean }> = ({ defaultText, options, selectedIdx, setSelectedIdx, textPrefix = "", isInvalid=false }) => {
 
@@ -17,7 +16,7 @@ export const Dropdown: React.FC<{ defaultText: string, options: string[], select
   ), [selectedIdx]);
 
   const menuFocusAnimationValue = useRef(new Animated.Value(0)).current;
-  const menuFocusAnimate = (isSelecting: Boolean) => {
+  const menuFocusAnimate = (isSelecting: boolean) => {
     Animated.timing(menuFocusAnimationValue, {
       toValue: Number(isSelecting),
       duration: 300,
@@ -60,6 +59,8 @@ export const Dropdown: React.FC<{ defaultText: string, options: string[], select
 export const DropdownSet: React.FC<{ choices: string[], placeholderPrefix: string, limit: number, onSelectionChange: (result: [string[], boolean]) => void, setInitState?: () => Promise<(string | null)[]> }> = ({ choices, placeholderPrefix, limit, onSelectionChange, setInitState }) => {
 
   const [selectedIndices, setSelectedIndices] = useState<(number | null)[]>([null]);
+  const [entryAnimation, setEntryAnimation] = useState(false);
+
   const uniqueSelections = useMemo(() => {
     const selections: { [key: number]: number } = {};
     for (const idx of selectedIndices) {
@@ -72,7 +73,6 @@ export const DropdownSet: React.FC<{ choices: string[], placeholderPrefix: strin
 
   const addMajorChoice = () => {
     if (selectedIndices.length === limit) { return; }
-    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
     setSelectedIndices((current) => {
       const currentCopy = [...current];
       currentCopy.push(null);
@@ -81,7 +81,6 @@ export const DropdownSet: React.FC<{ choices: string[], placeholderPrefix: strin
   };
   const removeMajorChoice = () => {
     if (selectedIndices.length === 1) { return; }
-    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
     setSelectedIndices((current) => {
       const currentCopy = [...current];
       currentCopy.pop();
@@ -89,7 +88,6 @@ export const DropdownSet: React.FC<{ choices: string[], placeholderPrefix: strin
     });
   };
   const setSelectedMajorIdxForIdx = (outerIdx: number, innerIdx: number | null) => {
-    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
     setSelectedIndices((current) => {
       const currentCopy = [...current];
       currentCopy[outerIdx] = innerIdx;
@@ -119,12 +117,15 @@ export const DropdownSet: React.FC<{ choices: string[], placeholderPrefix: strin
         );
       });
     }
-  }, [])
+    setTimeout(() => {
+      setEntryAnimation(true);
+    }, 500);
+  }, []);
 
   return (
     <View>
       {selectedIndices.map((selectedMajorIndex, idx) =>
-        <View key={idx} className="mb-3 mx-4 flex-row">
+        <Reanimated.View entering={entryAnimation ? FadeIn : undefined} key={idx} className="mb-3 mx-4 flex-row">
           <Dropdown
             defaultText={`${placeholderPrefix} ${idx + 1}`}
             options={choices}
@@ -132,27 +133,27 @@ export const DropdownSet: React.FC<{ choices: string[], placeholderPrefix: strin
             setSelectedIdx={(val) => { setSelectedMajorIdxForIdx(idx, val); }}
             isInvalid={selectedMajorIndex !== null && uniqueSelections[selectedMajorIndex] > 1}
           />
-        </View>
+        </Reanimated.View>
       )}
       <View className="flex-row w-full px-5 mb-4">
         {selectedIndices.length !== limit && selectedIndices[selectedIndices.length - 1] !== null &&
-          <TouchableOpacity className="mr-auto">
-            <Text
+          <View className="mr-auto">
+            <Reanimated.Text entering={entryAnimation ? FadeIn : undefined}
               className="text-appForeground"
               onPress={addMajorChoice}
             >
               Add another
-            </Text>
-          </TouchableOpacity>
+            </Reanimated.Text>
+          </View>
         }
         {selectedIndices.length !== 1 &&
           <TouchableOpacity className="ml-auto">
-            <Text
+            <Reanimated.Text entering={entryAnimation ? FadeIn : undefined}
               className="text-appForeground"
               onPress={removeMajorChoice}
             >
               Remove
-            </Text>
+            </Reanimated.Text>
           </TouchableOpacity>
         }
       </View>

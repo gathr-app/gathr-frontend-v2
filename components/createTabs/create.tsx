@@ -3,9 +3,8 @@ import { GlobalData } from "@/utils/globalData";
 import { useIsFocused } from "@react-navigation/native";
 import { useRouter } from "expo-router";
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Pressable, RefreshControl, Text, TouchableOpacity, useWindowDimensions, View } from "react-native";
+import { RefreshControl, Text, TouchableOpacity, useWindowDimensions, View } from "react-native";
 import { ScrollView } from "react-native-gesture-handler";
-import { MaterialIcons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import auth from "@react-native-firebase/auth";
 
@@ -13,14 +12,12 @@ import auth from "@react-native-firebase/auth";
 import CreatorPostPreview from "@/components/creatorPost";
 import { Spinner } from "@/components/progress";
 import { IgPostLoader } from "@/utils/api/instagram";
-import { MemberListCache, ProfileCache } from "@/utils/cache";
 import { backgroundToActiveOrUnknown, EventEmitHandler, showAlert, showTutorialMessage } from "@/utils/helpers";
 import { IgGathrPostData } from "@/utils/interfaces";
-import { CreatedPostLoader, FormResponseHandler } from "@/utils/api/org";
+import { CreatedPostLoader } from "@/utils/api/org";
 import FloatingButtonSet, { FloatingButtonSetRef } from "@/components/floatingActionButtons";
 import { handleInstagramOauth } from "@/utils/api/oauth";
 import { setUserFromAuthUser } from "@/utils/user";
-import { BasicHeader } from "../header";
 
 const CreateTab: React.FC<{ igLoginLoading: boolean, setIgLoginLoading: React.Dispatch<React.SetStateAction<boolean>> }> = ({ igLoginLoading, setIgLoginLoading }) => {
 
@@ -85,7 +82,7 @@ const CreateTab: React.FC<{ igLoginLoading: boolean, setIgLoginLoading: React.Di
   return (
     <View onTouchEnd={() => { floatingButtonSetRef.current?.close(); }} className="flex-1 relative">
       <ScrollView
-        contentContainerStyle={{paddingBottom: 160}} // quirk with pager view
+        contentContainerStyle={{ paddingBottom: 160, flexGrow: 1 }} // quirk with pager view, need padding
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl

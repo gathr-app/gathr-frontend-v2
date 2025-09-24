@@ -2,9 +2,7 @@ import { Text, TouchableOpacity } from "react-native";
 import React from "react";
 import * as Haptics from "expo-haptics";
 import { MaterialIcons } from "@expo/vector-icons";
-
-const tailwindConfig = require("@/tailwind.config");
-const { colors } = tailwindConfig.theme.extend;
+import colors from "@/colors";
 
 export const TagsPill: React.FC<{ idx: number, isSelected: boolean, text: string, icon: string, setSelection: React.Dispatch<React.SetStateAction<boolean[]>>, onPress?: () => void }> = ({ idx, isSelected, text, icon, setSelection: selectionSetter, onPress }) => {
   return (
@@ -22,7 +20,7 @@ export const TagsPill: React.FC<{ idx: number, isSelected: boolean, text: string
     >
       <MaterialIcons
         color={isSelected ? colors.appPrimary : colors.appSecondary}
-        name={icon as any}
+        name={icon as keyof typeof MaterialIcons.glyphMap}
         size={15}
       />
       <Text className={isSelected ? "text-appPrimary" : "text-appSecondary"}>{text}</Text>

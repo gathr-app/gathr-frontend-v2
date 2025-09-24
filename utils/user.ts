@@ -1,5 +1,5 @@
 import { FirebaseAuthTypes } from "@react-native-firebase/auth";
-import { getUniversityDomain, handleError } from "./helpers";
+import { handleError } from "./helpers";
 import { UserProps, UserRemoteDetails } from "./interfaces";
 import { IgPostLoader, retrieveInstagramProfile } from "./api/instagram";
 import { getFirestore } from "@react-native-firebase/firestore";
@@ -8,7 +8,6 @@ import auth from "@react-native-firebase/auth";
 import { FormResponseHandler, JoinedOrgLoader, setLicensedOrgClaimsIfPresent } from "./api/org";
 import { UpcomingEventPostLoader } from "./api/feed";
 import { SearchManager } from "./api/search";
-import { LICENSED_DOMAINS } from "./constants";
 
 
 const getUserRemoteDetails = async (authUser: FirebaseAuthTypes.User): Promise<UserRemoteDetails | null> => {

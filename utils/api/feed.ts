@@ -4,7 +4,6 @@ import { rsvpStatusFromRsvpItem, formatMonthYearLocal, getUniversityDomain, hand
 import { RsvpItem, RsvpStatus, BasePostExternalProps, FeedFilter, FeedFilterChoice, GathrPostData, MediaUrlItem } from "../interfaces";
 import { getFunctions, httpsCallable } from "@react-native-firebase/functions";
 import { router } from "expo-router";
-import { FirebaseStorageTypes, getStorage } from "@react-native-firebase/storage";
 
 export const getOneBasePost = async (docId: string, email: string): Promise<BasePostExternalProps | null> => {
   try {
@@ -51,6 +50,7 @@ export const goToBasePost = (docId: string, email: string, baseRoute: string = "
 export class GathrPostLoader {
   lastDate: [number, FirebaseFirestoreTypes.Timestamp | number] | null;
   noMoreLeft: boolean;
+  errored: boolean;
   batchSize: number;
   postPropsList: BasePostExternalProps[];
   isLoading: boolean;
@@ -66,6 +66,7 @@ export class GathrPostLoader {
     this.lastDate = null;
     this.batchSize = 7;
     this.noMoreLeft = false;
+    this.errored = false;
     this.postPropsList = [];
     this.isLoading = false;
     this.firestore = getFirestore();
@@ -102,7 +103,7 @@ export class GathrPostLoader {
 
   async getPosts() {
     try {
-      if (this.noMoreLeft || this.isLoading) { return; }
+      if (this.noMoreLeft || this.isLoading || this.errored) { return; }
       this.isLoading = true;
       const collection = this.firestore.collection("posts");
       let docs: FirebaseFirestoreTypes.QueryDocumentSnapshot<FirebaseFirestoreTypes.DocumentData>[];
@@ -129,31 +130,33 @@ export class GathrPostLoader {
         } else if (this.feedFilterType === "Your Interests") {
           query = collection.where("tags", "array-contains-any", this.tags);
         } else if (this.feedFilterType === "Events Today") {
-          const datStart = new Date();
-          datStart.setHours(0, 0, 0, 0);
+          const dayStart = new Date();
+          dayStart.setHours(0, 0, 0, 0);
           const dayEnd = new Date();
           dayEnd.setHours(23, 59, 59, 999);
-          query = collection.where("startDate", ">=", Date.now()).where("endDate", "<=", dayEnd.getTime());
+          query = collection.where("startDate", ">=", dayStart).where("endDate", "<=", dayEnd.getTime());
         } else {
           query = collection;
         }
         query = query.where("universityDomain", "==", this.universityDomain);
-        if (this.feedFilterType !== "Events Today") {
+        if (this.feedFilterType === "Events Today") {
+          this.noMoreLeft = true;
+        } else {
           query = query.orderBy("expired", "asc").orderBy("createdAt", "desc");
           if (this.lastDate) {
-            query = query.startAfter(...this.lastDate);
+            query = query.startAfter(...this.lastDate).limit(this.batchSize);
+          } else {
+            query = query.limit(this.batchSize);
           }
-        } else {
-          this.noMoreLeft = true;
         }
-        const snapshot = await query.limit(this.batchSize).get();
+        const snapshot = await query.get();
         docs = snapshot.docs;
       }
       if (docs.length === 0) {
         this.noMoreLeft = true;
         return;
       }
-      const postPromises = docs.map(async (doc, idx) => {
+      const postPromises = docs.map(async (doc) => {
         const postData = {
           ...doc.data(),
           docId: doc.id,
@@ -177,6 +180,7 @@ export class GathrPostLoader {
     } catch (error) {
       if (!(error instanceof Error && error.message.includes("A non-empty array is required for 'array-contains-any' filters"))) {
         handleError(error);
+        this.errored = true;
       }
     } finally {
       this.isLoading = false;

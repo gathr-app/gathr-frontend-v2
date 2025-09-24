@@ -12,11 +12,9 @@ import { BarChartItem } from "../barChartItem";
 // import SegmentedControl from "@react-native-segmented-control/segmented-control";
 import * as Haptics from "expo-haptics";
 import { useGlobalContext } from "@/app/_layout";
+import colors from "@/colors";
 
 const semesterOptions = getRecentSemesters(12);
-
-const tailwindConfig = require("@/tailwind.config");
-const { colors } = tailwindConfig.theme.extend;
 
 const SemesterSummary = () => {
 
@@ -36,7 +34,7 @@ const SemesterSummary = () => {
 
   const [selectedSemester, setSelectedSemester] = useState(semesterOptions[0]);
   const [isPullRefreshing, setIsPullRefreshing] = useState(false);
-  const [segmentedSelectedIdx, setSegmentedSelectedIdx] = useState(0);
+  // const [segmentedSelectedIdx, setSegmentedSelectedIdx] = useState(0);
   const [summaryData, setSummaryData] = useState<{
     postData: { gathrPostData: GathrPostData, rsvpItem: RsvpItem }[];
     stats: {
@@ -76,7 +74,7 @@ const SemesterSummary = () => {
   return (
     <View className="flex-1">
       <ScrollView
-        contentContainerStyle={{paddingBottom: 160}}
+        contentContainerStyle={{ paddingBottom: 160, flexGrow: 1 }}
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl
@@ -133,7 +131,9 @@ const SemesterSummary = () => {
                   if (e.nativeEvent.index === 0) {
                     const csvData = FormResponseHandler.constructFullCsv(selectedSemester);
                     sendAnalyticsMail(selectedSemester, csvData).then((isSuccess) => {
-                      isSuccess && showAlert("Data sent to your email");
+                      if (isSuccess) {
+                        showAlert("Data sent to your email");
+                      }
                     });
                   } else if (e.nativeEvent.index === 1) {
                     Alert.alert(
@@ -192,7 +192,7 @@ const SemesterSummary = () => {
             </View>
             <View className="bg-appBackground2 h-[1] mx-2 mb-2" />
             <Text className="text-appPrimary font-semibold mx-2 mb-2">Key Statistics</Text>
-            <View className="flex-1 gap-1 mx-2 mb-2" style={{height: 60}}>
+            <View className="gap-1 mx-2 mb-2" style={{height: 60}}>
               {metrics!.map((metric, idx) => <BarChartItem key={idx} color={summaryBarColors[idx]} fillPercentStr={metric} />)}
             </View>
             <View className="flex-row items-center mx-2">
@@ -217,7 +217,8 @@ const SemesterSummary = () => {
               backgroundColor={colors.appBackground2}
               fontStyle={{ color: colors.appPrimary }}
             /> */}
-            {summaryData.postData.map((item, idx) => <SemesterSummaryItem key={idx} postData={item} isPointMode={segmentedSelectedIdx === 1} />)}
+            {/* {summaryData.postData.map((item, idx) => <SemesterSummaryItem key={idx} postData={item} isPointMode={segmentedSelectedIdx === 1} />)} */}
+            {summaryData.postData.map((item, idx) => <SemesterSummaryItem key={idx} postData={item} isPointMode={false} />)}
           </>
         }
         {summaryData.postData.length !== 0 || isPullRefreshing ? null : summaryData.isLoading ?

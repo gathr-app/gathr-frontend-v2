@@ -7,14 +7,14 @@ import {
   Text,
 } from "react-native";
 import { FullWindowOverlay } from "react-native-screens";
-import Svg, { Defs, Rect, Mask, Ellipse, RadialGradient, Stop, Circle } from "react-native-svg";
+import Svg, { Defs, Rect, Mask, RadialGradient, Stop, Circle } from "react-native-svg";
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
   withTiming,
   withSpring,
-  runOnJS,
 } from "react-native-reanimated";
+import { scheduleOnRN } from "react-native-worklets";
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get("window");
 
@@ -69,8 +69,8 @@ const TutorialOverlayImpl = forwardRef<TutorialOverlayRef>((_, ref) => {
   const hide = () => {
     overlayOpacity.value = withTiming(0, { duration: 300 });
     textOpacity.value = withTiming(0, { duration: 300 }, () => {
-      runOnJS(setSteps)([]);
-      runOnJS(setCurrentIndex)(0);
+      scheduleOnRN(setSteps, []);
+      scheduleOnRN(setCurrentIndex, 0);
     });
   };
 

@@ -41,7 +41,7 @@ const IgPostSelectorView = () => {
     <View className="flex-1 bg-appBackground">
       <DismissModalHeader headerName="New From Instagram" />
       <ScrollView
-        contentContainerStyle={{paddingBottom: 160}} // quirk with pager view
+        contentContainerStyle={{ flexGrow: 1 }}
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl

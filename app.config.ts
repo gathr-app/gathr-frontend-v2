@@ -1,7 +1,5 @@
 import { ExpoConfig } from "expo/config";
-import tailwindConfig from "./tailwind.config";
-// @ts-ignore
-const { colors } = tailwindConfig.theme.extend;
+import colors from "./colors";
 const IS_DEV = process.env.APP_VARIANT === "dev";
 
 const config: ExpoConfig = {
@@ -33,13 +31,12 @@ const config: ExpoConfig = {
         "remote-notification"
       ],
       ITSAppUsesNonExemptEncryption: false,
-      //NSCalendarsUsageDescription: "Gathr needs access to your calendar to sync event updates!",
       NSUserNotificationUsageDescription: "Gathr needs permission to send you event reminders and updates!"
     },
     associatedDomains: [
       "applinks:getgathr.app",
     ],
-    appleTeamId: "TV4S4RP7JW"
+    appleTeamId: "TV4S4RP7JW",
   },
   android: {
     softwareKeyboardLayoutMode : "pan",
@@ -76,13 +73,13 @@ const config: ExpoConfig = {
       {
         ios: {
           useFrameworks: "static",
-          buildReactNativeFromSource: true, // remove when this issue closed https://github.com/invertase/react-native-firebase/issues/8657
+          buildReactNativeFromSource: true, // TODO: remove when this issue closed https://github.com/invertase/react-native-firebase/issues/8657,
         },
-        android: {
-          compileSdkVersion: 35,
-          targetSdkVersion: 35,
-          buildToolsVersion: "35.0.0"
-        },
+        // android: {
+        //   compileSdkVersion: 35,
+        //   targetSdkVersion: 35,
+        //   buildToolsVersion: "35.0.0",
+        // },
       }
     ],
     [

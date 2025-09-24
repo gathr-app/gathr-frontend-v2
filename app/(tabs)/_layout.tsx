@@ -10,9 +10,7 @@ import { IgPostLoader } from "@/utils/api/instagram";
 import { UpcomingEventPostLoader } from "@/utils/api/feed";
 import { CreatedPostLoader, FormResponseHandler, JoinedOrgLoader } from "@/utils/api/org";
 import { ProfileCache } from "@/utils/cache";
-
-const tailwindConfig = require("@/tailwind.config");
-const { colors } = tailwindConfig.theme.extend;
+import colors from "@/colors";
 
 // [tab file name, tab icon name, tab display name]
 const tabs = [

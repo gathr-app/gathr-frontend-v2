@@ -1,11 +1,9 @@
 import React, { useEffect, useRef } from "react";
 import { View, Animated } from "react-native";
 import Svg, { Circle } from "react-native-svg";
+import colors from "@/colors";
 
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
-
-const tailwindConfig = require("@/tailwind.config");
-const { colors } = tailwindConfig.theme.extend;
 
 const ProgressRing = ({ progress = 0, color = colors.appPrimary as string, size = 40, strokeWidth = 6 }) => {
   // Ensure progress is between 0 and 1

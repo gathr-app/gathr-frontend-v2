@@ -2,9 +2,7 @@ import React, { useState, useEffect, useRef } from "react";
 import { Animated, Text, TouchableOpacity } from "react-native";
 import { Spinner } from "../progress";
 import { PossiblyDisabledButtonProps } from "@/utils/interfaces";
-
-const tailwindConfig = require("@/tailwind.config");
-const { colors } = tailwindConfig.theme.extend;
+import colors from "@/colors";
 
 const PossiblyDisabledButton: React.FC<PossiblyDisabledButtonProps> = ({ disabled, text, action, isDanger=false, className }) => {
   const [isProcessing, setIsProcessing] = useState(false);

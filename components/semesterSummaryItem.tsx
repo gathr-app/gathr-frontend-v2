@@ -9,7 +9,6 @@ import { FormResponseHandler, updatePoints } from "@/utils/api/org";
 import { formatDateRangeLocal, formatPercentage } from "@/utils/helpers";
 import { summaryBarColors } from "@/utils/constants";
 import { BarChartItem } from "./barChartItem";
-import { VideoCreatorThumbnailCache } from "@/utils/cache";
 
 const SemesterSummaryItem: React.FC<{ postData: { gathrPostData: GathrPostData, rsvpItem: RsvpItem }; isPointMode: boolean }> = ({ postData, isPointMode }) => {
 

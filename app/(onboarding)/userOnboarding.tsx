@@ -1,4 +1,4 @@
-import { View, Text, ScrollView, TouchableOpacity, LayoutAnimation } from "react-native"
+import { View, Text, ScrollView, TouchableOpacity } from "react-native"
 import React, { useEffect, useMemo, useState } from "react";
 
 import { FixedSafeAreaView } from "@/components/fixedSafeAreaView";
@@ -14,11 +14,9 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Haptics from "expo-haptics";
 import { Image } from "expo-image";
 import { getOnboardingImage, getUniversityDomain } from "@/utils/helpers";
+import colors from "@/colors";
 
 const years = Array.from({ length: 6 }, (_, idx) => String(idx + new Date().getFullYear()));
-
-const tailwindConfig = require("@/tailwind.config");
-const { colors } = tailwindConfig.theme.extend;
 
 const UserOnboarding = () => {
 
@@ -65,7 +63,6 @@ const UserOnboarding = () => {
           className="flex-row items-center mx-4 gap-2 mt-2 mr-auto"
           onPress={() => {
             Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Rigid);
-            LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
             setIsCreateOptionShown(!isCreateOptionShown);
             AsyncStorage.setItem("pref_isCreateOptionShown", String(!isCreateOptionShown));
           }}

@@ -19,10 +19,7 @@ import Animated, {
   withTiming,
   withDelay,
 } from "react-native-reanimated";
-
-
-const tailwindConfig = require("@/tailwind.config");
-const { colors } = tailwindConfig.theme.extend;
+import colors from "@/colors";
 
 const PermissionRequestScreen: React.FC<{
   idx: number,

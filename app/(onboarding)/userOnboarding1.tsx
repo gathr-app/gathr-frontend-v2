@@ -1,5 +1,5 @@
-import { View, Text, ScrollView, TouchableOpacity, LayoutAnimation, Platform, PermissionsAndroid } from "react-native"
-import React, { useEffect, useMemo, useState } from "react";
+import { View, Text, ScrollView, TouchableOpacity } from "react-native"
+import React, { useEffect, useState } from "react";
 
 import { FixedSafeAreaView } from "@/components/fixedSafeAreaView";
 import { tags, majors, LICENSED_DOMAINS } from "@/utils/constants";

@@ -21,10 +21,7 @@ import { RsvpStatus, BasePostExternalProps } from "@/utils/interfaces";
 import { GlobalData } from "@/utils/globalData";
 import { tutorialOverlayRef } from "@/components/tutorialOverlay";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-
-
-const tailwindConfig = require("@/tailwind.config");
-const { colors } = tailwindConfig.theme.extend;
+import colors from "@/colors";
 
 // [status, display text] mapping
 const rsvpStatuses: [RsvpStatus, string][] = [
@@ -103,6 +100,7 @@ const Calendar = () => {
         </View>
       </FixedSafeAreaView>{/* Calendar */}
       <Animated.FlatList
+        contentContainerClassName="flex-grow"
         itemLayoutAnimation={LinearTransition}
         refreshControl={
           <RefreshControl

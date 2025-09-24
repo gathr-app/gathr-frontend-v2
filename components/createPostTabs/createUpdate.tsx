@@ -19,25 +19,17 @@ import { askAndRedirectIfDeclined, EventEmitHandler, handleError, showAlert, sho
 import { FileUploadManager, propagatePostUpdate } from "@/utils/api/org";
 import { BottomSheetSelectorProps, BottomSheetSelectionItem, useBottomSheetHelper } from "@/components/bottomSheet";
 import ProgressRing from "../progressRing";
-import { useIsFocused } from "@react-navigation/native";
 import { Sortable, SortableItem, SortableRenderItemProps } from "@/components/sortable";
-import { LinearGradient } from "expo-linear-gradient";
-import * as VideoThumbnails from "expo-video-thumbnails";
 import { CreatorPreviewImageOrVideo } from "../dynamicImage";
-import { FixedSafeAreaView } from "../fixedSafeAreaView";
-import { ResumableZoom } from "react-native-zoom-toolkit";
 import Animated, { 
   useSharedValue, 
   useAnimatedStyle, 
-  withSpring, 
   withTiming,
   Easing,
-  runOnJS
 } from "react-native-reanimated";
 import SegmentedControl from "@react-native-segmented-control/segmented-control";
-
-const tailwindConfig = require("@/tailwind.config");
-const { colors } = tailwindConfig.theme.extend;
+import { scheduleOnRN } from "react-native-worklets";
+import colors from "@/colors";
 
 const MEDIA_ITEM_SIZE = 70;
 
@@ -186,7 +178,6 @@ const DateTimePickerView: React.FC<{
         mode="datetime"
         accentColor={colors.appForeground}
         themeVariant="dark"
-        style={{ paddingHorizontal: 20 }}  // workaround https://github.com/react-native-datetimepicker/datetimepicker/issues/881
         onTouchStart={() => { Keyboard.dismiss(); }}
         minimumDate={minimumDate}
       />
@@ -294,8 +285,8 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean, setIsPreviewingM
       duration: 120,
       easing: Easing.in(Easing.cubic)
     }, () => {
-      runOnJS(setImgPreviewIdx)(null);
-      runOnJS(setIsPreviewingMedia)(false);
+      scheduleOnRN(setImgPreviewIdx, null);
+      scheduleOnRN(setIsPreviewingMedia, false);
     });
   };
 

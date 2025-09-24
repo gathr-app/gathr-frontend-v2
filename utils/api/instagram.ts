@@ -65,10 +65,10 @@ export class IgPostLoader {
     return `https://graph.instagram.com/v22.0/me/media?limit=${this.batchSize}&fields=id,caption,media_product_type,media_type,media_url,thumbnail_url,permalink,children{id,media_type,media_url,thumbnail_url}&access_token=${this.igToken}`;
   };
 
-  private static getIgPostFromIgMediaResp = async (igMediaId: string, igRespJson: any): Promise<IgPostData> => {
+  private static getIgPostFromIgMediaResp = async (igMediaId: string, igRespJson: any): Promise<IgPostData> => { // eslint-disable-line
     const formattedIgResp = igRespJson.children?.data ?? [igRespJson];
     const igMediaUrls: MediaUrlItem[] = await Promise.all(
-      formattedIgResp.map(async (child: any, idx: number) => {
+      formattedIgResp.map(async (child: any, idx: number) => { // eslint-disable-line
         const thumbUrl = child.thumbnail_url ?? child.media_url
         await Image.prefetch(thumbUrl);
         const imgSource = await Image.loadAsync(thumbUrl);
@@ -119,7 +119,7 @@ export class IgPostLoader {
       return [gathrPostData, rsvpItem];
     };
 
-    const fetchPostAsync = async (igMediaId: string, igRespJson: any): Promise<IgGathrPostData> => {
+    const fetchPostAsync = async (igMediaId: string, igRespJson: any): Promise<IgGathrPostData> => { // eslint-disable-line
       const [
         [gathrPostData, rsvpItem],
         igPostData
@@ -136,7 +136,7 @@ export class IgPostLoader {
       const respJson = await fetchJson(this.nextUrl ?? this.paginateMediaUrl());
       const promises: Promise<IgGathrPostData>[] = [];
       const nextUrl = respJson?.paging?.next ?? null;
-      respJson?.data?.forEach(((item: any) => {
+      respJson?.data?.forEach(((item: any) => { // eslint-disable-line
         const igMediaId = item?.id;
         if (igMediaId === undefined) return;
         promises.push(fetchPostAsync(igMediaId, item));

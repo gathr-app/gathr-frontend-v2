@@ -3,11 +3,8 @@ import React from "react";
 import { FixedSafeAreaView } from "./fixedSafeAreaView";
 import { useRouter } from "expo-router";
 import { MaterialIcons } from "@expo/vector-icons";
-
 import { useGlobalContext } from "@/app/_layout";
-
-const tailwindConfig = require("@/tailwind.config");
-const { colors } = tailwindConfig.theme.extend;
+import colors from "@/colors";
 
 export const BasicHeader: React.FC<{ headerName: string }> = ({ headerName }) => {
   return (
