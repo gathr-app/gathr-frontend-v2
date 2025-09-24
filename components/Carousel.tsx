@@ -4,22 +4,20 @@ import { StyleProp, useWindowDimensions, ViewStyle } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, { useSharedValue, useAnimatedStyle, withTiming, Easing, runOnJS, AnimatedStyle } from "react-native-reanimated";
 
+export interface CarouselRef {
+  snapTo: (index: number) => void;
+}
+
 interface CarouselProps {
   children: React.ReactNode;
+  ref?: React.RefObject<CarouselRef | null>
   carouselIdx: number;
   setCarouselIdx: React.Dispatch<React.SetStateAction<number>>;
   autoGap?: boolean;
   itemContainerStyle?: StyleProp<AnimatedStyle<StyleProp<ViewStyle>>>
 }
 
-export interface CarouselRef {
-  snapTo: (index: number) => void;
-}
-
-const Carousel: React.ForwardRefRenderFunction<CarouselRef, CarouselProps> = (
-  { children, carouselIdx, setCarouselIdx, autoGap = true, itemContainerStyle = {} },
-  ref
-) => {
+const Carousel: React.FC<CarouselProps> = ({ children, ref, carouselIdx, setCarouselIdx, autoGap = true, itemContainerStyle = {} }) => {
   const translateX = useSharedValue(0);
   const totalSlides = React.Children.count(children);
   const { width } = useWindowDimensions();
@@ -115,4 +113,4 @@ const Carousel: React.ForwardRefRenderFunction<CarouselRef, CarouselProps> = (
   );
 };
 
-export default React.forwardRef(Carousel);
+export default Carousel;

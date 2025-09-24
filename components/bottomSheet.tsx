@@ -19,7 +19,7 @@ interface BottomSheetHelperRef {
   present: (props: BottomSheetSelectorProps) => Promise<{ title: string, idx: number } | null>;
 }
 
-const BottomSheetHelper = React.forwardRef<BottomSheetHelperRef, {}>((props, ref) => {
+const BottomSheetHelper: React.FC<{ ref: React.RefObject<BottomSheetHelperRef | null> }> = ({ ref }) => {
   const bottomSheetRef = useRef<BottomSheet>(null);
   const [sheetProps, setSheetProps] = useState<BottomSheetSelectorProps | null>(null);
   const resolveRef = useRef<((value: { title: string, idx: number } | null) => void) | null>(null);
@@ -110,7 +110,7 @@ const BottomSheetHelper = React.forwardRef<BottomSheetHelperRef, {}>((props, ref
       </BottomSheetView>
     </BottomSheet>
   );
-});
+};
 
 export const useBottomSheetHelper = () => {
   const ref = useRef<BottomSheetHelperRef>(null);

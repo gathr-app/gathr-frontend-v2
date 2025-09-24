@@ -19,7 +19,7 @@ import { askAndRedirectIfDeclined, EventEmitHandler, handleError, showAlert, sho
 import { FileUploadManager, propagatePostUpdate } from "@/utils/api/org";
 import { BottomSheetSelectorProps, BottomSheetSelectionItem, useBottomSheetHelper } from "@/components/bottomSheet";
 import ProgressRing from "../progressRing";
-import { Sortable, SortableItem, SortableRenderItemProps } from "@/components/sortable";
+import { Sortable, SortableRenderItemProps } from "@/components/sortable";
 import { CreatorPreviewImageOrVideo } from "../dynamicImage";
 import Animated, { 
   useSharedValue, 
@@ -61,7 +61,8 @@ const HorizontalImageSelector: React.FC<{
   onPreviewSelect: (idx: number) => void
 }> = ({ mediaItems, setMediaItems, showBottomSheetSelector, uploadSelectedFiles, onPreviewSelect }) => {
 
-  const renderItem = useCallback((renderProps: SortableRenderItemProps<MediaUploadItem>) => {
+  const renderItem = useCallback(
+  (renderProps: SortableRenderItemProps<MediaUploadItem & { id: string }>) => {
     const {
       item,
       index,
@@ -72,11 +73,12 @@ const HorizontalImageSelector: React.FC<{
       itemWidth,
       gap,
       paddingHorizontal,
-      containerWidth,
+      //containerWidth,
+      autoScrollDirection,
     } = renderProps;
     return (
-      <SortableItem
-        index={index}
+      <Sortable.Item
+        //index={index}
         data={item}
         id={id}
         key={id}
@@ -86,7 +88,8 @@ const HorizontalImageSelector: React.FC<{
         itemWidth={itemWidth}
         gap={gap}
         paddingHorizontal={paddingHorizontal}
-        containerWidth={containerWidth}
+        autoScrollDirection={autoScrollDirection}
+        //containerWidth={containerWidth}
         onMove={(_, from, to) => {
           const [movedUuid] = FileUploadManager._uuidOrder.splice(from, 1);
           FileUploadManager._uuidOrder.splice(to, 0, movedUuid);
@@ -147,7 +150,7 @@ const HorizontalImageSelector: React.FC<{
             </View>
           }
         </TouchableOpacity>
-      </SortableItem>
+      </Sortable.Item>
     )
   }, [mediaItems]);
 
@@ -268,13 +271,6 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean, setIsPreviewingM
   const openImgPreview = useCallback((idx: number) => {
     setIsPreviewingMedia(true);
     setImgPreviewIdx(idx);
-    previewImgScale.value = withTiming(1, { 
-      duration: 180,
-      easing: Easing.out(Easing.ease)
-    });
-    previewImgOpacity.value = withTiming(1, { 
-      duration: 150,
-    });
   }, []);
   const closeImgPreview = () => {
     previewImgScale.value = withTiming(0.5, { 
@@ -289,6 +285,17 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean, setIsPreviewingM
       scheduleOnRN(setIsPreviewingMedia, false);
     });
   };
+  useEffect(() => {
+    if (imgPreviewIdx !== null) {
+      previewImgScale.value = withTiming(1, { 
+        duration: 180,
+        easing: Easing.out(Easing.ease)
+      });
+      previewImgOpacity.value = withTiming(1, { 
+        duration: 150,
+      });
+    }
+  }, [imgPreviewIdx]);
 
   useEffect(() => {
     const minEndDate = new Date(startDate.getTime() + 15 * 60 * 1000);

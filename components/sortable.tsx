@@ -1,5 +1,11 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
+// HorizontalSortable.tsx
+
+// ============================================================================
+// 1. IMPORTS
+// ============================================================================
+// React and React Native
 import React, {
   memo,
   useCallback,
@@ -7,41 +13,49 @@ import React, {
   useContext,
   useState,
   useRef,
-  useEffect,
   useMemo,
+  useEffect,
   forwardRef,
   useImperativeHandle,
   ReactNode,
+  JSX,
 } from "react";
-import {
-  StyleSheet,
-  StyleProp,
-  ViewStyle,
-  LayoutChangeEvent,
-} from "react-native";
+import { StyleSheet, StyleProp, ViewStyle } from "react-native";
+
+// Reanimated and Gesture Handler
 import Animated, {
-  useSharedValue,
-  useAnimatedStyle,
-  withSpring,
-  withTiming,
+  scrollTo,
   useAnimatedReaction,
-  useDerivedValue,
-  SharedValue,
   useAnimatedRef,
   useAnimatedScrollHandler,
+  useAnimatedStyle,
+  useDerivedValue,
+  useSharedValue,
+  withSpring,
+  withTiming,
+  SharedValue,
 } from "react-native-reanimated";
 import {
-  GestureHandlerRootView,
-  ScrollView,
   Gesture,
   GestureDetector,
+  GestureHandlerRootView,
+  FlatList,
+  ScrollView,
 } from "react-native-gesture-handler";
-import { scheduleOnRN, scheduleOnUI } from "react-native-worklets";
+import type { PanGesture } from "react-native-gesture-handler";
+import { scheduleOnRN } from "react-native-worklets";
 
-// =================================================================
-// TYPES
-// All necessary type definitions for Sortable functionality.
-// =================================================================
+// ============================================================================
+// 2. TYPES
+// (Sourced and adapted from types/context.ts and types/sortable.ts)
+// ============================================================================
+
+// --- Enums ---
+export enum HorizontalScrollDirection {
+  None = "none",
+  Left = "left",
+  Right = "right",
+}
 
 // --- Context & Provider Types ---
 export type DropAlignment =
@@ -113,7 +127,7 @@ export interface SlotsContextValue<TData = unknown> {
   onDragEnd?: (data: any) => void;
 }
 
-interface DropProviderProps {
+export interface DropProviderProps {
   children: ReactNode;
   onLayoutUpdateComplete?: () => void;
   onDroppedItemsUpdate?: (droppedItems: DroppedItemsMap) => void;
@@ -134,23 +148,96 @@ export interface DropProviderRef {
 }
 
 // --- Sortable Types ---
+export interface SortableData {
+  id: string;
+}
+
+export interface UseHorizontalSortableListOptions<TData extends SortableData> {
+  data: TData[];
+  itemWidth: number;
+  gap?: number;
+  paddingHorizontal?: number;
+  itemKeyExtractor?: (item: TData, index: number) => string;
+}
+
+export interface UseHorizontalSortableListReturn<TData extends SortableData> {
+  positions: SharedValue<{ [id: string]: number }>;
+  scrollX: SharedValue<number>;
+  autoScroll: SharedValue<HorizontalScrollDirection>;
+  scrollViewRef: React.RefObject<any>;
+  dropProviderRef: React.RefObject<DropProviderRef>;
+  handleScroll: (event: any) => void;
+  handleScrollEnd: () => void;
+  contentWidth: number;
+  getItemProps: (
+    item: TData,
+    index: number
+  ) => {
+    id: string;
+    positions: SharedValue<{ [id: string]: number }>;
+    leftBound: SharedValue<number>;
+    autoScrollDirection: SharedValue<HorizontalScrollDirection>;
+    itemsCount: number;
+    itemWidth: number;
+    gap: number;
+    paddingHorizontal: number;
+  };
+}
+
+export interface UseHorizontalSortableOptions {
+  id: string;
+  positions: SharedValue<{ [id: string]: number }>;
+  leftBound: SharedValue<number>;
+  autoScrollDirection: SharedValue<HorizontalScrollDirection>;
+  itemsCount: number;
+  itemWidth: number;
+  gap?: number;
+  paddingHorizontal?: number;
+  containerWidth?: number;
+  onMove?: (id: string, from: number, to: number) => void;
+  onDragStart?: (id: string, position: number) => void;
+  onDrop?: (
+    id: string,
+    position: number,
+    allPositions?: { [id: string]: number }
+  ) => void;
+  onDragging?: (
+    id: string,
+    overItemId: string | null,
+    xPosition: number
+  ) => void;
+  children?: ReactNode;
+  handleComponent?: React.ComponentType<any>;
+}
+
+export interface UseHorizontalSortableReturn {
+  animatedStyle: StyleProp<ViewStyle>;
+  panGesture: PanGesture;
+  isMoving: boolean;
+  hasHandle: boolean;
+}
 
 export interface SortableItemProps<T> {
   id: string;
   data: T;
   positions: SharedValue<{ [id: string]: number }>;
   leftBound: SharedValue<number>;
+  autoScrollDirection: SharedValue<HorizontalScrollDirection>;
   itemsCount: number;
   itemWidth: number;
   gap?: number;
   paddingHorizontal?: number;
-  containerWidth: number;
+  containerWidth?: number;
   children: ReactNode;
   style?: StyleProp<ViewStyle>;
   animatedStyle?: StyleProp<ViewStyle>;
   onMove?: (id: string, from: number, to: number) => void;
   onDragStart?: (id: string, position: number) => void;
-  onDrop?: (id: string, position: number) => void;
+  onDrop?: (
+    id: string,
+    position: number,
+    allPositions?: { [id: string]: number }
+  ) => void;
   onDragging?: (
     id: string,
     overItemId: string | null,
@@ -158,7 +245,7 @@ export interface SortableItemProps<T> {
   ) => void;
 }
 
-export interface SortableProps<TData> {
+export interface SortableProps<TData extends SortableData> {
   data: TData[];
   renderItem: (props: SortableRenderItemProps<TData>) => ReactNode;
   itemWidth: number;
@@ -167,168 +254,94 @@ export interface SortableProps<TData> {
   style?: StyleProp<ViewStyle>;
   contentContainerStyle?: StyleProp<ViewStyle>;
   itemKeyExtractor?: (item: TData, index: number) => string;
+  useFlatList?: boolean;
 }
 
-export interface SortableRenderItemProps<TData> {
+export interface SortableRenderItemProps<TData extends SortableData> {
   item: TData;
   index: number;
   id: string;
   positions: SharedValue<{ [id: string]: number }>;
   leftBound: SharedValue<number>;
+  autoScrollDirection: SharedValue<HorizontalScrollDirection>;
   itemsCount: number;
   itemWidth: number;
   gap: number;
   paddingHorizontal: number;
-  containerWidth: number;
 }
 
 export interface SortableContextValue {
-  gesture: any;
+  panGesture: PanGesture;
 }
 
 export interface SortableHandleProps {
-  children: React.ReactNode;
+  children: ReactNode;
   style?: StyleProp<ViewStyle>;
 }
 
-export interface UseHorizontalSortableOptions<T> { // eslint-disable-line
-  id: string;
-  initialIndex: number;
-  positions: SharedValue<{ [id: string]: number }>;
-  leftBound: SharedValue<number>;
-  itemsCount: number;
-  itemWidth: number;
-  containerWidth: number;
-  gap?: number;
-  paddingHorizontal?: number;
-  onMove?: (id: string, from: number, to: number) => void;
-  onDragStart?: (id: string, position: number) => void;
-  onDrop?: (id: string, position: number) => void;
-  onDragging?: (
-    id: string,
-    overItemId: string | null,
-    xPosition: number
-  ) => void;
-  children?: React.ReactNode;
-  handleComponent?: React.ComponentType<any>;
-}
-
-export interface UseHorizontalSortableReturn {
-  animatedStyle: StyleProp<ViewStyle>;
-  gesture: any;
-  isMoving: boolean;
-  hasHandle: boolean;
-}
-
-export interface UseHorizontalSortableListOptions<TData> {
-  data: TData[];
-  itemWidth: number;
-  gap?: number;
-  paddingHorizontal?: number;
-  itemKeyExtractor?: (item: TData, index: number) => string;
-}
-
-export interface UseHorizontalSortableListReturn<TData> {
-  positions: any;
-  scrollX: any;
-  scrollViewRef: any;
-  dropProviderRef: React.RefObject<DropProviderRef>;
-  handleScroll: any;
-  handleScrollEnd: () => void;
-  contentWidth: number;
-  getItemProps: (
-    item: TData,
-    index: number
-  ) => {
-    id: string;
-    positions: any;
-    leftBound: any;
-    itemsCount: number;
-    itemWidth: number;
-    gap: number;
-    paddingHorizontal: number;
-  };
-}
-
-// =================================================================
-// UTILS
-// Helper functions for sortable logic.
-// =================================================================
-
-function clamp(value: number, lowerBound: number, upperBound: number) {
+// ============================================================================
+// 3. UTILITIES
+// (Sourced from components/sortableUtils.ts)
+// ============================================================================
+export function clamp(value: number, lowerBound: number, upperBound: number) {
   "worklet";
   return Math.max(lowerBound, Math.min(value, upperBound));
 }
 
-function objectMove(
+export function objectMove(
   object: { [id: string]: number },
   from: number,
   to: number
 ) {
   "worklet";
   const newObject = Object.assign({}, object);
-  const movedUp = to < from;
-
   for (const id in object) {
-    if (object[id] === from) {
-      newObject[id] = to;
-      continue;
-    }
-
-    const currentPosition = object[id];
-    if (movedUp && currentPosition >= to && currentPosition < from) {
-      newObject[id]++;
-    } else if (!movedUp && currentPosition <= to && currentPosition > from) {
-      newObject[id]--;
-    }
+    if (object[id] === from) newObject[id] = to;
+    if (object[id] === to) newObject[id] = from;
   }
-
   return newObject;
 }
 
-function listToObject<T extends { id: string }>(list: T[]) {
+export function listToObject<T extends { id: string }>(list: T[]) {
   const values = Object.values(list);
   const object: { [id: string]: number } = {};
-
   for (let i = 0; i < values.length; i++) {
     object[values[i].id] = i;
   }
-
   return object;
 }
 
-function getItemXPosition(
+export function getItemXPosition(
   position: number,
   itemWidth: number,
-  gap: number = 0,
-  paddingHorizontal: number = 0
+  gap = 0,
+  paddingHorizontal = 0
 ) {
   "worklet";
   return paddingHorizontal + position * (itemWidth + gap);
 }
 
-function getContentWidth(
+export function getContentWidth(
   itemsCount: number,
   itemWidth: number,
-  gap: number = 0,
-  paddingHorizontal: number = 0
+  gap = 0,
+  paddingHorizontal = 0
 ) {
   "worklet";
   if (itemsCount === 0) return paddingHorizontal * 2;
-
   const totalItemsWidth = itemsCount * itemWidth;
   const totalGaps = Math.max(0, itemsCount - 1) * gap;
   return totalItemsWidth + totalGaps + paddingHorizontal * 2;
 }
 
-function setHorizontalPosition(
+export function setHorizontalPosition(
   positionX: number,
   itemsCount: number,
   positions: SharedValue<{ [id: string]: number }>,
   id: string,
   itemWidth: number,
-  gap: number = 0,
-  paddingHorizontal: number = 0
+  gap = 0,
+  paddingHorizontal = 0
 ) {
   "worklet";
   const adjustedX = positionX - paddingHorizontal;
@@ -348,22 +361,42 @@ function setHorizontalPosition(
   }
 }
 
-const dataHash = (data: any[]): string => {
-  const str = data.reduce((acc, item) => acc + (item.id || ""), "");
+export function setHorizontalAutoScroll(
+  positionX: number,
+  leftBound: number,
+  rightBound: number,
+  scrollThreshold: number,
+  autoScrollDirection: SharedValue<HorizontalScrollDirection>
+) {
+  "worklet";
+  const effectiveThreshold = Math.max(scrollThreshold, 60);
+  const leftEdge = leftBound + effectiveThreshold;
+  const rightEdge = rightBound - effectiveThreshold;
+
+  if (positionX < leftEdge) {
+    autoScrollDirection.value = HorizontalScrollDirection.Left;
+  } else if (positionX > rightEdge) {
+    autoScrollDirection.value = HorizontalScrollDirection.Right;
+  } else {
+    autoScrollDirection.value = HorizontalScrollDirection.None;
+  }
+}
+
+export const dataHash = (data: any[]): string => {
+  const str = data.reduce((acc, item) => acc + item.id, "");
   let hash = 0;
   for (let i = 0, len = str.length; i < len; i++) {
     const chr = str.charCodeAt(i);
     hash = (hash << 5) - hash + chr;
-    hash |= 0; // Convert to 32bit integer
+    hash |= 0;
   }
   return hash.toString();
 };
 
-// =================================================================
-// CONTEXT & PROVIDER
-// Internal component for Sortable, not exported.
-// =================================================================
-
+// ============================================================================
+// 4. CONTEXT
+// (Sourced from context/DropContext.tsx)
+// ============================================================================
 const defaultSlotsContextValue: SlotsContextValue<any> = {
   register: () => {},
   unregister: () => {},
@@ -383,11 +416,11 @@ const defaultSlotsContextValue: SlotsContextValue<any> = {
   onDragEnd: undefined,
 };
 
-const SlotsContext = createContext<SlotsContextValue<any>>(
+export const SlotsContext = createContext<SlotsContextValue<any>>(
   defaultSlotsContextValue
 );
 
-const DropProvider = forwardRef<DropProviderRef, DropProviderProps>(
+export const DropProvider = forwardRef<DropProviderRef, DropProviderProps>(
   (
     {
       children,
@@ -396,9 +429,9 @@ const DropProvider = forwardRef<DropProviderRef, DropProviderProps>(
       onDragging,
       onDragStart,
       onDragEnd,
-    }: DropProviderProps,
-    ref: React.ForwardedRef<DropProviderRef>
-  ): React.ReactElement => {
+    },
+    ref
+  ) => {
     const slotsRef = useRef<Record<number, DropSlot<any>>>({});
     const [activeHoverSlotId, setActiveHoverSlotIdState] = useState<
       number | null
@@ -420,19 +453,14 @@ const DropProvider = forwardRef<DropProviderRef, DropProviderProps>(
     }, []);
 
     useEffect(() => {
-      if (onDroppedItemsUpdate) {
-        onDroppedItemsUpdate(droppedItems);
-      }
+      onDroppedItemsUpdate?.(droppedItems);
     }, [droppedItems, onDroppedItemsUpdate]);
 
     const registerDroppedItem = useCallback(
       (draggableId: string, droppableId: string, itemData: any) => {
         setDroppedItems((prev) => ({
           ...prev,
-          [draggableId]: {
-            droppableId,
-            data: itemData,
-          },
+          [draggableId]: { droppableId, data: itemData },
         }));
       },
       []
@@ -446,15 +474,12 @@ const DropProvider = forwardRef<DropProviderRef, DropProviderProps>(
       });
     }, []);
 
-    const getDroppedItems = useCallback(() => {
-      return droppedItems;
-    }, [droppedItems]);
+    const getDroppedItems = useCallback(() => droppedItems, [droppedItems]);
 
     const internalRequestPositionUpdate = useCallback(() => {
-      const listeners = positionUpdateListenersRef.current;
-      Object.values(listeners).forEach((listener) => {
-        listener();
-      });
+      Object.values(positionUpdateListenersRef.current).forEach((listener) =>
+        listener()
+      );
       onLayoutUpdateComplete?.();
     }, [onLayoutUpdateComplete]);
 
@@ -472,8 +497,7 @@ const DropProvider = forwardRef<DropProviderRef, DropProviderProps>(
           (slot) => slot.id === droppableId
         );
         if (!droppableSlot) return false;
-        const capacity =
-          droppableSlot.capacity !== undefined ? droppableSlot.capacity : 1;
+        const capacity = droppableSlot.capacity ?? 1;
         return droppedCount < capacity;
       },
       [droppedItems]
@@ -481,9 +505,7 @@ const DropProvider = forwardRef<DropProviderRef, DropProviderProps>(
 
     const handleDragStart = useCallback(
       (data: any) => {
-        if (onDragStart) {
-          onDragStart(data);
-        }
+        onDragStart?.(data);
         internalRequestPositionUpdate();
       },
       [onDragStart, internalRequestPositionUpdate]
@@ -497,12 +519,9 @@ const DropProvider = forwardRef<DropProviderRef, DropProviderProps>(
         unregister: (id) => {
           delete slotsRef.current[id];
         },
-        isRegistered: (id) => {
-          return slotsRef.current[id] !== undefined;
-        },
+        isRegistered: (id) => slotsRef.current[id] !== undefined,
         getSlots: () => slotsRef.current,
-        setActiveHoverSlot: (id: number | null) =>
-          setActiveHoverSlotIdState(id),
+        setActiveHoverSlot: (id) => setActiveHoverSlotIdState(id),
         activeHoverSlotId,
         registerPositionUpdateListener,
         unregisterPositionUpdateListener,
@@ -531,7 +550,7 @@ const DropProvider = forwardRef<DropProviderRef, DropProviderProps>(
     );
 
     return (
-      <SlotsContext.Provider value={contextValue as SlotsContextValue<any>}>
+      <SlotsContext.Provider value={contextValue}>
         {children}
       </SlotsContext.Provider>
     );
@@ -539,279 +558,12 @@ const DropProvider = forwardRef<DropProviderRef, DropProviderProps>(
 );
 DropProvider.displayName = "DropProvider";
 
-// =================================================================
-// HOOKS
-// Internal hooks for sortable logic.
-// =================================================================
+// ============================================================================
+// 5. HOOKS
+// ============================================================================
 
-function useHorizontalSortable<T>(
-  options: UseHorizontalSortableOptions<T>
-): UseHorizontalSortableReturn {
-  const {
-    id,
-    initialIndex,
-    positions,
-    leftBound,
-    itemsCount,
-    itemWidth,
-    containerWidth,
-    gap = 0,
-    paddingHorizontal = 0,
-    onMove,
-    onDragStart,
-    onDrop,
-    onDragging,
-    children,
-    handleComponent,
-  } = options;
-
-  if (containerWidth === undefined) {
-    throw new Error(
-      "containerWidth must be provided to useHorizontalSortable hook."
-    );
-  }
-
-  const [isMoving, setIsMoving] = useState(false);
-  const [hasHandle, setHasHandle] = useState(false);
-  const movingSV = useSharedValue(false);
-  const currentOverItemId = useSharedValue<string | null>(null);
-  const onDraggingLastCallTimestamp = useSharedValue(0);
-  const THROTTLE_INTERVAL = 50;
-
-  const positionX = useSharedValue(0);
-  const left = useSharedValue(0);
-  const initialX = useSharedValue(0);
-
-  // Context for gesture handling
-  const initialItemContentX = useSharedValue(0);
-  const initialFingerAbsoluteX = useSharedValue(0);
-  const initialLeftBound = useSharedValue(0);
-
-  useEffect(() => {
-    scheduleOnUI(() => {
-      "worklet";
-      const initialLayoutX = getItemXPosition(
-        initialIndex,
-        itemWidth,
-        gap,
-        paddingHorizontal
-      );
-      initialX.value = initialLayoutX;
-
-      const currentPosition = positions.value[id];
-      const currentTargetX = getItemXPosition(
-        currentPosition,
-        itemWidth,
-        gap,
-        paddingHorizontal
-      );
-
-      left.value = currentTargetX;
-      positionX.value = currentTargetX;
-    });
-  }, []);
-
-  useEffect(() => {
-    if (!children || !handleComponent) {
-      setHasHandle(false);
-      return;
-    }
-    const checkForHandle = (child: React.ReactNode): boolean => {
-      if (React.isValidElement(child)) {
-        if (child.type === handleComponent) {
-          return true;
-        }
-        if (child.props && (child.props as any).children) {
-          if (
-            React.Children.toArray((child.props as any).children).some(
-              checkForHandle
-            )
-          ) {
-            return true;
-          }
-        }
-      }
-      return false;
-    };
-    setHasHandle(React.Children.toArray(children).some(checkForHandle));
-  }, [children, handleComponent]);
-
-  useAnimatedReaction(
-    () => positionX.value,
-    (currentX, previousX) => {
-      if (currentX === null || !movingSV.value) {
-        return;
-      }
-      if (previousX !== null && currentX === previousX) {
-        return;
-      }
-
-      let newOverItemId: string | null = null;
-      const currentPositionIndex = Math.round(
-        (currentX - paddingHorizontal) / (itemWidth + gap)
-      );
-
-      for (const [itemIdIter, itemPosIter] of Object.entries(
-        positions.value
-      )) {
-        if (itemPosIter === currentPositionIndex && itemIdIter !== id) {
-          newOverItemId = itemIdIter;
-          break;
-        }
-      }
-
-      if (currentOverItemId.value !== newOverItemId) {
-        currentOverItemId.value = newOverItemId;
-      }
-      if (onDragging) {
-        const now = Date.now();
-        if (now - onDraggingLastCallTimestamp.value > THROTTLE_INTERVAL) {
-          scheduleOnRN(onDragging, id, newOverItemId, Math.round(currentX));
-          onDraggingLastCallTimestamp.value = now;
-        }
-      }
-      left.value = currentX;
-      setHorizontalPosition(
-        currentX,
-        itemsCount,
-        positions,
-        id,
-        itemWidth,
-        gap,
-        paddingHorizontal
-      );
-    },
-    [
-      movingSV,
-      itemWidth,
-      gap,
-      paddingHorizontal,
-      itemsCount,
-      positions,
-      id,
-      onDragging,
-      leftBound,
-      currentOverItemId,
-      left,
-      onDraggingLastCallTimestamp,
-    ]
-  );
-
-  useAnimatedReaction(
-    () => positions.value[id],
-    (currentPosition, previousPosition) => {
-      if (
-        currentPosition !== null &&
-        previousPosition !== null &&
-        currentPosition !== previousPosition
-      ) {
-        if (!movingSV.value) {
-          const newLeft = getItemXPosition(
-            currentPosition,
-            itemWidth,
-            gap,
-            paddingHorizontal
-          );
-          left.value = withSpring(newLeft);
-          if (onMove) {
-            scheduleOnRN(onMove, id, previousPosition, currentPosition);
-          }
-        }
-      }
-    },
-    [movingSV, itemWidth, gap, paddingHorizontal]
-  );
-
-  // Create the pan gesture using the new Gesture API
-  const panGesture = useMemo(
-    () =>
-      Gesture.Pan()
-        .activateAfterLongPress(hasHandle ? 0 : 200) // Only require long press if no handle
-        .onBegin(() => {
-          "worklet";
-          initialItemContentX.value = getItemXPosition(
-            positions.value[id],
-            itemWidth,
-            gap,
-            paddingHorizontal
-          );
-          initialLeftBound.value = leftBound.value;
-          positionX.value = initialItemContentX.value;
-          movingSV.value = true;
-          scheduleOnRN(setIsMoving, true);
-          if (onDragStart) {
-            scheduleOnRN(onDragStart, id, positions.value[id]);
-          }
-        })
-        .onUpdate((event) => {
-          "worklet";
-          if (initialFingerAbsoluteX.value === 0) {
-            initialFingerAbsoluteX.value = event.absoluteX;
-          }
-          const fingerDxScreen = event.absoluteX - initialFingerAbsoluteX.value;
-          const scrollDeltaSinceStart = leftBound.value - initialLeftBound.value;
-          positionX.value =
-            initialItemContentX.value + fingerDxScreen + scrollDeltaSinceStart;
-        })
-        .onEnd(() => {
-          "worklet";
-          const finishPosition = getItemXPosition(
-            positions.value[id],
-            itemWidth,
-            gap,
-            paddingHorizontal
-          );
-          left.value = withTiming(finishPosition);
-          movingSV.value = false;
-          scheduleOnRN(setIsMoving, false);
-          if (onDrop) {
-            scheduleOnRN(onDrop, id, positions.value[id]);
-          }
-          currentOverItemId.value = null;
-          initialFingerAbsoluteX.value = 0;
-        }),
-    [
-      hasHandle,
-      id,
-      positions,
-      leftBound,
-      itemWidth,
-      gap,
-      paddingHorizontal,
-      onDragStart,
-      onDrop,
-      movingSV,
-      positionX,
-      left,
-      currentOverItemId,
-      initialItemContentX,
-      initialFingerAbsoluteX,
-      initialLeftBound,
-    ]
-  );
-
-  const translateX = useDerivedValue(() => {
-    "worklet";
-    return left.value - initialX.value;
-  });
-
-  const animatedStyle = useAnimatedStyle(() => {
-    "worklet";
-    return {
-      transform: [{ translateX: translateX.value }],
-      width: itemWidth,
-      zIndex: movingSV.value ? 1 : 0,
-    };
-  }, [movingSV, itemWidth]);
-
-  return {
-    animatedStyle,
-    gesture: panGesture,
-    isMoving,
-    hasHandle,
-  };
-}
-
+// --- Hook for the list container ---
+// (Sourced from hooks/useHorizontalSortableList.ts)
 function useHorizontalSortableList<TData extends { id: string }>(
   options: UseHorizontalSortableListOptions<TData>
 ): UseHorizontalSortableListReturn<TData> {
@@ -825,21 +577,25 @@ function useHorizontalSortableList<TData extends { id: string }>(
 
   const positions = useSharedValue(listToObject(data));
   const scrollX = useSharedValue(0);
-  const scrollViewRef = useAnimatedRef<ScrollView>();
+  const autoScroll = useSharedValue(HorizontalScrollDirection.None);
+  const scrollViewRef = useAnimatedRef<any>();
   const dropProviderRef = useRef<DropProviderRef>(null!);
+
+  useAnimatedReaction(
+    () => scrollX.value,
+    (scrolling) => scrollTo(scrollViewRef, scrolling, 0, false)
+  );
 
   const handleScroll = useAnimatedScrollHandler((event) => {
     scrollX.value = event.contentOffset.x;
   });
 
   const handleScrollEnd = useCallback(() => {
-    let localScrollTimeout: NodeJS.Timeout | null = null;
-    if (localScrollTimeout) {
-      clearTimeout(localScrollTimeout);
-    }
-    localScrollTimeout = setTimeout(() => {
-      dropProviderRef.current?.requestPositionUpdate();
-    }, 50);
+    const timeout = setTimeout(
+      () => dropProviderRef.current?.requestPositionUpdate(),
+      50
+    );
+    return () => clearTimeout(timeout);
   }, []);
 
   const contentWidth = getContentWidth(
@@ -850,18 +606,16 @@ function useHorizontalSortableList<TData extends { id: string }>(
   );
 
   const getItemProps = useCallback(
-    (item: TData, index: number) => {
-      const id = itemKeyExtractor(item, index);
-      return {
-        id,
-        positions,
-        leftBound: scrollX,
-        itemsCount: data.length,
-        itemWidth,
-        gap,
-        paddingHorizontal,
-      };
-    },
+    (item: TData, index: number) => ({
+      id: itemKeyExtractor(item, index),
+      positions,
+      leftBound: scrollX,
+      autoScrollDirection: autoScroll,
+      itemsCount: data.length,
+      itemWidth,
+      gap,
+      paddingHorizontal,
+    }),
     [
       data.length,
       itemWidth,
@@ -870,12 +624,14 @@ function useHorizontalSortableList<TData extends { id: string }>(
       itemKeyExtractor,
       positions,
       scrollX,
+      autoScroll,
     ]
   );
 
   return {
     positions,
     scrollX,
+    autoScroll,
     scrollViewRef,
     dropProviderRef,
     handleScroll,
@@ -885,29 +641,190 @@ function useHorizontalSortableList<TData extends { id: string }>(
   };
 }
 
-// =================================================================
-// COMPONENTS
-// =================================================================
+// --- Hook for individual sortable items ---
+// (Sourced from hooks/useHorizontalSortable.ts)
+function useHorizontalSortable(
+  options: UseHorizontalSortableOptions
+): UseHorizontalSortableReturn {
+  const {
+    id,
+    positions,
+    leftBound,
+    autoScrollDirection,
+    itemsCount,
+    itemWidth,
+    gap = 0,
+    paddingHorizontal = 0,
+    containerWidth = 500,
+    onMove,
+    onDragStart,
+    onDrop,
+    onDragging,
+    children,
+    handleComponent,
+  } = options;
 
+  const [isMoving, setIsMoving] = useState(false);
+  const [hasHandle, setHasHandle] = useState(false);
+  const movingSV = useSharedValue(false);
+
+  const initialLeft = getItemXPosition(
+    positions.value[id],
+    itemWidth,
+    gap,
+    paddingHorizontal
+  );
+  const positionX = useSharedValue(initialLeft);
+  const left = useSharedValue(initialLeft);
+  const rightBound = useDerivedValue(() => leftBound.value + containerWidth);
+
+  // For Gesture API
+  const initialX = useSharedValue(0);
+  const initialScroll = useSharedValue(0);
+
+  useEffect(() => {
+    if (!children || !handleComponent) return setHasHandle(false);
+    const checkForHandle = (child: React.ReactNode): boolean => {
+      if (React.isValidElement<{ children?: React.ReactNode }>(child)) {
+        if (child.type === handleComponent) return true;
+        if (child.props.children)
+          return React.Children.toArray(child.props.children).some(
+            checkForHandle
+          );
+      }
+      return false;
+    };
+    setHasHandle(React.Children.toArray(children).some(checkForHandle));
+  }, [children, handleComponent]);
+
+  useAnimatedReaction(
+    () => positionX.value,
+    (currentX, previousX) => {
+      if (!movingSV.value || currentX === null || currentX === previousX) return;
+      left.value = currentX;
+      setHorizontalPosition(
+        currentX,
+        itemsCount,
+        positions,
+        id,
+        itemWidth,
+        gap,
+        paddingHorizontal
+      );
+      setHorizontalAutoScroll(
+        currentX,
+        leftBound.value,
+        rightBound.value,
+        itemWidth,
+        autoScrollDirection
+      );
+      if (onDragging) {
+        scheduleOnRN(onDragging, id, null, Math.round(currentX));
+      }
+    }
+  );
+
+  useAnimatedReaction(
+    () => positions.value[id],
+    (currentPos, previousPos) => {
+      if (
+        !movingSV.value &&
+        currentPos !== null &&
+        previousPos !== null &&
+        currentPos !== previousPos
+      ) {
+        const newLeft = getItemXPosition(
+          currentPos,
+          itemWidth,
+          gap,
+          paddingHorizontal
+        );
+        left.value = withSpring(newLeft);
+        if (onMove) scheduleOnRN(onMove, id, previousPos, currentPos);
+      }
+    }
+  );
+
+  const panGesture = Gesture.Pan()
+    .onStart(() => {
+      "worklet";
+      movingSV.value = true;
+      initialX.value = left.value;
+      initialScroll.value = leftBound.value;
+      scheduleOnRN(setIsMoving, true);
+      if (onDragStart) {
+        scheduleOnRN(onDragStart, id, positions.value[id]);
+      }
+    })
+    .onUpdate((event) => {
+      "worklet";
+      const scrollDelta = leftBound.value - initialScroll.value;
+      positionX.value = initialX.value + event.translationX + scrollDelta;
+    })
+    .onEnd(() => {
+      "worklet";
+      const finalPos = getItemXPosition(
+        positions.value[id],
+        itemWidth,
+        gap,
+        paddingHorizontal
+      );
+      left.value = withTiming(finalPos);
+      autoScrollDirection.value = HorizontalScrollDirection.None;
+      if (onDrop) {
+        scheduleOnRN(onDrop, id, positions.value[id], positions.value);
+      }
+    })
+    .onFinalize(() => {
+      "worklet";
+      movingSV.value = false;
+      scheduleOnRN(setIsMoving, false);
+    });
+
+  const animatedStyle = useAnimatedStyle(() => ({
+    position: "absolute",
+    top: 0,
+    bottom: 0,
+    left: left.value,
+    width: itemWidth,
+    zIndex: movingSV.value ? 100 : 0,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: withSpring(movingSV.value ? 0.2 : 0),
+    shadowRadius: 5,
+    elevation: withSpring(movingSV.value ? 5 : 0),
+    transform: [{ scale: withSpring(movingSV.value ? 1.05 : 1) }],
+  }));
+
+  return { animatedStyle, panGesture, isMoving, hasHandle };
+}
+
+// ============================================================================
+// 6. COMPONENTS
+// ============================================================================
+
+// --- Sortable Item Component ---
+// (Sourced from components/SortableItem.tsx)
 const SortableContext = createContext<SortableContextValue | null>(null);
 
 const SortableHandle = ({ children, style }: SortableHandleProps) => {
   const sortableContext = useContext(SortableContext);
   if (!sortableContext) {
-    console.warn("SortableHandle must be used within a SortableItem component");
+    console.warn("Sortable.Item.Handle must be used within a Sortable.Item");
     return <>{children}</>;
   }
   return (
-    <GestureDetector gesture={sortableContext.gesture}>
+    <GestureDetector gesture={sortableContext.panGesture}>
       <Animated.View style={style}>{children}</Animated.View>
     </GestureDetector>
   );
 };
 
-export function SortableItem<T>({
+function HorizontalSortableItem<T>({
   id,
   positions,
   leftBound,
+  autoScrollDirection,
   itemsCount,
   itemWidth,
   gap = 0,
@@ -920,29 +837,14 @@ export function SortableItem<T>({
   onDragStart,
   onDrop,
   onDragging,
-  index,
-}: SortableItemProps<T> & { index: number }) {
-  if (!itemWidth || !leftBound || containerWidth === undefined) {
-    throw new Error(
-      "itemWidth, leftBound, and containerWidth are required for SortableItem"
-    );
-  }
-
-  const itemLayoutStyles = useMemo(() => {
-    const styles: ViewStyle = {};
-    if (gap > 0 && index < itemsCount - 1) {
-      styles.marginRight = gap;
-    }
-    return styles;
-  }, [gap, index, itemsCount]);
-
-  const horizontalOptions: UseHorizontalSortableOptions<T> = {
+}: SortableItemProps<T>) {
+  const { animatedStyle, panGesture, hasHandle } = useHorizontalSortable({
     id,
-    initialIndex: index,
     positions,
-    leftBound: leftBound!,
+    leftBound,
+    autoScrollDirection,
     itemsCount,
-    itemWidth: itemWidth!,
+    itemWidth,
     gap,
     paddingHorizontal,
     containerWidth,
@@ -952,23 +854,10 @@ export function SortableItem<T>({
     onDragging,
     children,
     handleComponent: SortableHandle,
-  };
+  });
 
-  const {
-    animatedStyle: horizontalAnimatedStyle,
-    gesture: horizontalGesture,
-    hasHandle: horizontalHasHandle,
-  } = useHorizontalSortable<T>(horizontalOptions);
-
-  const combinedAnimatedStyle = [
-    horizontalAnimatedStyle,
-    itemLayoutStyles,
-    customAnimatedStyle,
-  ];
-
-  const contextValue: SortableContextValue = {
-    gesture: horizontalGesture,
-  };
+  const combinedAnimatedStyle = [animatedStyle, customAnimatedStyle];
+  const contextValue: SortableContextValue = { panGesture };
 
   const content = (
     <Animated.View style={combinedAnimatedStyle}>
@@ -978,22 +867,19 @@ export function SortableItem<T>({
     </Animated.View>
   );
 
-  if (horizontalHasHandle) {
-    return content;
-  } else {
-    return (
-      <GestureDetector gesture={horizontalGesture}>
-        {content}
-      </GestureDetector>
-    );
-  }
+  if (hasHandle) return content;
+
+  const itemGesture = panGesture
+    .activateAfterLongPress(200)
+    .shouldCancelWhenOutside(false);
+
+  return <GestureDetector gesture={itemGesture}>{content}</GestureDetector>;
 }
-SortableItem.Handle = SortableHandle;
+HorizontalSortableItem.Handle = SortableHandle;
 
-// =================================================================
-// MAIN COMPONENT & EXPORT
-// =================================================================
-
+// --- Main Sortable Component ---
+// (Sourced and adapted from components/Sortable.tsx)
+const AnimatedFlatList = Animated.createAnimatedComponent(FlatList);
 const AnimatedScrollView = Animated.createAnimatedComponent(ScrollView);
 
 function SortableComponent<TData extends { id: string }>({
@@ -1005,19 +891,12 @@ function SortableComponent<TData extends { id: string }>({
   style,
   contentContainerStyle,
   itemKeyExtractor = (item) => item.id,
+  useFlatList = true,
 }: SortableProps<TData>) {
   if (!itemWidth) {
-    throw new Error("itemWidth is required for Sortable component");
+    throw new Error("itemWidth is required for horizontal Sortable");
   }
-  const [containerWidth, setContainerWidth] = useState(0);
 
-  const horizontalOptions: UseHorizontalSortableListOptions<TData> = {
-    data,
-    itemWidth: itemWidth!,
-    gap,
-    paddingHorizontal,
-    itemKeyExtractor,
-  };
   const {
     scrollViewRef,
     dropProviderRef,
@@ -1025,72 +904,71 @@ function SortableComponent<TData extends { id: string }>({
     handleScrollEnd,
     contentWidth,
     getItemProps,
-  } = useHorizontalSortableList<TData>(horizontalOptions);
+  } = useHorizontalSortableList<TData>({
+    data,
+    itemWidth,
+    gap,
+    paddingHorizontal,
+    itemKeyExtractor,
+  });
 
-  const handleLayout = (event: LayoutChangeEvent) => {
-    const { width } = event.nativeEvent.layout;
-    if (width > 0 && width !== containerWidth) {
-      setContainerWidth(width);
-    }
+  const memoizedRenderItem = useCallback(
+    ({ item, index }: { item: TData; index: number }) => {
+      const itemProps = getItemProps(item, index);
+      const sortableItemProps: SortableRenderItemProps<TData> = {
+        item,
+        index,
+        ...itemProps,
+      };
+      return renderItem(sortableItemProps) as React.ReactElement;
+    },
+    [getItemProps, renderItem]
+  );
+
+  const sharedProps = {
+    horizontal: true,
+    onScroll: handleScroll,
+    scrollEventThrottle: 16,
+    style: [styles.scrollView, style],
+    contentContainerStyle: [{ width: contentWidth }, contentContainerStyle],
+    onScrollEndDrag: handleScrollEnd,
+    onMomentumScrollEnd: handleScrollEnd,
+    simultaneousHandlers: dropProviderRef,
+    showsHorizontalScrollIndicator: false,
   };
 
   return (
     <GestureHandlerRootView style={styles.flex}>
       <DropProvider ref={dropProviderRef}>
-        <AnimatedScrollView
-          ref={scrollViewRef}
-          onLayout={handleLayout}
-          onScroll={handleScroll}
-          scrollEventThrottle={16}
-          horizontal={true}
-          style={[styles.scrollView, style]}
-          contentContainerStyle={[
-            {
-              width: contentWidth,
-              flexDirection: "row",
-              alignItems: "flex-start",
-            },
-            contentContainerStyle,
-          ]}
-          onScrollEndDrag={handleScrollEnd}
-          onMomentumScrollEnd={handleScrollEnd}
-          showsHorizontalScrollIndicator={false}
-        >
-          {containerWidth > 0 &&
-            data.map((item, index) => {
+        {useFlatList ? (
+          <AnimatedFlatList
+            {...sharedProps}
+            ref={scrollViewRef}
+            data={data}
+            keyExtractor={itemKeyExtractor as any}
+            renderItem={memoizedRenderItem as any}
+          />
+        ) : (
+          <AnimatedScrollView {...sharedProps} ref={scrollViewRef}>
+            {data.map((item, index) => {
               const itemProps = getItemProps(item, index);
               const sortableItemProps: SortableRenderItemProps<TData> = {
                 item,
                 index,
-                containerWidth,
                 ...itemProps,
               };
-              return (
-                <React.Fragment key={itemKeyExtractor(item, index)}>
-                  {renderItem(sortableItemProps)}
-                </React.Fragment>
-              );
+              return renderItem(sortableItemProps);
             })}
-        </AnimatedScrollView>
+          </AnimatedScrollView>
+        )}
       </DropProvider>
     </GestureHandlerRootView>
   );
 }
 
-export const Sortable = memo(
-  ({ data, renderItem, ...props }: SortableProps<any>) => {
-    const dataHashKey = dataHash(data);
-    return (
-      <SortableComponent
-        data={data}
-        renderItem={renderItem}
-        {...props}
-        key={dataHashKey}
-      />
-    );
-  }
-);
-
+// ============================================================================
+// 7. STYLES
+// ============================================================================
 const styles = StyleSheet.create({
   flex: {
     flex: 1,
@@ -1098,6 +976,56 @@ const styles = StyleSheet.create({
   scrollView: {
     flex: 1,
     position: "relative",
-    backgroundColor: "white",
   },
+});
+
+// ============================================================================
+// 8. EXPORT
+// ============================================================================
+
+/**
+ * A high-level component for creating horizontal sortable lists with smooth reordering animations.
+ *
+ * @template TData - The type of data items in the list (must extend `{ id: string }`)
+ * @param {SortableProps<TData>} props - Configuration props for the sortable list.
+ *
+ * @example
+ * ```tsx
+ * function HorizontalTagList() {
+ *   const [tags, setTags] = useState(initialTags);
+ *
+ *   const renderTag = ({ item, ...props }) => (
+ *     <Sortable.Item key={item.id} {...props}>
+ *       <View style={[styles.tag, { backgroundColor: item.color }]}>
+ *         <Text style={styles.tagText}>{item.label}</Text>
+ *       </View>
+ *     </Sortable.Item>
+ *   );
+ *
+ *   return (
+ *     <Sortable
+ *       data={tags}
+ *       renderItem={renderTag}
+ *       itemWidth={120}
+ *       gap={12}
+ *       paddingHorizontal={16}
+ *     />
+ *   );
+ * }
+ * ```
+ */
+function typedMemo<T extends SortableData>(
+  component: (props: SortableProps<T>) => JSX.Element
+) {
+  return memo(component) as (props: SortableProps<T>) => JSX.Element;
+}
+
+const FinalSortableComponent = typedMemo(<TData extends SortableData>(
+  { data, ...props }: SortableProps<TData>
+) => (
+  <SortableComponent data={data} {...props} key={dataHash(data)} />
+));
+
+export const Sortable = Object.assign(FinalSortableComponent, {
+  Item: HorizontalSortableItem,
 });

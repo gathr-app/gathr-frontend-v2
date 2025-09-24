@@ -65,14 +65,15 @@ interface FloatingButtonItem {
   iconStr: keyof typeof MaterialIcons.glyphMap | "instagram",
   onPress: () => void,
 }
-interface FloatingButtonSet extends ViewProps {
-  buttons: FloatingButtonItem[]
-}
 export interface FloatingButtonSetRef {
   close: () => void
 }
+interface FloatingButtonSet extends ViewProps {
+  ref: React.RefObject<FloatingButtonSetRef | null>;
+  buttons: FloatingButtonItem[];
+}
 
-const FloatingButtonSet = React.forwardRef<FloatingButtonSetRef, FloatingButtonSet>(({ buttons, ...props }, ref) => {
+const FloatingButtonSet: React.FC<FloatingButtonSet> = ({ buttons, ref, ...props }) => {
   const isExpanded = useSharedValue(false);
 
   useImperativeHandle(ref, () => ({
@@ -114,6 +115,6 @@ const FloatingButtonSet = React.forwardRef<FloatingButtonSetRef, FloatingButtonS
       </AnimatedTouchableOpacity>
     </View>
   );
-});
+};
 
 export default FloatingButtonSet;
