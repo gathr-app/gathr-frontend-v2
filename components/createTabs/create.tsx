@@ -57,7 +57,7 @@ const CreateTab: React.FC<{ igLoginLoading: boolean, setIgLoginLoading: React.Di
       if (["create", "update", "delete"].includes(GlobalData.writePostFlag)) {
         setTimeout(() => {
           EventEmitHandler.emit("firstPostCreate");
-        }, 2000);
+        }, 1000);
         showAlert(`Post successfully ${GlobalData.writePostFlag}d!`);
       }
       GlobalData.writePostFlag = null;

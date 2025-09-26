@@ -75,9 +75,11 @@ const HorizontalImageSelector: React.FC<{
       paddingHorizontal,
       //containerWidth,
       autoScrollDirection,
+      initialIndex,
     } = renderProps;
     return (
       <Sortable.Item
+      initialIndex={initialIndex}
         //index={index}
         data={item}
         id={id}
@@ -635,8 +637,8 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean, setIsPreviewingM
             } else if (segmentedControlIdx === 1 || segmentedControlIdx === 0) {
               GlobalData.writePostFlag = "update";
             }
-            router.dismissAll();
             setNavigationDismissDisabled(false);
+            router.dismissAll();
           }}
         />
       </View>

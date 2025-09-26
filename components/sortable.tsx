@@ -187,6 +187,7 @@ export interface UseHorizontalSortableListReturn<TData extends SortableData> {
 export interface UseHorizontalSortableOptions {
   id: string;
   positions: SharedValue<{ [id: string]: number }>;
+  initialIndex: number;
   leftBound: SharedValue<number>;
   autoScrollDirection: SharedValue<HorizontalScrollDirection>;
   itemsCount: number;
@@ -221,6 +222,7 @@ export interface SortableItemProps<T> {
   id: string;
   data: T;
   positions: SharedValue<{ [id: string]: number }>;
+  initialIndex: number;
   leftBound: SharedValue<number>;
   autoScrollDirection: SharedValue<HorizontalScrollDirection>;
   itemsCount: number;
@@ -262,6 +264,7 @@ export interface SortableRenderItemProps<TData extends SortableData> {
   index: number;
   id: string;
   positions: SharedValue<{ [id: string]: number }>;
+  initialIndex: number;
   leftBound: SharedValue<number>;
   autoScrollDirection: SharedValue<HorizontalScrollDirection>;
   itemsCount: number;
@@ -649,6 +652,7 @@ function useHorizontalSortable(
   const {
     id,
     positions,
+    initialIndex,
     leftBound,
     autoScrollDirection,
     itemsCount,
@@ -669,7 +673,7 @@ function useHorizontalSortable(
   const movingSV = useSharedValue(false);
 
   const initialLeft = getItemXPosition(
-    positions.value[id],
+    initialIndex,
     itemWidth,
     gap,
     paddingHorizontal
@@ -810,8 +814,7 @@ const SortableContext = createContext<SortableContextValue | null>(null);
 const SortableHandle = ({ children, style }: SortableHandleProps) => {
   const sortableContext = useContext(SortableContext);
   if (!sortableContext) {
-    console.warn("Sortable.Item.Handle must be used within a Sortable.Item");
-    return <>{children}</>;
+    return null;
   }
   return (
     <GestureDetector gesture={sortableContext.panGesture}>
@@ -823,6 +826,7 @@ const SortableHandle = ({ children, style }: SortableHandleProps) => {
 function HorizontalSortableItem<T>({
   id,
   positions,
+  initialIndex,
   leftBound,
   autoScrollDirection,
   itemsCount,
@@ -841,6 +845,7 @@ function HorizontalSortableItem<T>({
   const { animatedStyle, panGesture, hasHandle } = useHorizontalSortable({
     id,
     positions,
+    initialIndex,
     leftBound,
     autoScrollDirection,
     itemsCount,
@@ -918,6 +923,7 @@ function SortableComponent<TData extends { id: string }>({
       const sortableItemProps: SortableRenderItemProps<TData> = {
         item,
         index,
+        initialIndex: index,
         ...itemProps,
       };
       return renderItem(sortableItemProps) as React.ReactElement;
@@ -955,6 +961,7 @@ function SortableComponent<TData extends { id: string }>({
               const sortableItemProps: SortableRenderItemProps<TData> = {
                 item,
                 index,
+                initialIndex: index,
                 ...itemProps,
               };
               return renderItem(sortableItemProps);

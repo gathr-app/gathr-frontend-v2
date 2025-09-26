@@ -712,6 +712,7 @@ export class FileUploadManager {
     this.isUploading = false;
     this.indicesLeft = this.newArr();
     this.selectedMedia.length = 0;
+    this._uuidOrder.length = 0;
   };
 
   static terminateAllUploads() {
