@@ -12,7 +12,6 @@ const Home = () => {
   
   const params = useLocalSearchParams();
   const { appStates, user } = useGlobalContext();
-  const isFocused = useIsFocused();
 
   useEffect(() => { // deep link handling
     if (backgroundToActiveOrUnknown(appStates)) {

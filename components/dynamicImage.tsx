@@ -101,20 +101,22 @@ export const FeedImageOrVideo: React.FC<{
   }, [isFocused]);
 
   return (
-    <Animated.View entering={FadeIn.duration(500)} className="bg-appBackground items-center" style={sizeStyle}>
+    <View className="bg-appBackground items-center" style={sizeStyle}>
       {mediaType === "image" ?
         <Image // TODO: SDK 54 update has caused flicker on pull to refresh with disk cache, keep an eye on this if it gets fixed
           contentFit="contain"
           style={{ width: "100%", height: "100%" }}
           source={mediaItem.url}
           transition={200}
-          cachePolicy="memory-disk"
+          //cachePolicy="memory-disk"
         /> :
         <>
           <VideoView
             ref={videoPlayerRef}
             style={sizeStyle}
-            allowsFullscreen
+            fullscreenOptions={{
+              enable: true,
+            }}
             nativeControls={allowVidNativeControls}
             allowsVideoFrameAnalysis={false}
             player={player}
@@ -147,7 +149,7 @@ export const FeedImageOrVideo: React.FC<{
           }
         </>
       }
-    </Animated.View>
+    </View>
   )
 };
 
@@ -202,7 +204,9 @@ export const CreatorPreviewImageOrVideo: React.FC<{
               <VideoView
                 style={vidLoading ? undefined : containerDimensionStyle}
                 ref={videoPlayerRef}
-                allowsFullscreen
+                fullscreenOptions={{
+                  enable: true,
+                }}
                 nativeControls
                 player={player}
               />

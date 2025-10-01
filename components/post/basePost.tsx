@@ -379,10 +379,11 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, pro
               {title: "Not Attending"},
             ]}
             onPress={(e) => {
+              const idx = e.nativeEvent.index;
               requestAllBasePermissions(true).then((granted) => {
                 if (granted) {
                   eventAddHelper(
-                    (["accepted", "tentative", "declined"] as RsvpStatus[])[e.nativeEvent.index]
+                    (["accepted", "tentative", "declined"] as RsvpStatus[])[idx]
                   );
                 }
               });

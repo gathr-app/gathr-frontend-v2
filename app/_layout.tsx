@@ -33,7 +33,6 @@ import { LICENSED_DOMAINS } from "@/utils/constants";
 import { loadAsync } from "expo-font";
 import { TutorialOverlay } from "@/components/tutorialOverlay";
 import colors from "@/colors";
-import { useRoute } from "@react-navigation/native";
 
 const GlobalContext = createContext<GlobalContextProps | undefined>(undefined);
 
@@ -72,7 +71,7 @@ const RootLayout: React.FC = () => {
 
   const router = useRouter();
   const globalSearchParams = useGlobalSearchParams();
-  const pathname = usePathname();
+  // TODO: SDK 54 update has broken search params in layout file with home/index.tsx structure, forced to rename to home/home.tsx. Keep an eye on this
 
   // can be "unknown", "no", or "yes"
   // "unknown" is set initially
