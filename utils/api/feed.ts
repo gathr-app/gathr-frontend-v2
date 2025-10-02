@@ -134,7 +134,7 @@ export class GathrPostLoader {
           dayStart.setHours(0, 0, 0, 0);
           const dayEnd = new Date();
           dayEnd.setHours(23, 59, 59, 999);
-          query = collection.where("startDate", ">=", dayStart).where("endDate", "<=", dayEnd.getTime());
+          query = collection.where("startDate", ">=", dayStart.getTime()).where("endDate", "<=", dayEnd.getTime());
         } else {
           query = collection;
         }
