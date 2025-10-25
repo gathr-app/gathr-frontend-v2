@@ -2,7 +2,7 @@ import HomeView from "@/components/homeView";
 import { goToBasePost } from "@/utils/api/feed";
 import { ProfileCache } from "@/utils/cache";
 import { backgroundToActiveOrUnknown } from "@/utils/helpers";
-import { router, useLocalSearchParams } from "expo-router";
+import { router, useGlobalSearchParams, useLocalSearchParams } from "expo-router";
 import { useEffect } from "react";
 import * as WebBrowser from "expo-web-browser";
 import { useGlobalContext } from "@/app/_layout";
@@ -10,7 +10,7 @@ import { useIsFocused } from "@react-navigation/native";
 
 const Home = () => {
   
-  const params = useLocalSearchParams();
+  const params = useGlobalSearchParams();
   const { appStates, user } = useGlobalContext();
 
   useEffect(() => { // deep link handling

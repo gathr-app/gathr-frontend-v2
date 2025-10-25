@@ -123,7 +123,12 @@ export const FeedImageOrVideo: React.FC<{
             onFullscreenEnter={() => { setAllowVidNativeControls(true); }}
             onFullscreenExit={() => { setAllowVidNativeControls(false); }}
           />
-          <Pressable className="absolute w-full h-full" onPress={() => {
+          <Pressable
+            delayLongPress={200}
+            onLongPress={() => { EventEmitHandler.emit("postLongPress", feedIdx, true); }}
+            onPressOut={() => { EventEmitHandler.emit("postLongPress", feedIdx, false); }}
+            className="absolute w-full h-full"
+            onPress={() => {
             if (player.playing) {
               setAllowVidNativeControls(true); // redundantly set this or we get stuck in fullscreen for some reason in android
               videoPlayerRef.current?.enterFullscreen();

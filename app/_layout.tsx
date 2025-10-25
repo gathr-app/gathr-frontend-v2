@@ -1,3 +1,6 @@
+// @ts-ignore
+globalThis.RNFB_SILENCE_MODULAR_DEPRECATION_WARNINGS = true; // TODO: Migrate to modular firestore API when TS issue resolved - https://github.com/invertase/react-native-firebase/issues/8611
+
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import auth from "@react-native-firebase/auth";
 import messaging, { FirebaseMessagingTypes } from "@react-native-firebase/messaging";

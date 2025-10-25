@@ -37,7 +37,9 @@ const CheckinEvent = () => {
       }
       const isSuccess: boolean = await response.json();
       if (!isSuccess) {
-        handleError("You have already signed in!");
+        setTimeout(() => {
+          handleError("You have already signed in!");
+        }, 1000);
         router.dismiss();
         return;
       }

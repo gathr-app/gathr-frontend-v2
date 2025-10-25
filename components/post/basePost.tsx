@@ -20,7 +20,7 @@ import { tutorialOverlayRef } from "../tutorialOverlay";
 import { BlurView } from "expo-blur";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import colors from "@/colors";
-import Reanimated, { EntryAnimationsValues, EntryExitAnimationFunction, ExitAnimationsValues, FlipInEasyX, FlipOutEasyX, LinearTransition, SlideInUp, SlideOutUp, StretchInY, withTiming } from "react-native-reanimated";
+import Reanimated, { createAnimatedComponent, EntryAnimationsValues, EntryExitAnimationFunction, ExitAnimationsValues, FlipInEasyX, FlipOutEasyX, LinearTransition, SlideInUp, SlideOutUp, StretchInY, useAnimatedStyle, useDerivedValue, useSharedValue, withTiming } from "react-native-reanimated";
 
 const CustomEntering: EntryExitAnimationFunction = (
   values: EntryAnimationsValues
@@ -162,6 +162,10 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, pro
   const [carouselIdx, setCarouselIdx] = useState(0);
   const [rsvpStatusState, setRsvpStatusState] = useState<RsvpStatus>(rsvpStatus);
 
+  const initialBioClipDimensions = { width: 38, height: 38 };
+  const [bioExpanded, setBioExpanded] = useState(false);
+  const [bioClipTargetDimensions, setBioClipTargetDimensions] = useState<{ width: number, height: number }>(initialBioClipDimensions);
+
   const carouselSelectionIndication = useMemo(() => {
     const selection = Array(gathrPostData.mediaUrls.length).fill(false) as boolean[];
     selection[carouselIdx] = true;
@@ -183,6 +187,17 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, pro
       return null;
     })).then((imgSources) => { imgSourcesRef.current = imgSources; });
     const unsub = EventEmitHandler.on("feedItemViewChange", () => { Notifier.clearQueue(true); });
+    return unsub;
+  }, []);
+  useEffect(() => {
+    const unsub = EventEmitHandler.on("postLongPress", (idx_: number, pressed: boolean) => {
+      if (idx_ === idx) {
+        if (pressed) {
+          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Rigid);
+        }
+        setBioExpanded(pressed);
+      }
+    });
     return unsub;
   }, []);
 
@@ -304,26 +319,31 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, pro
           })
         }}
       >
-        <Pressable onPress={() => {
-          if (zoomIdx !== null || imgSourcesRef.current.length === 0) return;
-          if (carouselIdx === undefined) return;
-          if (imgSourcesRef.current[carouselIdx] === null) return;
-          carouselContainerRef.current?.measure((_, __, ___, height, pageX, pageY) => {
-            let imgTopOffset = 0
-            if (imgSourcesRef.current.length > 0) {
-              const [, aspectRatio] = aspectRatioFromMediaItem(gathrPostData.mediaUrls[carouselIdx]);
-              const imgActualHeight = feedMediaWidth * aspectRatio.actual * aspectRatio.scale;
-              imgTopOffset = (height - imgActualHeight) / 2;
-            }
-            setZoomImageData({
-              idx: idx,
-              startX: pageX,
-              startY: pageY + imgTopOffset,
-              size: feedMediaWidth,
-              imageSource: imgSourcesRef.current[carouselIdx],
+        <Pressable
+          delayLongPress={200}
+          onLongPress={() => { EventEmitHandler.emit("postLongPress", idx, true); }}
+          onPressOut={() => { EventEmitHandler.emit("postLongPress", idx, false); }}
+          onPress={() => {
+            if (zoomIdx !== null || imgSourcesRef.current.length === 0) return;
+            if (carouselIdx === undefined) return;
+            if (imgSourcesRef.current[carouselIdx] === null) return;
+            carouselContainerRef.current?.measure((_, __, ___, height, pageX, pageY) => {
+              let imgTopOffset = 0
+              if (imgSourcesRef.current.length > 0) {
+                const [, aspectRatio] = aspectRatioFromMediaItem(gathrPostData.mediaUrls[carouselIdx]);
+                const imgActualHeight = feedMediaWidth * aspectRatio.actual * aspectRatio.scale;
+                imgTopOffset = (height - imgActualHeight) / 2;
+              }
+              setZoomImageData({
+                idx: idx,
+                startX: pageX,
+                startY: pageY + imgTopOffset,
+                size: feedMediaWidth,
+                imageSource: imgSourcesRef.current[carouselIdx],
+              });
             });
-          });
-        }}>
+          }}
+        >
           <View
             className={`${isDescriptionShown ? "rounded-t-md" : "rounded-md"} overflow-hidden`}
             onLayout={() => {}}
@@ -346,25 +366,78 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, pro
             </Carousel>
           </View>
         </Pressable>
-        <TouchableOpacity
-          className="absolute top-0 left-0 flex-row ml-1 mt-1 items-center self-start rounded-full p-1 bg-appBackground2/20"
-          onPress={() => {
-            router.push({
-              pathname: `/${pathname.split("/")[1]}/orgPage`,
-              params: {
-                filterType: "_org",
-                filterKey: gathrPostData.orgId,
-                shortName: profileCache.shortName,
-                description: profileCache.bio,
-                pfpUrl: encodeURI(profileCache.profilePicUrl),
-                memberCount: profileCache.memberCount,
-              }
-            });
+        <Reanimated.View layout={LinearTransition.springify(400)} className={`absolute top-0 left-0 mx-1 mt-1 overflow-hidden rounded-xl`} style={bioExpanded ? bioClipTargetDimensions : initialBioClipDimensions}>
+          <View
+            className="overflow-hidden android:bg-appBackground2/40"
+            style={bioClipTargetDimensions}
+          >
+            <TouchableOpacity
+              onPress={() => {
+                router.push({
+                  pathname: `/${pathname.split("/")[1]}/orgPage`,
+                  params: {
+                    filterType: "_org",
+                    filterKey: gathrPostData.orgId,
+                    shortName: profileCache.shortName,
+                    description: profileCache.bio,
+                    pfpUrl: encodeURI(profileCache.profilePicUrl),
+                    memberCount: profileCache.memberCount,
+                  }
+                });
+              }}
+            >
+              <BlurView
+                intensity={Platform.OS === "android" ? 0 : undefined}
+                className="p-1 w-full"
+              >
+                <View className="items-start justify-start">
+                  <View className="flex-row items-center">
+                    <Image className="rounded-full" style={{ width: 30, height: 30 }} source={{ uri: profileCache.profilePicUrl }} />
+                    <Text className="text-appPrimary font-bold mx-2">{profileCache.fullName}</Text>
+                  </View>
+                  <Text className="text-appPrimary my-2 mx-1">{profileCache.bio}</Text>
+                </View>
+              </BlurView>
+            </TouchableOpacity>
+          </View>
+        </Reanimated.View>
+        <View pointerEvents="none"
+          className="opacity-0 absolute top-0 left-0 mx-1 mt-1 border border-appPrimary/20 rounded-xl overflow-hidden android:bg-appBackground2/40"
+          onLayout={(e) => {
+            const { width, height } = e.nativeEvent.layout;
+            setBioClipTargetDimensions({ width, height });
           }}
         >
-          <Image className="rounded-full" style={{ width: 30, height: 30 }} source={{ uri: profileCache.profilePicUrl }} />
-          {/* <Text className="text-appPrimary font-bold mx-1">{profileCache.shortName}</Text> */}
-        </TouchableOpacity>
+          <TouchableOpacity
+            onPress={() => {
+              router.push({
+                pathname: `/${pathname.split("/")[1]}/orgPage`,
+                params: {
+                  filterType: "_org",
+                  filterKey: gathrPostData.orgId,
+                  shortName: profileCache.shortName,
+                  description: profileCache.bio,
+                  pfpUrl: encodeURI(profileCache.profilePicUrl),
+                  memberCount: profileCache.memberCount,
+                }
+              });
+            }}
+          >
+            <BlurView
+              intensity={Platform.OS === "android" ? 0 : undefined}
+              className="p-1 w-full"
+            >
+              <View className="items-start justify-start">
+                <View className="flex-row items-center">
+                  <Image className="rounded-full" style={{ width: 30, height: 30 }} source={{ uri: profileCache.profilePicUrl }} />
+                  <Text className="text-appPrimary font-bold mx-2">{profileCache.fullName}</Text>
+                </View>
+                <Text className="text-appPrimary my-2 mx-1">{profileCache.bio}</Text>
+              </View>
+            </BlurView>
+          </TouchableOpacity>
+        </View>
+        
         <View className="absolute bottom-0 flex-row justify-between w-full" pointerEvents="box-none">
           <ContextMenu
             disabled={rsvpStatusState === "notInvited" || isExpired.current}
@@ -419,7 +492,7 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, pro
             <TouchableOpacity
               className="p-2"
               onPress={() => { setIsDescriptionShown(!isDescriptionShown); }}>
-              <View className="ml-3 mt-3 rounded-full overflow-hidden border border-appPrimary/40 android:bg-appBackground2/40">
+              <View className="ml-3 mt-3 rounded-full overflow-hidden border border-appPrimary/20 android:bg-appBackground2/40">
                 <BlurView intensity={Platform.OS === "android" ? 0 : undefined} className="p-1">
                   <MaterialIcons
                     color={colors.appPrimary}
