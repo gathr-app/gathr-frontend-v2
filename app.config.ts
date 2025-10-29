@@ -1,6 +1,6 @@
 import { ExpoConfig } from "expo/config";
-import colors from "./colors";
 const IS_DEV = process.env.APP_VARIANT === "dev";
+const colors = require("./colors");
 
 const config: ExpoConfig = {
   owner: "gathr-v2",

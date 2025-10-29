@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "main": "app/index.tsx",
   "scripts": {
-    "eas-build-pre-install": "pod repo update",
+    "eas-build-pre-install": "if [ \"$EAS_BUILD_PLATFORM\" = \"ios\" ]; then pod repo update; fi",
     "start": "expo start",
     "android": "expo run:android",
     "ios": "expo run:ios",
