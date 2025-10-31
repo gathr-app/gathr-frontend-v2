@@ -5,8 +5,9 @@ import { usePathname, useRouter } from "expo-router";
 import { Image, ImageSource } from "expo-image";
 import * as Haptics from "expo-haptics";
 import { AnimationFunction, limitTranslateBySwipeDirection, Notifier } from "react-native-notifier";
+import { Pressable as RNGHPressable } from "react-native-gesture-handler";
 
-import { RsvpStatus, BasePostProps } from "@/utils/interfaces";
+import { RsvpStatus, BasePostProps, ProfileCacheItem } from "@/utils/interfaces";
 import { useGlobalContext } from "@/app/_layout";
 import { FeedImageOrVideo } from "../dynamicImage";
 import Carousel from "../Carousel";
@@ -21,6 +22,8 @@ import { BlurView } from "expo-blur";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import colors from "@/colors";
 import Reanimated, { createAnimatedComponent, EntryAnimationsValues, EntryExitAnimationFunction, ExitAnimationsValues, FlipInEasyX, FlipOutEasyX, LinearTransition, SlideInUp, SlideOutUp, StretchInY, useAnimatedStyle, useDerivedValue, useSharedValue, withTiming } from "react-native-reanimated";
+import { GlobalData } from "@/utils/globalData";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 const CustomEntering: EntryExitAnimationFunction = (
   values: EntryAnimationsValues
@@ -132,16 +135,10 @@ export const rsvpStatusText: Record<RsvpStatus, [string, string, string]> = {
 
 const JoinOrgNotif: React.FC<{ orgName: string }> = ({ orgName }) => {
 
-  useEffect(() => {
-    const unsub = EventEmitHandler.on("joinOrgNotifPressed", () => {
-      setClicked(true);
-    });
-    return unsub;
-  }, []);
   const [clicked, setClicked] = useState(false);
 
   return (
-    <FixedSafeAreaView disableTopSafeArea pointerEvents="none">
+    <FixedSafeAreaView disableTopSafeArea pointerEvents="box-none">
       <Pressable className="bg-appForeground mx-auto mb-14 px-4 py-2 rounded-full flex flex-row items-center justify-center">
         <MaterialIcons
           name={clicked ? "check-circle" : "add-circle"}
@@ -152,7 +149,22 @@ const JoinOrgNotif: React.FC<{ orgName: string }> = ({ orgName }) => {
       </Pressable>
     </FixedSafeAreaView>
   )
-}
+};
+
+const CollapsibleBioContent = React.memo(({ profileCache }: { profileCache: ProfileCacheItem }) => (
+  <BlurView
+    intensity={Platform.OS === "android" ? 0 : undefined}
+    className="p-1 w-full"
+  >
+    <View className="items-start justify-start">
+      <View className="flex-row items-center">
+        <Image className="rounded-full" style={{ width: 30, height: 30 }} source={{ uri: profileCache.profilePicUrl }} />
+        <Text className="text-appPrimary font-bold mx-2">{profileCache.fullName}</Text>
+      </View>
+      <Text className="text-appPrimary my-2 mx-1">{profileCache.bio}</Text>
+    </View>
+  </BlurView>
+));
 
 const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, profileCache, gathrPostData, rsvpStatus }) => {
 
@@ -178,6 +190,9 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, pro
   const router = useRouter();
   const isExpired = useRef(new Date().getTime() > gathrPostData.endDate);
   const pathname = usePathname();
+
+  const insets = useSafeAreaInsets();
+  const joinOrgNotifMargin = insets.bottom + (Platform.OS === "android" ? 75 : 85);
   
   useEffect(() => {
     Promise.all(gathrPostData.mediaUrls.map(async (item) => {
@@ -186,8 +201,6 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, pro
       }
       return null;
     })).then((imgSources) => { imgSourcesRef.current = imgSources; });
-    const unsub = EventEmitHandler.on("feedItemViewChange", () => { Notifier.clearQueue(true); });
-    return unsub;
   }, []);
   useEffect(() => {
     const unsub = EventEmitHandler.on("postLongPress", (idx_: number, pressed: boolean) => {
@@ -232,38 +245,7 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, pro
     }
     if (newRsvpStatus === "accepted" && oldRsvpStatus === "notInvited" && !profileCache.isMember) {
       setTimeout(() => {
-        Notifier.showNotification({
-          position: "bottom",
-          id: profileCache.fullName,
-          duplicateBehavior: "ignore",
-          animationFunction: slideWithOpacity,
-          Component: () => <JoinOrgNotif orgName={profileCache.fullName} />,
-          hideOnPress: false,
-          onPress: async () => {
-            const granted = await requestAllBasePermissions(true);
-            if (!granted) return;
-            EventEmitHandler.emit("joinOrgNotifPressed");
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
-            ProfileCache.cache[gathrPostData.orgId].isMember = true;
-            ProfileCache.cache[gathrPostData.orgId].memberCount += 1;
-            setUser((user) => ({ ...user, following: [...user.following, gathrPostData.orgId] }) );
-            setTimeout(() => {
-              Notifier.clearQueue(true);
-            }, 1000);
-            joinLeaveOrg(true, gathrPostData.orgId).then((isSuccess) => {
-              if (!isSuccess) {
-                ProfileCache.cache[gathrPostData.orgId].isMember = false;
-                ProfileCache.cache[gathrPostData.orgId].memberCount -= 1;
-                setUser((user) => ({
-                  ...user,
-                  following: user.following.filter((orgId) => orgId !== gathrPostData.orgId),
-                }));
-                handleError(`Failed to join ${profileCache.fullName}`);
-              }
-            });
-          },
-          duration: 5000
-        });
+        EventEmitHandler.emit("promptJoinOrgToast", gathrPostData.orgId, profileCache.shortName);
       }, 500);
     }
     const isSuccess = await addEvent(gathrPostData.docId, newRsvpStatus);
@@ -285,11 +267,11 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, pro
         onLayout={async (e) => {
           if (idx !== 0) return;
           const target = e.currentTarget;
-          const shownTutorial = await AsyncStorage.getItem("tut_firstFeedLoad");
+          const shownTutorial = await AsyncStorage.getItem("tut_firstFeedLoadv2");
           if (shownTutorial === "1") return;
-          AsyncStorage.setItem("tut_firstFeedLoad", "1");
+          AsyncStorage.setItem("tut_firstFeedLoadv2", "1");
           await new Promise((res) => { setTimeout(res, 500); });
-          target.measure((_, __, ___, h, px, py) => {
+          target.measure((_, __, w, h, px, py) => {
             tutorialOverlayRef.current?.show([
               {
                 ovalX: px,
@@ -300,11 +282,19 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, pro
                 textY: py + h - 170,
               },
               {
+                ovalX: px + 30,
+                ovalY: py + 30,
+                ovalWidth: w - 60,
+                ovalHeight: h - 60,
+                text: "Who's holding this event? Long-press the event flyer.",
+                textY: py + h + 20,
+              },
+              {
                 ovalX: px + 10,
                 ovalY: py + 10,
                 ovalWidth: 20,
                 ovalHeight: 20,
-                text: "Learn more about an organization and follow them to stay updated",
+                text: "Visit the organization's page and follow them to stay updated",
                 textY: py + 70,
               },
               {
@@ -373,31 +363,18 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, pro
           >
             <TouchableOpacity
               onPress={() => {
-                router.push({
-                  pathname: `/${pathname.split("/")[1]}/orgPage`,
-                  params: {
-                    filterType: "_org",
-                    filterKey: gathrPostData.orgId,
-                    shortName: profileCache.shortName,
-                    description: profileCache.bio,
-                    pfpUrl: encodeURI(profileCache.profilePicUrl),
-                    memberCount: profileCache.memberCount,
-                  }
-                });
+                GlobalData.orgProps = {
+                  filterType: "_org",
+                  filterKey: gathrPostData.orgId,
+                  shortName: profileCache.shortName,
+                  description: profileCache.bio,
+                  pfpUrl: profileCache.profilePicUrl,
+                  memberCount: profileCache.memberCount,
+                };
+                router.push(`/${pathname.split("/")[1]}/orgPage`);
               }}
             >
-              <BlurView
-                intensity={Platform.OS === "android" ? 0 : undefined}
-                className="p-1 w-full"
-              >
-                <View className="items-start justify-start">
-                  <View className="flex-row items-center">
-                    <Image className="rounded-full" style={{ width: 30, height: 30 }} source={{ uri: profileCache.profilePicUrl }} />
-                    <Text className="text-appPrimary font-bold mx-2">{profileCache.fullName}</Text>
-                  </View>
-                  <Text className="text-appPrimary my-2 mx-1">{profileCache.bio}</Text>
-                </View>
-              </BlurView>
+              <CollapsibleBioContent profileCache={profileCache} />
             </TouchableOpacity>
           </View>
         </Reanimated.View>
@@ -408,36 +385,8 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, pro
             setBioClipTargetDimensions({ width, height });
           }}
         >
-          <TouchableOpacity
-            onPress={() => {
-              router.push({
-                pathname: `/${pathname.split("/")[1]}/orgPage`,
-                params: {
-                  filterType: "_org",
-                  filterKey: gathrPostData.orgId,
-                  shortName: profileCache.shortName,
-                  description: profileCache.bio,
-                  pfpUrl: encodeURI(profileCache.profilePicUrl),
-                  memberCount: profileCache.memberCount,
-                }
-              });
-            }}
-          >
-            <BlurView
-              intensity={Platform.OS === "android" ? 0 : undefined}
-              className="p-1 w-full"
-            >
-              <View className="items-start justify-start">
-                <View className="flex-row items-center">
-                  <Image className="rounded-full" style={{ width: 30, height: 30 }} source={{ uri: profileCache.profilePicUrl }} />
-                  <Text className="text-appPrimary font-bold mx-2">{profileCache.fullName}</Text>
-                </View>
-                <Text className="text-appPrimary my-2 mx-1">{profileCache.bio}</Text>
-              </View>
-            </BlurView>
-          </TouchableOpacity>
+          <CollapsibleBioContent profileCache={profileCache} />
         </View>
-        
         <View className="absolute bottom-0 flex-row justify-between w-full" pointerEvents="box-none">
           <ContextMenu
             disabled={rsvpStatusState === "notInvited" || isExpired.current}
@@ -544,16 +493,14 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, pro
                   key={idx_}
                   className="rounded-full bg-appForeground/70 p-1 m-[2]"
                   onPress={() => {
-                    router.push({
-                      pathname: `/${pathname.split("/")[1]}/orgPage`,
-                      params: {
-                        filterType: "_interest",
-                        filterKey: gathrPostData.tags[idx_],
-                        shortName: profileCache.shortName,
-                        description: profileCache.bio,
-                        pfpUrl: encodeURI(profileCache.profilePicUrl),
-                      }
-                    });
+                    GlobalData.orgProps = {
+                      filterType: "_interest",
+                      filterKey: gathrPostData.tags[idx_],
+                      shortName: profileCache.shortName,
+                      description: profileCache.bio,
+                      pfpUrl: profileCache.profilePicUrl,
+                    }
+                    router.push(`/${pathname.split("/")[1]}/orgPage`);
                   }}
                 >
                   <Text className="text-appPrimary font-light text-xs">{tag}</Text>

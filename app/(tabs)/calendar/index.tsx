@@ -16,7 +16,7 @@ import { Spinner } from "@/components/progress";
 import { UpcomingEventPostLoader } from "@/utils/api/feed";
 import { addEvent } from "@/utils/api/user";
 import { RsvpCache } from "@/utils/cache";
-import { backgroundToActiveOrUnknown, createEventFromGathrPostData, findEventInCalendar, formatDateRangeLocal, showTutorialMessage } from "@/utils/helpers";
+import { createEventFromGathrPostData, findEventInCalendar, formatDateRangeLocal, showTutorialMessage } from "@/utils/helpers";
 import { RsvpStatus, BasePostExternalProps } from "@/utils/interfaces";
 import { GlobalData } from "@/utils/globalData";
 import { tutorialOverlayRef } from "@/components/tutorialOverlay";
@@ -133,18 +133,16 @@ const Calendar = () => {
                 />
                 <View className="flex-1">
                   <TouchableOpacity onPress={() => {
-                    router.push({
-                      pathname: "/calendar/orgPage",
-                      params: {
-                        filterType: "_org",
-                        filterKey: item.gathrPostData.orgId,
-                        shortName: item.profileCache.shortName,
-                        description: item.profileCache.bio,
-                        pfpUrl: encodeURI(item.profileCache.profilePicUrl),
-                        memberCount: item.profileCache.memberCount,
-                        injectedPost: encodeURIComponent(JSON.stringify(item)),
-                      }
-                    });
+                    GlobalData.orgProps = {
+                      filterType: "_org",
+                      filterKey: item.gathrPostData.orgId,
+                      shortName: item.profileCache.shortName,
+                      description: item.profileCache.bio,
+                      pfpUrl: item.profileCache.profilePicUrl,
+                      memberCount: item.profileCache.memberCount,
+                      injectedPost: item,
+                    }
+                    router.push("/calendar/orgPage");
                   }}>
                     <View className="flex-row items-center">
                       <View className="mr-auto flex-1">

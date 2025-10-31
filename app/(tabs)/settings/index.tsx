@@ -13,7 +13,7 @@ import { FixedSafeAreaView } from "@/components/fixedSafeAreaView";
 import { MetadataHandler } from "@/utils/api/metadata";
 import { updateOrg } from "@/utils/api/org";
 import { deleteUser } from "@/utils/api/user";
-import { backgroundToActiveOrUnknown, getUniversityDomain } from "@/utils/helpers";
+import { getUniversityDomain } from "@/utils/helpers";
 import { useGlobalContext } from "@/app/_layout";
 import { LICENSED_DOMAINS } from "@/utils/constants";
 import colors from "@/colors";
@@ -110,7 +110,7 @@ const SettingsDropDownItem: React.FC<{ prefKey: string; options: [string, string
 
 const Settings = () => {
   const router = useRouter();
-  const { user, isCreateOptionShown, setIsCreateOptionShown, appStates, setNavigationDismissDisabled } = useGlobalContext();
+  const { user, isCreateOptionShown, setIsCreateOptionShown, setNavigationDismissDisabled } = useGlobalContext();
   const givenName = useMemo(() => user.name.split(",")[1]?.trim() ?? user.name, []);
   const params = useLocalSearchParams();
 

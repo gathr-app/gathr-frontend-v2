@@ -1,5 +1,5 @@
 import { Gesture } from "react-native-gesture-handler";
-import { IgGathrPostData, GathrPostData, RsvpItem } from "./interfaces";
+import { IgGathrPostData, GathrPostData, RsvpItem, OrgProps } from "./interfaces";
 
 export class GlobalData { // placed in separate file to avoid cyclic imports
   static notifPressCode: string | null = null;
@@ -11,4 +11,6 @@ export class GlobalData { // placed in separate file to avoid cyclic imports
     rsvpItem: RsvpItem;
   } | null = null;
   static nativeScrollGesture = Gesture.Native();
+  static orgProps: OrgProps | null = null;
+  static deepLinkData: Record<string, unknown> | null = null;
 };

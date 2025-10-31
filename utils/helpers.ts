@@ -1,7 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import messaging, { FirebaseMessagingTypes } from "@react-native-firebase/messaging";
 import { createEventAsync, EntityTypes, Event, getCalendarsAsync, getDefaultCalendarAsync, getEventsAsync, requestCalendarPermissionsAsync, PermissionStatus, Alarm, Calendar, getCalendarPermissionsAsync, deleteEventAsync } from "expo-calendar";
-import { Alert, AppStateStatus, Linking, PermissionsAndroid, Platform } from "react-native";
+import { Alert, Linking, PermissionsAndroid, Platform } from "react-native";
 import { Notifier, NotifierComponents } from "react-native-notifier";
 import * as Haptics from "expo-haptics";
 import { requestReview } from "expo-store-review";
@@ -10,6 +10,7 @@ import { GathrPostData, MediaUrlItem, RsvpItem, RsvpStatus } from "./interfaces"
 import { GlobalData } from "@/utils/globalData";
 import { appConstants, PROJECT_DETAILS } from "@/utils/constants";
 import colors from "@/colors";
+import { StackAnimationTypes } from "react-native-screens";
 
 export const getCategoryImage = (fileName: string) => `https://firebasestorage.googleapis.com/v0/b/${PROJECT_DETAILS.storageBucket}/o/categories%2F${fileName}.jpg?alt=media`;
 export const getOnboardingImage = (id: number) => `https://firebasestorage.googleapis.com/v0/b/${PROJECT_DETAILS.storageBucket}/o/onboarding%2F${id}.png?alt=media`;
@@ -143,16 +144,6 @@ export const formatTimeLocal = (date: Date | number) => {
     hour12: true
   }).format(date);
 };
-
-export const backgroundToActiveOrUnknown = (appStates: { last: AppStateStatus, current: AppStateStatus }): boolean => (
-  // on prod builds, the app state on app start is updated to active so this check is sufficient
-  // to see if the app is opened from background or inactive state as the "last" will be either
-  // background, inactive, or unknown
-  (appStates.last !== "active" && appStates.current === "active") ||
-  // whereas on dev builds the initial app state is not updated, so we have to account for the
-  // case where both are unknown
-  (appStates.last === "unknown" && appStates.current === "unknown")
-);
 
 export const rsvpStatusFromRsvpItem = (email: string, rsvpItem: RsvpItem): RsvpStatus => (
   rsvpItem.accepted.includes(email) ? "accepted" :
@@ -388,3 +379,8 @@ export const aspectRatioFromMediaItem = (mediaItem: MediaUrlItem) => {
 };
 
 export const EventEmitHandler = createNanoEvents();
+
+export const withNavigationAnimation = (func: () => any, anim: StackAnimationTypes = "fade") => {
+  EventEmitHandler.emit("configureNavigationAnimation", anim);
+  func();
+};

@@ -120,6 +120,8 @@ const config: ExpoConfig = {
     "expo-font",
     "expo-video",
     "expo-audio",
+    "expo-asset",
+    "expo-web-browser",
     [
       "expo-calendar",
       {

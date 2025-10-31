@@ -23,6 +23,7 @@ import { GlobalData } from "@/utils/globalData";
 import { GestureDetector } from "react-native-gesture-handler";
 import colors from "@/colors";
 import Reanimated, { LinearTransition } from "react-native-reanimated";
+import { JoinOrgNotification, JoinOrgNotificationRef } from "./joinOrgToast";
 
 // TAGS = INTERESTS (we're too far into development to rename everything)
 // options for the filter dropdown
@@ -46,7 +47,7 @@ const HomeView: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHo
   const [postPropsList, setPostPropsList] = useState<BasePostExternalProps[]>([]); // the posts in the post loader need to be assigned a state
   const [isOrgDescriptionHidden, setIsOrgDescriptionHidden] = useState(false); // when scroll down on filter _org, hide org description
   const [orgDescriptionHeight, setOrgDescriptionHeight] = useState(0); // need to measure the view that contains the org description dynamically, so we know how far to move to hide it
-  const [memberCountState, setMemberCountState] = useState<number | undefined>(orgProps.memberCount === undefined ? undefined : Number(orgProps.memberCount));
+  const [memberCountState, setMemberCountState] = useState<number | undefined>(orgProps.memberCount === undefined ? undefined : orgProps.memberCount);
 
   const { height } = useWindowDimensions();
   const { user, setUser } = useGlobalContext();
@@ -58,6 +59,7 @@ const HomeView: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHo
   const widthAnim = useRef(new Animated.Value(0)).current;
   const heightAnim = useRef(new Animated.Value(0)).current;
   const flatListRef = useRef<Reanimated.FlatList<BasePostExternalProps>>(null);
+  const joinOrgToastRef = useRef<JoinOrgNotificationRef>(null);
   const router = useRouter();
   const isFocused = useIsFocused();
   // We instantiate a post loader for every feed on the stack (for example, we navigate from home to org page, now there are 2 post loaders)
@@ -69,7 +71,7 @@ const HomeView: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHo
 
   const loadPosts = async (resetError = true) => { // load posts and then set state to the loaded posts
     if (orgProps.injectedPost) { // single post view
-      setPostPropsList([JSON.parse(orgProps.injectedPost)]);
+      setPostPropsList([orgProps.injectedPost]);
       return;
     }
     if (postLoader.current.isLoading || postLoader.current.noMoreLeft) return;
@@ -219,7 +221,7 @@ const HomeView: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHo
   }, [isFocused]);
 
   useEffect(() => { // clicking home button should reset feed filter
-    const unsub = EventEmitHandler.on("homeTabPressed", () => {
+    const unsub1 = EventEmitHandler.on("homeTabPressed", () => {
       if (filterTypeState === "All") {
         flatListRef.current?.scrollToOffset({ offset: 0, animated: true });
         return;
@@ -229,7 +231,13 @@ const HomeView: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHo
       postLoader.current.reset({ filterType: "All", filterKey: "" });
       loadPosts();
     });
-    return unsub;
+    const unsub2 = EventEmitHandler.on("promptJoinOrgToast", (orgId: string, shortName: string) => {
+      joinOrgToastRef.current?.show(orgId, shortName)
+    })
+    return () => {
+      unsub1();
+      unsub2();
+    };
   }, [filterTypeState]);
 
   const flatListRenderItem = useCallback(({ item, index }: { item: BasePostExternalProps, index: number }) => (
@@ -431,6 +439,7 @@ const HomeView: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHo
               if (feedIndicesInView.length === 0) return;
               const minVidIndex = Math.min(...feedIndicesInView);
               EventEmitHandler.emit("feedItemViewChange", minVidIndex);
+              joinOrgToastRef.current?.hide()
             }}
             viewabilityConfig={{
               itemVisiblePercentThreshold: 100
@@ -451,7 +460,9 @@ const HomeView: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHo
             className="absolute w-full left-0 bg-appBackground2"
             style={{ top: orgDescriptionTopAnim }}
           >
-            <Text className="text-appPrimary font-light mx-4 mb-1">{orgProps.description}</Text>
+            {orgProps.description &&
+              <Text className="text-appPrimary font-light mx-4 mb-1">{orgProps.description}</Text>
+            }
             <Text className="font-bold text-appSecondary mx-4 mb-3" onPress={() => {
               ProfileCache.getProfileById(filterKey).then((cacheItem) => {
                 if (cacheItem === null) return;
@@ -503,6 +514,7 @@ const HomeView: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHo
           </Pressable>
         </>
       )}
+      <JoinOrgNotification ref={joinOrgToastRef} />
     </>
   );
 };

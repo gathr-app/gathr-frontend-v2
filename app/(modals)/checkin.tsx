@@ -39,7 +39,7 @@ const CheckinEvent = () => {
       if (!isSuccess) {
         setTimeout(() => {
           handleError("You have already signed in!");
-        }, 1000);
+        }, 500);
         router.dismiss();
         return;
       }

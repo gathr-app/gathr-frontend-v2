@@ -11,6 +11,7 @@ import { getCategoryImage } from "@/utils/helpers";
 import { SearchManager } from "@/utils/api/search";
 import { ProfileCacheItem } from "@/utils/interfaces";
 import colors from "@/colors";
+import { GlobalData } from "@/utils/globalData";
 
 // blank search query, or no results
 const EmptySearch: React.FC<{ text1: string, text2: string }> = ({ text1, text2 }) => (
@@ -110,17 +111,15 @@ const SearchFocused: React.FC<{ isFocused: boolean, setIsFocused: React.Dispatch
         className="mx-2"
         onPress={() => {
           Keyboard.dismiss();
-          router.push({
-            pathname: "/search/orgPage",
-            params: {
-              filterType: "_org",
-              filterKey: item.orgId,
-              shortName: item.profileCache.shortName,
-              description: item.profileCache.bio,
-              pfpUrl: encodeURI(item.profileCache.profilePicUrl),
-              memberCount: item.profileCache.memberCount,
-            }
-          });
+          GlobalData.orgProps = {
+            filterType: "_org",
+            filterKey: item.orgId,
+            shortName: item.profileCache.shortName,
+            description: item.profileCache.bio,
+            pfpUrl: encodeURI(item.profileCache.profilePicUrl),
+            memberCount: item.profileCache.memberCount,
+          };
+          router.push("/search/orgPage");
         }}
       >
         <View className="flex-row items-center my-3 mx-2">

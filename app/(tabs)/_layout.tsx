@@ -1,5 +1,5 @@
 import React, { useEffect } from "react";
-import { Tabs, useGlobalSearchParams, useLocalSearchParams, usePathname, useRouter } from "expo-router";
+import { Tabs, useLocalSearchParams, usePathname, useRouter } from "expo-router";
 import * as Haptics from "expo-haptics";
 import { Platform } from "react-native";
 

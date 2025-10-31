@@ -12,7 +12,7 @@ import auth from "@react-native-firebase/auth";
 import CreatorPostPreview from "@/components/creatorPost";
 import { Spinner } from "@/components/progress";
 import { IgPostLoader } from "@/utils/api/instagram";
-import { backgroundToActiveOrUnknown, EventEmitHandler, showAlert, showTutorialMessage } from "@/utils/helpers";
+import { EventEmitHandler, showAlert, showTutorialMessage } from "@/utils/helpers";
 import { IgGathrPostData } from "@/utils/interfaces";
 import { CreatedPostLoader } from "@/utils/api/org";
 import FloatingButtonSet, { FloatingButtonSetRef } from "@/components/floatingActionButtons";
@@ -26,7 +26,7 @@ const CreateTab: React.FC<{ igLoginLoading: boolean, setIgLoginLoading: React.Di
   const imgSize = useMemo(() => Math.floor((width - 35) / 3), [width]); // the 3 images' width together plus 35 padding add up to screen width
   const isFocused = useIsFocused();
   const router = useRouter();
-  const { user, setUser, appStates } = useGlobalContext();
+  const { user, setUser } = useGlobalContext();
 
   const [postData, setPostData] = useState<IgGathrPostData[]>([]);
   const [isFetchLoading, setIsFetchLoading] = useState(true); // on load more button pressed
@@ -51,7 +51,6 @@ const CreateTab: React.FC<{ igLoginLoading: boolean, setIgLoginLoading: React.Di
   useEffect(() => { // on view focus 1 of 3 things may happen
     if (user.orgId === null) return;
     if (!isFocused) return;
-    if (!backgroundToActiveOrUnknown(appStates)) return; // focus state does not fire when already on this view which breaks push notif flow, so use app state
     if (GlobalData.writePostFlag) { // on create post view dismiss
       setPostData(CreatedPostLoader.postData);
       if (["create", "update", "delete"].includes(GlobalData.writePostFlag)) {
@@ -73,7 +72,7 @@ const CreateTab: React.FC<{ igLoginLoading: boolean, setIgLoginLoading: React.Di
       GlobalData.writePostFlag = null;
       GlobalData.notifPressCode = null;
     }
-  }, [isFocused, appStates]);
+  }, [isFocused]);
 
   if (igLoginLoading) {
     return <Spinner className="mx-auto mt-6" />

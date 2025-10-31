@@ -8,6 +8,7 @@ import { getCategoryImage } from "@/utils/helpers";
 import { ProfileCacheItem } from "@/utils/interfaces";
 import { SearchManager } from "@/utils/api/search";
 import colors from "@/colors";
+import { GlobalData } from "@/utils/globalData";
 
 
 const Category = () => {
@@ -49,17 +50,15 @@ const Category = () => {
         keyExtractor={(_, index) => index.toString()}
         renderItem={({ item }) => (
           <TouchableOpacity className="flex-1 items-center justify-center px-4 py-2 max-w-[33.333333%] mb-auto" onPress={() => {
-            router.push({
-              pathname: "search/orgPage",
-              params: {
-                filterType: "_org",
-                filterKey: item.orgId,
-                shortName: item.profileCache.shortName,
-                description: item.profileCache.bio,
-                pfpUrl: encodeURI(item.profileCache.profilePicUrl),
-                memberCount: item.profileCache.memberCount,
-              }
-            });
+            GlobalData.orgProps = {
+              filterType: "_org",
+              filterKey: item.orgId,
+              shortName: item.profileCache.shortName,
+              description: item.profileCache.bio,
+              pfpUrl: item.profileCache.profilePicUrl,
+              memberCount: item.profileCache.memberCount,
+            };
+            router.push("search/orgPage");
           }}>
             <Image
               source={{ uri: item.profileCache.profilePicUrl }}

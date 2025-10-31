@@ -1,7 +1,8 @@
 import { FirebaseFirestoreTypes } from "@react-native-firebase/firestore";
 import { FirebaseStorageTypes } from "@react-native-firebase/storage";
 import { ImageSource } from "expo-image";
-import { AppStateStatus, TouchableOpacityProps, ViewProps } from "react-native";
+import { TouchableOpacityProps, ViewProps } from "react-native";
+import { StackAnimationTypes } from "react-native-screens";
 
 export type IsLoggedIn = "yes" | "no" | "unknown";
 export type FeedFilterChoice = "Your Interests" | "Your Orgs" | "Events Today" | "All" | "_org" | "_interest";
@@ -42,10 +43,7 @@ export interface GlobalContextProps {
   setNavigationDismissDisabled: React.Dispatch<React.SetStateAction<boolean>>;
   isCreateOptionShown: boolean;
   setIsCreateOptionShown: React.Dispatch<React.SetStateAction<boolean>>;
-  appStates: {
-    last: AppStateStatus;
-    current: AppStateStatus;
-  };
+  navigationAnimation: StackAnimationTypes;
 }
 
 export interface InstagramOAuthResponse {
@@ -137,13 +135,13 @@ export interface ZoomImageProps {
 
 export interface OrgProps {
   shortName?: string;
-  description?: string;
-  memberCount?: string;
+  description?: string | null;
+  memberCount?: number;
   pfpUrl?: string | null;
   filterType?: FeedFilterChoice;
   filterKey?: string;
   isHomePage?: boolean;
-  injectedPost?: string;
+  injectedPost?: BasePostExternalProps;
 }
 
 export interface ProfileCacheItem {

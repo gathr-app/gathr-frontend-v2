@@ -4,6 +4,7 @@ import { rsvpStatusFromRsvpItem, formatMonthYearLocal, getUniversityDomain, hand
 import { RsvpItem, RsvpStatus, BasePostExternalProps, FeedFilter, FeedFilterChoice, GathrPostData, MediaUrlItem } from "../interfaces";
 import { getFunctions, httpsCallable } from "@react-native-firebase/functions";
 import { router } from "expo-router";
+import { GlobalData } from "../globalData";
 
 export const getOneBasePost = async (docId: string, email: string): Promise<BasePostExternalProps | null> => {
   try {
@@ -32,18 +33,16 @@ export const goToBasePost = (docId: string, email: string, baseRoute: string = "
   getOneBasePost(docId, email).then((injectedPost) => {
     if (injectedPost === null) return;
     router.replace(baseRoute);
-    router.push({
-      pathname: `/${baseRoute}/orgPage`,
-      params: {
-        filterType: "_org",
-        filterKey: injectedPost.gathrPostData.orgId,
-        shortName: injectedPost.profileCache.shortName,
-        description: injectedPost.profileCache.bio,
-        pfpUrl: encodeURI(injectedPost.profileCache.profilePicUrl),
-        memberCount: injectedPost.profileCache.memberCount,
-        injectedPost: encodeURIComponent(JSON.stringify(injectedPost))
-      }
-    });
+    GlobalData.orgProps = {
+      filterType: "_org",
+      filterKey: injectedPost.gathrPostData.orgId,
+      shortName: injectedPost.profileCache.shortName,
+      description: injectedPost.profileCache.bio,
+      pfpUrl: injectedPost.profileCache.profilePicUrl,
+      memberCount: injectedPost.profileCache.memberCount,
+      injectedPost: injectedPost,
+    };
+    router.push(`/${baseRoute}/orgPage`);
   });
 };
 

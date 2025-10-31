@@ -13,6 +13,7 @@ import Animated, {
   useAnimatedStyle,
   withTiming,
   withSpring,
+  cancelAnimation,
 } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 
@@ -78,6 +79,8 @@ const TutorialOverlayImpl = forwardRef<TutorialOverlayRef>((_, ref) => {
     if (currentIndex < steps.length - 1) {
       setCurrentIndex((prev) => prev + 1);
       // re-run text animation
+      cancelAnimation(textOpacity);
+      cancelAnimation(textTranslateY);
       textOpacity.value = 0;
       textTranslateY.value = 10;
       textOpacity.value = withTiming(1, { duration: 400 });

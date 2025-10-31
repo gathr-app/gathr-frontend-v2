@@ -15,7 +15,7 @@ const IgPostSelectorView = () => {
   const { width } = useWindowDimensions();
   const imgSize = useMemo(() => Math.floor((width - 35) / 3), [width]); // the 3 images' width together plus 35 padding add up to screen width
   const isFocused = useIsFocused();
-  const { user, appStates } = useGlobalContext();
+  const { user } = useGlobalContext();
 
   const [postData, setPostData] = useState<IgGathrPostData[]>([]);
   const [isIgFetchLoading, setIsIgFetchLoading] = useState(true); // on load more button pressed
