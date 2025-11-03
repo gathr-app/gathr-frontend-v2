@@ -7,4 +7,5 @@ const colors = {
   appDanger: "#A80A0A",
   appSuccess: "#1B7808",
 };
-export default colors;
+
+module.exports = colors;
