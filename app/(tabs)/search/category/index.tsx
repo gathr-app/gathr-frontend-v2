@@ -21,21 +21,20 @@ const Category = () => {
   const { name, mediaUrl } = useLocalSearchParams();
 
   const [orgProfiles, setOrgProfiles] = useState<{ orgId: string; profileCache: ProfileCacheItem; isMember: boolean }[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
   const [isOrgJoinLeaveDisabled, setIsOrgJoinLeaveDisabled] = useState(false);
 
   const categoryName = name as string;
 
   const fetchData = async () => {
+    if (loading) return;
     setLoading(true);
     const data = await SearchManager.fetchOrgsByFilter(categoryName);
     setLoading(false);
-
     const enriched = data.map((org) => ({
       ...org,
       isMember: user.following.includes(org.orgId),
     }));
-
     setOrgProfiles(enriched);
   };
 
@@ -56,13 +55,16 @@ const Category = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
     const granted = await requestAllBasePermissions(true);
     if (!granted) return;
+    const memberIncrement = Number(isJoining) * 2 - 1;
     ProfileCache.cache[orgId].isMember = isJoining; // need to cache this action
+    ProfileCache.cache[orgId].memberCount += memberIncrement;
     setIsOrgJoinedHelper(isJoining); // set state pre-emptively assuming API call success
     setIsOrgJoinLeaveDisabled(true);
     const isSuccess = await joinLeaveOrg(isJoining, orgId);
     setIsOrgJoinLeaveDisabled(false);
     if (!isSuccess) {
       ProfileCache.cache[orgId].isMember = !isJoining;
+      ProfileCache.cache[orgId].memberCount -= memberIncrement;
       setIsOrgJoinedHelper(!isJoining); // but if failed, fall back
     }
   };
@@ -154,7 +156,7 @@ const Category = () => {
           </TouchableOpacity>
         )}
 
-        ListEmptyComponent={loading ? undefined : <Text className="text-appPrimary italic text-sm m-auto">There's nothing here :(</Text>}
+        ListEmptyComponent={SearchManager.resultsByFilter[categoryName]?.noMoreLeft ? <Text className="text-appPrimary italic text-sm m-auto">There's nothing here :(</Text> : undefined}
       />
     </View>
   );
