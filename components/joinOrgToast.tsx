@@ -76,7 +76,6 @@ export const JoinOrgNotification: React.FC<{ ref: React.RefObject<JoinOrgNotific
           Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
           const granted = await requestAllBasePermissions(true);
           if (!granted) return;
-          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
           ProfileCache.cache[targetOrgId].isMember = true;
           ProfileCache.cache[targetOrgId].memberCount += 1;
           setUser((user) => ({ ...user, following: [...user.following, targetOrgId] }) );

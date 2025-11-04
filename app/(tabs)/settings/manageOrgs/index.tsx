@@ -36,17 +36,19 @@ const ManageOrgs = () => {
     const org = JoinedOrgLoader.orgs[idx]; // the profile cache item
     const orgId = JoinedOrgLoader.orgIds[idx]; // the org id
     const isJoining = !org.isMember;
+    const memberIncrement = Number(isJoining) * 2 - 1;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
     setIsOrgJoinedHelper(isJoining); // set state pre-emptively assuming API call success
     ProfileCache.cache[orgId].isMember = isJoining; // need to cache this action
+    ProfileCache.cache[orgId].memberCount += memberIncrement;
     setIsOrgJoinLeaveDisabled(true);
     const isSuccess = await joinLeaveOrg(isJoining, orgId);
-    if (isSuccess) {
-      setIsOrgJoinLeaveDisabled(false);
-      if (!isSuccess) {
-        setIsOrgJoinedHelper(!isJoining); // but if failed, fall back
-        ProfileCache.cache[orgId].isMember = !isJoining;
-      }
+    setIsOrgJoinLeaveDisabled(false);
+    if (!isSuccess) {
+      setIsOrgJoinedHelper(!isJoining); // but if failed, fall back
+      ProfileCache.cache[orgId].isMember = !isJoining;
+      ProfileCache.cache[orgId].memberCount -= memberIncrement;
+
     }
   };
 

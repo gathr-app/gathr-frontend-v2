@@ -3,8 +3,9 @@ import React, { useState, useEffect, use } from "react";
 import { MaterialIcons } from "@expo/vector-icons";
 import { Image } from "expo-image";
 import { useRouter, useLocalSearchParams } from "expo-router";
+import * as Haptics from "expo-haptics";
 
-import { getCategoryImage } from "@/utils/helpers";
+import { getCategoryImage, requestAllBasePermissions } from "@/utils/helpers";
 import { ProfileCacheItem } from "@/utils/interfaces";
 import { SearchManager } from "@/utils/api/search";
 import colors from "@/colors";
@@ -21,6 +22,7 @@ const Category = () => {
 
   const [orgProfiles, setOrgProfiles] = useState<{ orgId: string; profileCache: ProfileCacheItem; isMember: boolean }[]>([]);
   const [loading, setLoading] = useState(true);
+  const [isOrgJoinLeaveDisabled, setIsOrgJoinLeaveDisabled] = useState(false);
 
   const categoryName = name as string;
 
@@ -37,53 +39,33 @@ const Category = () => {
     setOrgProfiles(enriched);
   };
 
-  const toggleJoin = async (orgId: string, isCurrentlyMember: boolean) => {
-    const newState = !isCurrentlyMember;
-    
-    setOrgProfiles((prev) =>
-      prev.map((o) =>
-        o.orgId === orgId ? { ...o, isMember: newState } : o
-      )
-    );
-  
-    setUser((prev) => ({
-      ...prev,
-      following: newState
-        ? [...prev.following, orgId]
-        : prev.following.filter((id) => id !== orgId),
-    }));
-  
-    const success = await joinLeaveOrg(newState, orgId);
-  
-    if (!success) {
+  const toggleJoin = async (orgId: string, isJoining: boolean) => {    
+    const setIsOrgJoinedHelper = (newIsMember: boolean) => {
       setOrgProfiles((prev) =>
         prev.map((o) =>
-          o.orgId === orgId ? { ...o, isMember: isCurrentlyMember } : o
+          o.orgId === orgId ? { ...o, isMember: newIsMember } : o
         )
       );
       setUser((prev) => ({
         ...prev,
-        following: isCurrentlyMember
+        following: newIsMember
           ? [...prev.following, orgId]
           : prev.following.filter((id) => id !== orgId),
       }));
-    } else {
-      if (ProfileCache.cache[orgId]) {
-        ProfileCache.cache[orgId].isMember = newState;
-        ProfileCache.cache[orgId].memberCount += newState ? 1 : -1;
-      }
+    };
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
+    const granted = await requestAllBasePermissions(true);
+    if (!granted) return;
+    ProfileCache.cache[orgId].isMember = isJoining; // need to cache this action
+    setIsOrgJoinedHelper(isJoining); // set state pre-emptively assuming API call success
+    setIsOrgJoinLeaveDisabled(true);
+    const isSuccess = await joinLeaveOrg(isJoining, orgId);
+    setIsOrgJoinLeaveDisabled(false);
+    if (!isSuccess) {
+      ProfileCache.cache[orgId].isMember = !isJoining;
+      setIsOrgJoinedHelper(!isJoining); // but if failed, fall back
     }
   };
-
-  useEffect(() => {
-    setOrgProfiles((prev) =>
-      prev.map((org) => ({
-        ...org,
-        isMember: user.following.includes(org.orgId),
-      }))
-    );
-  }, [user.following]);
-  
 
   return (
     <View className="flex-1 bg-appBackground">
@@ -116,63 +98,55 @@ const Category = () => {
         onEndReachedThreshold={0.5}
         renderItem={({ item }) => (
           <TouchableOpacity
-            onPress={() =>
-              router.push({
-                pathname: "search/orgPage",
-                params: {
-                  filterType: "_org",
-                  filterKey: item.orgId,
-                  shortName: item.profileCache.shortName,
-                  description: item.profileCache.bio,
-                  pfpUrl: encodeURI(item.profileCache.profilePicUrl),
-                  memberCount: item.profileCache.memberCount,
-                },
-              })
-            }
+            onPress={() => {
+              GlobalData.orgProps = {
+                filterType: "_org",
+                filterKey: item.orgId,
+                shortName: item.profileCache.shortName,
+                description: item.profileCache.bio,
+                pfpUrl: item.profileCache.profilePicUrl,
+                memberCount: item.profileCache.memberCount,
+              };
+              router.push("search/orgPage");
+            }}
             className="flex-row items-center bg-appBackground2 rounded-2xl p-3 shadow-sm shadow-black/10"
-            activeOpacity={0.85}
+            activeOpacity={0.7}
           >
             <Image
               source={{ uri: item.profileCache.profilePicUrl }}
               className="w-16 h-16 rounded-xl border border-appBackground2"
             />
 
-            <View className="ml-4 flex-1 pr-2">
-              <Text className="text-appPrimary text-base font-semibold" numberOfLines={1}>
+            <View className="flex-1 mx-2">
+              <Text className="text-appPrimary text-base font-semibold leading-tight" numberOfLines={1}>
                 {item.profileCache.fullName}
               </Text>
               {item.profileCache.bio ? (
-                <Text className="text-gray-400 text-xs mt-1" numberOfLines={2}>
+                <Text className="text-gray-400 text-xs leading-tight" numberOfLines={3}>
                   {item.profileCache.bio}
                 </Text>
               ) : (
-                <Text className="text-gray-500 text-xs italic mt-1">
+                <Text className="text-gray-500 text-xs italic leading-tight">
                   No description available
-                </Text>
-              )}
-              {item.profileCache.memberCount !== undefined && (
-                <Text className="text-[11px] text-gray-500 mt-1">
-                  {item.profileCache.memberCount} members
                 </Text>
               )}
             </View>
 
             <TouchableOpacity
-              activeOpacity={0.8}
-              className={`flex-row items-center px-3 py-1.5 rounded-full ${item.isMember
+              className={`flex-row items-center p-2 rounded-full ${item.isMember
                 ? "bg-appForeground/10 border border-appForeground/20"
                 : "bg-appPrimary/10 border border-appPrimary/20"
-                }`}
-                onPress={() => toggleJoin(item.orgId, item.isMember)}
+              }`}
+              onPress={() => toggleJoin(item.orgId, !item.isMember)}
+              disabled={isOrgJoinLeaveDisabled}
             >
               <MaterialIcons
                 name={item.isMember ? "check-circle" : "add-circle-outline"}
-                size={18}
+                size={15}
                 color={item.isMember ? colors.appForeground : colors.appPrimary}
               />
               <Text
-                className={`ml-1 text-xs font-semibold ${item.isMember ? "text-appForeground" : "text-appPrimary"
-                  }`}
+                className={`ml-1 text-xs font-semibold ${item.isMember ? "text-appForeground" : "text-appPrimary"}`}
               >
                 {item.isMember ? "Joined" : "Join"}
               </Text>

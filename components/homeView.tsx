@@ -231,12 +231,12 @@ const HomeView: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHo
       postLoader.current.reset({ filterType: "All", filterKey: "" });
       loadPosts();
     });
-    const unsub2 = EventEmitHandler.on("promptJoinOrgToast", (orgId: string, shortName: string) => {
+    const unsub2 = filterTypeState === "All" ? EventEmitHandler.on("promptJoinOrgToast", (orgId: string, shortName: string) => {
       joinOrgToastRef.current?.show(orgId, shortName)
-    })
+    }) : null;
     return () => {
       unsub1();
-      unsub2();
+      unsub2?.();
     };
   }, [filterTypeState]);
 
