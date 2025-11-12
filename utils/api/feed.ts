@@ -175,6 +175,16 @@ export class GathrPostLoader {
         gathrPostData: postItem.postData,
         rsvpStatus: postItem.rsvpStatus,
       }));
+      if (this.feedFilterType === "Events Today") {
+        newPosts.sort((a, b) => {
+          const aExp = Number(a.gathrPostData.endDate < Date.now());
+          const bExp = Number(b.gathrPostData.endDate < Date.now());
+          if (aExp !== bExp) {
+            return aExp - bExp;
+          }
+          return b.gathrPostData.startDate - a.gathrPostData.startDate;
+        })
+      }
       this.postPropsList = [...this.postPropsList, ...newPosts];
     } catch (error) {
       if (!(error instanceof Error && error.message.includes("A non-empty array is required for 'array-contains-any' filters"))) {

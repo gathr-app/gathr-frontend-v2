@@ -271,7 +271,11 @@ const RootLayout: React.FC = () => {
       } else if (data.mode === "respondCreate" || data.mode === "respondUpdate" || data.mode === "respondGenericUpdate") {
         resetToScreen("home");
         goToBasePost(data.docId as string, user.email);
+      } else {
+        withNavigationAnimation(() => { router.replace("home"); });
       }
+    } else {
+      withNavigationAnimation(() => { router.replace("home"); });
     }
   };
 

@@ -14,7 +14,7 @@ const config: ExpoConfig = {
     "gathr",
     // "venmo2273" // to be used in future feature (probably not)
   ],
-  version: "2.1.10",
+  version: "2.1.12",
   orientation: "portrait",
   icon: "./assets/splash.png",
   userInterfaceStyle: "dark",

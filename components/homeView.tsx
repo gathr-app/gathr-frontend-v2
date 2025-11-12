@@ -232,7 +232,10 @@ const HomeView: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHo
       loadPosts();
     });
     const unsub2 = filterTypeState === "All" ? EventEmitHandler.on("promptJoinOrgToast", (orgId: string, shortName: string) => {
-      joinOrgToastRef.current?.show(orgId, shortName)
+      joinOrgToastRef.current?.show(orgId, shortName);
+      setTimeout(() => {
+        joinOrgToastRef.current?.hide();
+      }, 4000);
     }) : null;
     return () => {
       unsub1();
