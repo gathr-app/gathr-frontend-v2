@@ -145,13 +145,6 @@ export const formatTimeLocal = (date: Date | number) => {
   }).format(date);
 };
 
-export const rsvpStatusFromRsvpItem = (email: string, rsvpItem: RsvpItem): RsvpStatus => (
-  rsvpItem.accepted.includes(email) ? "accepted" :
-  rsvpItem.declined.includes(email) ? "declined" :
-  rsvpItem.tentative.includes(email) ? "tentative" :
-  rsvpItem.notResponded.includes(email) ? "notResponded" : "notInvited"
-);
-
 export const findEventInCalendar = async (gathrPostData: Partial<GathrPostData>): Promise<Event | null> => {
   const cals = Platform.OS === "ios" ? await getCalendarsAsync(EntityTypes.EVENT) : await getCalendarsAsync();
   const calIds = cals.map((cal) => cal.id);

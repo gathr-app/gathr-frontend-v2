@@ -6,7 +6,7 @@ import ContextMenu from "react-native-context-menu-view";
 
 import { FormResponseHandler, propagatePostUpdate, sendAnalyticsMail } from "@/utils/api/org";
 import { formatTimeLocal, showAlert } from "@/utils/helpers";
-import { RsvpItem, AttendancePerson, GathrPostData } from "@/utils/interfaces";
+import { RsvpMapping, AttendancePerson, GathrPostData } from "@/utils/interfaces";
 import { Spinner } from "../progress";
 import { GlobalData } from "@/utils/globalData";
 import { useGlobalContext } from "@/app/_layout";
@@ -19,7 +19,7 @@ const rsvpTextMappings = {
   notInvited: ["No RSVP", "text-appSecondary"],
 };
 
-const Analytics: React.FC<{ gathrPostData: GathrPostData, rsvpItem: RsvpItem | null }> = ({ gathrPostData, rsvpItem }) => {
+const Analytics: React.FC<{ gathrPostData: GathrPostData, rsvpMappings: RsvpMapping[] }> = ({ gathrPostData, rsvpMappings }) => {
 
   const [attendanceList, setAttendanceList] = useState<{
     list: AttendancePerson[];
@@ -35,7 +35,6 @@ const Analytics: React.FC<{ gathrPostData: GathrPostData, rsvpItem: RsvpItem | n
   const [isRefreshing, setIsRefreshing] = useState(false);
 
   const runAttendanceUpdate = async () => {
-    if (rsvpItem === null) return;
     const handler = FormResponseHandler.getHandlerFromRsvpCache(rsvpItem);
     setAttendanceList(null);
     await handler.refreshIfNeeded()

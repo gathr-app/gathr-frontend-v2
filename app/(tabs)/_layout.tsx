@@ -8,7 +8,7 @@ import { useGlobalContext } from "../_layout";
 import { EventEmitHandler, requestAllBasePermissions, showTutorialMessage } from "@/utils/helpers";
 import { IgPostLoader } from "@/utils/api/instagram";
 import { UpcomingEventPostLoader } from "@/utils/api/feed";
-import { CreatedPostLoader, FormResponseHandler, JoinedOrgLoader } from "@/utils/api/org";
+import { AttendanceAnalyticsHandler, CreatedPostLoader, FormResponseHandler, JoinedOrgLoader } from "@/utils/api/org";
 import { ProfileCache } from "@/utils/cache";
 import colors from "@/colors";
 
@@ -34,7 +34,7 @@ const TabLayout = () => {
       JoinedOrgLoader.reset();
       ProfileCache.clear(); // need to reset this as it contains properties of whether member or not
       CreatedPostLoader.reset();
-      FormResponseHandler.clear();
+      AttendanceAnalyticsHandler.clear();
     };
   }, []);
 

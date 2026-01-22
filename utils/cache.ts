@@ -1,6 +1,6 @@
 import { FirebaseFirestoreTypes, getFirestore } from "@react-native-firebase/firestore";
-import { rsvpStatusFromRsvpItem, handleError } from "./helpers";
-import { ProfileCacheItem, RsvpItem, RsvpStatus } from "./interfaces";
+import { handleError } from "./helpers";
+import { ProfileCacheItem, RsvpMapping, RsvpStatus } from "./interfaces";
 import { PROJECT_DETAILS } from "./constants";
 import * as VideoThumbnails from "expo-video-thumbnails";
 
@@ -161,38 +161,63 @@ export class MemberListCache {
 
 export class RsvpCache {
   private static firestore = getFirestore();
-  static rsvps: { [key: string]: RsvpItem } = {};
+  private static userEmail: string | null = null;
+  static rsvps: Record<string, ["full" | "user", RsvpMapping[]]> = {};
 
-  static fetchRsvpItem = async (id: string, forceRefresh?: boolean) => {
-    if (!forceRefresh && Object.hasOwn(this.rsvps, id)) {
-      return this.rsvps[id];
-    }
-    const doc = await this.firestore.collection("rsvps").doc(id).get();
-    const data = doc.data();
-    if (data === undefined) throw new Error("Failed to retrieve rsvp data")
-    const rsvpItem = data as RsvpItem;
-    this.rsvps[id] = rsvpItem;
-    return rsvpItem;
+  static setEmail(email: string) {
+    this.userEmail = email;
   };
 
-  static getRsvpStatusForEmail = async (id: string, email: string, forceRefresh?: boolean): Promise<RsvpStatus | null> => {
-    try {
-      const rsvpItem = await this.fetchRsvpItem(id, forceRefresh);
-      return rsvpStatusFromRsvpItem(email, rsvpItem);
-    } catch {
-      return null;
+  static getFullRsvpMappings = async (postId: string, forceRefresh?: boolean) => {
+    if (!forceRefresh && Object.hasOwn(this.rsvps, postId) && this.rsvps[postId][0] === "full") {
+      return this.rsvps[postId][1];
     }
+    const snap = await this.firestore.collection("rsvpMappings").where("postId", "==", postId).get();
+    const rsvpMappings = snap.docs.map((r) => r.data() as RsvpMapping);
+    this.rsvps[postId] = ["full", rsvpMappings];
+    return rsvpMappings;
   };
 
-  static setRsvpCacheForEmail = async (id: string, email: string, newStatus: RsvpStatus) => {
-    const rsvpStatus = await this.getRsvpStatusForEmail(id, email);
-    if (rsvpStatus === null || newStatus === "notInvited") {
+  static getUserRsvpMappings = async (postId: string, forceRefresh?: boolean) => {
+    if (this.userEmail === null) throw new Error("Email not initialized");
+    if (!forceRefresh && Object.hasOwn(this.rsvps, postId)) {
+      if (this.rsvps[postId][0] === "full") {
+        return this.rsvps[postId][1].filter((r) => r.by === this.userEmail);
+      } else {
+        return this.rsvps[postId][1];
+      }
+    }
+    const snap = await this.firestore.collection("rsvpMappings").where("postId", "==", postId).where("by", "==", this.userEmail).get();
+    const rsvpMappings = snap.docs.map((r) => r.data() as RsvpMapping);
+    this.rsvps[postId] = ["user", rsvpMappings];
+    return rsvpMappings;
+  };
+
+  static getUserRsvpMapping = async (postId: string, occurrence: number, forceRefresh?: boolean): Promise<RsvpMapping | "none"> => {
+    const mappings = await this.getUserRsvpMappings(postId, forceRefresh);
+    const occurrenceMappings = mappings.filter((r) => r.occurrence === occurrence);
+    if (occurrenceMappings.length === 0) return "none";
+    if (occurrenceMappings.length > 1) throw new Error(`Inconsistent RSVP mapping length ${occurrenceMappings.length}`);
+    return occurrenceMappings[0];
+  }
+
+  static setRsvpCacheForSelf = async (postId: string, occurrence: number, startDate: number, newStatus: RsvpStatus) => {
+    if (newStatus === "notInvited") {
       return;
     }
-    if (rsvpStatus !== "notInvited") {
-      this.rsvps[id][rsvpStatus] = this.rsvps[id][rsvpStatus].filter((item) => item !== email);
+    const mapping = await this.getUserRsvpMapping(postId, occurrence);
+    if (mapping !== "none") {
+      mapping.status = newStatus;
+    } else {
+      this.rsvps[postId][1].push({
+        by: this.userEmail!,
+        on: postId,
+        at: Date.now(),
+        occurrence: occurrence,
+        startDate: startDate,
+        status: newStatus,
+      });
     }
-    this.rsvps[id][newStatus].push(email);
   };
 };
 

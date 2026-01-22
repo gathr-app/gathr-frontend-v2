@@ -8,6 +8,7 @@ export type IsLoggedIn = "yes" | "no" | "unknown";
 export type FeedFilterChoice = "Your Interests" | "Your Orgs" | "Events Today" | "All" | "_org" | "_interest";
 export type ExtendedPermissionStatus = "granted" | "denied" | "undetermined" | "full";
 export type RsvpStatus = "accepted" | "declined" | "tentative" | "notResponded" | "notInvited";
+export type RsvpStatuses = { occurrence: number, rsvpStatus: RsvpStatus }[];
 
 export interface UserProps {
   name: string;
@@ -108,7 +109,7 @@ export interface GathrPostData {
 export interface IgGathrPostData {
   igPostData: IgPostData | null;
   gathrPostData: GathrPostData | null;
-  rsvpItem: RsvpItem | null;
+  rsvpMappings: RsvpMapping[];
 }
 
 export interface BasePostInternalProps {
@@ -120,7 +121,7 @@ export interface BasePostInternalProps {
 export interface BasePostExternalProps {
   profileCache: ProfileCacheItem;
   gathrPostData: GathrPostData;
-  rsvpStatus: RsvpStatus;
+  rsvpStatuses: RsvpStatuses;
 }
 
 export interface BasePostProps extends BasePostInternalProps, BasePostExternalProps { }
@@ -169,32 +170,22 @@ export interface PossiblyDisabledButtonProps extends TouchableOpacityProps {
   isDanger?: boolean;
 }
 
-export interface RemoteEventItem {
-  title: string;
-  location: string;
-  start: Date;
-  end: Date;
-  docId: string;
-  id: string;
-  rsvpStatus: RsvpStatus;
-  isCancelled: boolean;
+export interface RsvpMapping {
+  by: string;
+  on: string;
+  at: number;
+  startDate: number;
+  status: RsvpStatus;
+  occurrence: number;
 }
 
-export interface RsvpItem {
-  accepted: string[];
-  declined: string[];
-  tentative: string[];
-  notResponded: string[];
-  formId: string;
-  startDateWithEntropy: number;
-  points: number;
-}
-
-export interface ShowedUpItem {
-  email: string;
-  timestamp: FirebaseFirestoreTypes.Timestamp;
-  name: string,
-  additionalData?: Record<string, string | string[]>
+export interface AttendanceMapping {
+  by: string;
+  on: string;
+  at: number;
+  byName: string;
+  occurrence: string;
+  additionalData: Record<string, string | string[]>;
 }
 
 export interface AttendancePerson {

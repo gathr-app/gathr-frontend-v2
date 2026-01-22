@@ -3,9 +3,9 @@ import { handleError } from "./helpers";
 import { UserProps, UserRemoteDetails } from "./interfaces";
 import { IgPostLoader, retrieveInstagramProfile } from "./api/instagram";
 import { getFirestore } from "@react-native-firebase/firestore";
-import { MemberListCache, ProfileCache } from "./cache";
+import { MemberListCache, ProfileCache, RsvpCache } from "./cache";
 import auth from "@react-native-firebase/auth";
-import { FormResponseHandler, JoinedOrgLoader, setLicensedOrgClaimsIfPresent } from "./api/org";
+import { AttendanceAnalyticsHandler, CreatedPostLoader, FormResponseHandler, JoinedOrgLoader, setLicensedOrgClaimsIfPresent } from "./api/org";
 import { UpcomingEventPostLoader } from "./api/feed";
 import { SearchManager } from "./api/search";
 
@@ -61,6 +61,7 @@ export const setUserFromAuthUser = async (authUser: FirebaseAuthTypes.User, setU
   JoinedOrgLoader.setEmail(email);
   UpcomingEventPostLoader.setEmail(email);
   SearchManager.setEmail(email);
+  RsvpCache.setEmail(email);
   const retrieveInstagramProfilePromise = igToken !== undefined ? retrieveInstagramProfile(igToken) : Promise.resolve(null);
   const getOrgDetailsPromise = orgId !== undefined ? ProfileCache.getProfileById(orgId, true) : Promise.resolve(null); // getProfileById with refresh due to forced follow your own org
   const [igDetails, orgDetails, userDetails] = await Promise.all([
@@ -73,7 +74,8 @@ export const setUserFromAuthUser = async (authUser: FirebaseAuthTypes.User, setU
   }
   if (orgId) {
     MemberListCache.setCredentials(orgId);
-    FormResponseHandler.setCredentials(orgId);
+    AttendanceAnalyticsHandler.setCredentials(orgId);
+    CreatedPostLoader.setCredentials(orgId);
   }
   if (userDetails === null) return;
   setUserState((current) => {

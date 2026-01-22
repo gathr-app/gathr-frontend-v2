@@ -1,7 +1,7 @@
 import { FirebaseFirestoreTypes, getFirestore } from "@react-native-firebase/firestore";
 import { RsvpCache, MemberListCache, ProfileCache, VideoCreatorThumbnailCache } from "../cache";
 import { formatDateLocal, getSemesterDates, handleError } from "../helpers";
-import { RsvpItem, AttendancePerson, RsvpStatus, GathrPostData, ProfileCacheItem, ShowedUpItem, IgGathrPostData, MediaUploadItem, MediaUrlItem } from "../interfaces";
+import { RsvpMapping, AttendancePerson, RsvpStatus, GathrPostData, ProfileCacheItem, AttendanceMapping, IgGathrPostData, MediaUploadItem, MediaUrlItem } from "../interfaces";
 import { getFunctions, httpsCallable } from "@react-native-firebase/functions";
 import auth from "@react-native-firebase/auth";
 import { getStorage } from "@react-native-firebase/storage";
@@ -141,11 +141,14 @@ export class JoinedOrgLoader {
   };
 };
 
-class FormResponseIndividualHandler {
+class AttendanceAnalyticsIndividualHandler {
 
   firestore: FirebaseFirestoreTypes.Module;
-  rsvpItem: RsvpItem;
+  postId: string;
+  occurrence: number;
+  rsvpMappings: RsvpMapping[];
   additionalDataAllKeysSet: Set<string>;
+  rsvpStatuses: Record<RsvpStatus, number>;
   memberPresent: number;
   memberAbsent: number;
   guestPresent: number;
@@ -153,10 +156,19 @@ class FormResponseIndividualHandler {
   attendanceList: AttendancePerson[];
   isLoaded: boolean;
 
-  constructor(rsvpItem: RsvpItem) {
+  constructor(postId: string, occurrence: number, rsvpMappings: RsvpMapping[]) {
     this.firestore = getFirestore();
-    this.rsvpItem = rsvpItem;
+    this.postId = postId;
+    this.occurrence = occurrence;
+    this.rsvpMappings = rsvpMappings;
     this.additionalDataAllKeysSet = new Set();
+    this.rsvpStatuses = {
+      accepted: 0,
+      declined: 0,
+      tentative: 0,
+      notResponded: 0,
+      notInvited: 0,
+    };
     this.memberPresent = 0;
     this.memberAbsent = 0;
     this.guestPresent = 0;
@@ -168,26 +180,19 @@ class FormResponseIndividualHandler {
   private getShowedUp = async () => {
     try {
       const snapshot = await this.firestore
-        .collection("attendanceFormResponses")
-        .where("formId", "==", this.rsvpItem.formId)
-        .orderBy("createdAt", "desc")
+        .collection("attendanceMappings")
+        .where("postId", "==", this.postId)
+        .where("occurrence", "==", this.occurrence)
+        .orderBy("at", "desc")
         .get();
-      const resp: ShowedUpItem[] = [];
+      const resp: AttendanceMapping[] = [];
       const emailSet = new Set<string>();
       for (const doc of snapshot.docs) {
-        const data = doc.data();
-        const formData: ShowedUpItem = {
-          email: data.email,
-          timestamp: data.createdAt,
-          name: data.name,
-        };
-        if (data.additionalData) {
-          formData.additionalData = data.additionalData;
+        const attData = doc.data() as AttendanceMapping;
+        if (!emailSet.has(attData.by)) {
+          resp.push(attData);
         }
-        if (!emailSet.has(formData.email)) {
-          resp.push(formData);
-        }
-        emailSet.add(formData.email);
+        emailSet.add(attData.by);
       }
       return resp;
     } catch (error) {
@@ -196,41 +201,30 @@ class FormResponseIndividualHandler {
     }
   };
 
-  updatePoints = (points: number) => {
-    this.rsvpItem.points = points;
-  };
-
-  refreshIfNeeded = async () => {
-    if (this.isLoaded) return;
-    await this.refresh();
-  };
-
-  refresh = async () => {
+  load = async (shouldRefresh: boolean = false) => {
+    if (!shouldRefresh && this.isLoaded) return;
     const memberList = await MemberListCache.getMemberList();
     const memberSet = new Set(memberList);
     const showedUpList = await this.getShowedUp();
     if (showedUpList === null) return;
     const allEmails = Array.from(new Set([
       ...memberList,
-      ...this.rsvpItem.accepted,
-      ...this.rsvpItem.declined,
-      ...this.rsvpItem.tentative,
-      ...this.rsvpItem.notResponded,
-      ...showedUpList.map((showedUpItem) => showedUpItem.email)
+      ...this.rsvpMappings.map((r) => r.by),
+      ...showedUpList.map((showedUpItem) => showedUpItem.by)
     ]));
     const formEmailNameMappings: Record<string, string> = {};
     const formAdditionalDataMappings: Record<string, Record<string, string | string[]> | null> = {};
     this.additionalDataAllKeysSet = new Set<string>();
     for (let i = 0; i < showedUpList.length; i++) {
-      formEmailNameMappings[showedUpList[i].email] = showedUpList[i].name;
+      formEmailNameMappings[showedUpList[i].by] = showedUpList[i].byName;
       const additionalDataItem = showedUpList[i].additionalData;
       if (additionalDataItem) {
-        formAdditionalDataMappings[showedUpList[i].email] = additionalDataItem;
+        formAdditionalDataMappings[showedUpList[i].by] = additionalDataItem;
         Object.keys(additionalDataItem).forEach((item) => {
           this.additionalDataAllKeysSet.add(item);
         });
       } else {
-        formAdditionalDataMappings[showedUpList[i].email] = null
+        formAdditionalDataMappings[showedUpList[i].by] = null
       }
     }
     const allNames = await getNamesForEmails(allEmails);
@@ -244,31 +238,33 @@ class FormResponseIndividualHandler {
         emailNameMapping[allEmails[i]] = targetName;
       }
     }
-    const rsvpMappings: Record<string, RsvpStatus> = {}
-    const constructRsvpMapping = (arr: string[], rsvpStatus: RsvpStatus) => {
-      arr.forEach((email) => {
-        rsvpMappings[email] = rsvpStatus;
-      });
+    const emailToRsvp: Record<string, RsvpStatus> = {};
+    const rsvpStatuses = {
+      accepted: 0,
+      declined: 0,
+      tentative: 0,
+      notResponded: 0,
+      notInvited: 0,
     };
-    constructRsvpMapping(this.rsvpItem.accepted, "accepted");
-    constructRsvpMapping(this.rsvpItem.declined, "declined");
-    constructRsvpMapping(this.rsvpItem.tentative, "tentative");
-    constructRsvpMapping(this.rsvpItem.notResponded, "notResponded");
+    this.rsvpMappings.forEach((r) => {
+      emailToRsvp[r.by] = r.status;
+      rsvpStatuses[r.status] += 1;
+    });
     let memberPresent = 0;
     let memberAbsent = 0;
     let guestPresent = 0;
     let guestAbsent = 0;
     const analyticsList: AttendancePerson[] = showedUpList.map((showedUpItem) => {
-      const email = showedUpItem.email;
+      const email = showedUpItem.by;
       const name = emailNameMapping[email];
       const isMember = memberSet.has(email);
-      const rsvp = rsvpMappings[email] ?? "notInvited";
+      const status = emailToRsvp[email] ?? "notInvited";
       const res = {
         email: email,
         name: name,
         showedUp: true,
-        showedUpTime: showedUpItem.timestamp.toDate(),
-        rsvpStatus: rsvp,
+        showedUpTime: new Date(showedUpItem.at),
+        rsvpStatus: status,
         isMember: isMember,
         additionalData: formAdditionalDataMappings[email],
       } as AttendancePerson;
@@ -278,7 +274,7 @@ class FormResponseIndividualHandler {
         guestPresent += 1;
       }
       memberSet.delete(email);
-      delete rsvpMappings[email];
+      delete emailToRsvp[email];
       return res;
     });
     analyticsList.push(
@@ -289,17 +285,17 @@ class FormResponseIndividualHandler {
           name: name,
           showedUp: false,
           showedUpTime: null,
-          rsvpStatus: rsvpMappings[email] ?? "notInvited",
+          rsvpStatus: emailToRsvp[email] ?? "notInvited",
           isMember: true,
           additionalData: {},
         };
         memberAbsent += 1;
-        delete rsvpMappings[email];
+        delete emailToRsvp[email];
         return res;
       })
     );
     analyticsList.push(
-      ...Object.entries(rsvpMappings).map(([key, val]) => {
+      ...Object.entries(emailToRsvp).map(([key, val]) => {
         guestAbsent += 1;
         const name = emailNameMapping[key];
         return {
@@ -314,6 +310,7 @@ class FormResponseIndividualHandler {
       })
     );
     this.attendanceList = analyticsList;
+    this.rsvpStatuses = rsvpStatuses;
     this.memberPresent = memberPresent;
     this.memberAbsent = memberAbsent;
     this.guestPresent = guestPresent;
@@ -347,11 +344,11 @@ class FormResponseIndividualHandler {
   };
 }
 
-export class FormResponseHandler {
-  private static handlers: Record<string, FormResponseIndividualHandler> = {};
+export class AttendanceAnalyticsHandler {
+  private static handlers: Record<string, AttendanceAnalyticsIndividualHandler> = {};
   private static firestore = getFirestore();
   private static orgId: string;
-  static semesterMappings: Record<string, { gathrPostData: GathrPostData, rsvpItem: RsvpItem }[]> = {};
+  static semesterMappings: Record<string, { gathrPostData: GathrPostData, rsvpMappings: RsvpMapping[] }[]> = {};
   static stats: Record<string, {
     eventCount: number;
     accepted: number;
@@ -374,23 +371,34 @@ export class FormResponseHandler {
     this.orgId = orgId;
   };
 
-  static getHandlerFromRsvpCache = (rsvpItem: RsvpItem) => {
-    if (Object.hasOwn(this.handlers, rsvpItem.formId)) {
-      this.handlers[rsvpItem.formId].rsvpItem = rsvpItem;
-      return this.handlers[rsvpItem.formId];
-    } else {
-      const handler = new FormResponseIndividualHandler(rsvpItem);
-      this.handlers[rsvpItem.formId] = handler;
-      return handler;
-    }
+  static createOrUpdateCachedHandlers = (postId: string, rsvpMappings: RsvpMapping[]) => {
+    const occurrenceMap: Record<number, RsvpMapping[]> = {};
+    rsvpMappings.forEach((r) => {
+      if (!Object.hasOwn(occurrenceMap, r.occurrence)) {
+        occurrenceMap[r.occurrence] = [];
+      }
+      occurrenceMap[r.occurrence].push(r);
+    });
+    const occurrences = Object.keys(occurrenceMap).map(Number).sort();
+    return occurrences.map((occurrence) => {
+      const handlerKey = `${postId}-${occurrence}`;
+      if (Object.hasOwn(this.handlers, handlerKey)) {
+        this.handlers[handlerKey].rsvpMappings = rsvpMappings;
+        return this.handlers[handlerKey];
+      } else {
+        const newHandler = new AttendanceAnalyticsIndividualHandler(postId, occurrence, occurrenceMap[occurrence]);
+        this.handlers[handlerKey] = newHandler;
+        return newHandler;
+      }
+    });
   };
 
-  static getHandlerFromRemote = async (docId: string) => {
-    const rsvpItem = await RsvpCache.fetchRsvpItem(docId, true);
-    return this.getHandlerFromRsvpCache(rsvpItem);
+  static getHandlersFromRemote = async (postId: string) => {
+    const rsvpMappings = await RsvpCache.getFullRsvpMappings(postId, true);
+    return this.createOrUpdateCachedHandlers(postId, rsvpMappings);
   }
 
-  static refreshAll = async (semester: string, force: boolean = false) => {
+  static loadAll = async (semester: string, shouldRefresh: boolean = false) => {
     const { start, end } = getSemesterDates(semester);
     const snapshot = await this.firestore.collection("posts")
       .where("orgId", "==", this.orgId)
@@ -402,12 +410,13 @@ export class FormResponseHandler {
       docId: doc.id,
     } as GathrPostData));
     gathrPosts.sort((a, b) => b.startDate - a.startDate);
-    const rsvpPromises = gathrPosts.map((post) => RsvpCache.fetchRsvpItem(post.docId, true));
-    const rsvpItems = await Promise.all(rsvpPromises);
-    this.semesterMappings[semester] = gathrPosts.map((gathrPostData, idx) => ({
+    const rsvpMappingPromises = gathrPosts.map((post) => RsvpCache.getFullRsvpMappings(post.docId, true));
+    const rsvpMappingsList = await Promise.all(rsvpMappingPromises);
+    const combinedPostsAndRsvps = gathrPosts.map((gathrPostData, idx) => ({
       gathrPostData: gathrPostData,
-      rsvpItem: rsvpItems[idx],
+      rsvpMappings: rsvpMappingsList[idx],
     }));
+    this.semesterMappings[semester] = combinedPostsAndRsvps;
     this.stats[semester] = {
       eventCount: 0,
       accepted: 0,
@@ -419,42 +428,47 @@ export class FormResponseHandler {
       guestPresent: 0,
       guestAbsent: 0,
     };
-    const promises = rsvpItems.map(async (rsvpItem) => {
-      const handler = this.getHandlerFromRsvpCache(rsvpItem);
-      if (force) {
-        await handler.refresh();
-      } else {
-        await handler.refreshIfNeeded();
-      }
-      this.stats[semester].accepted += handler.rsvpItem.accepted.length;
-      this.stats[semester].declined += handler.rsvpItem.declined.length;
-      this.stats[semester].tentative += handler.rsvpItem.tentative.length;
-      this.stats[semester].notResponded += handler.rsvpItem.notResponded.length;
-      this.stats[semester].memberPresent += handler.memberPresent;
-      this.stats[semester].memberAbsent += handler.memberAbsent;
-      this.stats[semester].guestPresent += handler.guestPresent;
-      this.stats[semester].guestAbsent += handler.guestAbsent;
+    const promises: Promise<void>[] = [];
+    combinedPostsAndRsvps.forEach(async (postAndRsvps) => {
+      const handlers = this.createOrUpdateCachedHandlers(postAndRsvps.gathrPostData.docId, postAndRsvps.rsvpMappings);
+      handlers.forEach((handler) => {
+        const promise = handler.load(shouldRefresh).then(() => {
+          this.stats[semester].accepted += handler.rsvpStatuses.accepted;
+          this.stats[semester].declined += handler.rsvpStatuses.declined;
+          this.stats[semester].tentative += handler.rsvpStatuses.tentative;
+          this.stats[semester].notResponded += handler.rsvpStatuses.notResponded;
+          this.stats[semester].memberPresent += handler.memberPresent;
+          this.stats[semester].memberAbsent += handler.memberAbsent;
+          this.stats[semester].guestPresent += handler.guestPresent;
+          this.stats[semester].guestAbsent += handler.guestAbsent;
+        });
+        promises.push(promise);
+      })
     });
     await Promise.all(promises);
   };
 
   static constructFullCsv = (semester: string): string => {
-    const titlesAndHandlers = this.semesterMappings[semester].map((postData) => ({
-      title: postData.gathrPostData.title,
-      handler: this.getHandlerFromRsvpCache(postData.rsvpItem),
+    const titlesAndHandlers = this.semesterMappings[semester].map((postAndRsvpData) => ({
+      title: postAndRsvpData.gathrPostData.title,
+      handlers: this.createOrUpdateCachedHandlers(postAndRsvpData.gathrPostData.docId, postAndRsvpData.rsvpMappings),
     }));
     const additionalDataAllKeysFullSet = new Set<string>();
-    titlesAndHandlers.forEach(({ handler }) => {
-      Array.from(handler.additionalDataAllKeysSet).forEach((val) => {
-        additionalDataAllKeysFullSet.add(val);
-      });
+    titlesAndHandlers.forEach(({ handlers }) => {
+      handlers.forEach((handler) => {
+        Array.from(handler.additionalDataAllKeysSet).forEach((val) => {
+          additionalDataAllKeysFullSet.add(val);
+        });
+      })
     });
     const additionalDataAllKeysFullList = Array.from(additionalDataAllKeysFullSet);
     let csvContent = "";
     let header = true;
-    titlesAndHandlers.forEach(({ title, handler }) => {
-      csvContent += handler.constructCsv({ additionalDataAllKeysFullList, title, header });
-      header = false;
+    titlesAndHandlers.forEach(({ title, handlers }) => {
+      handlers.forEach((handler) => {
+        csvContent += handler.constructCsv({ additionalDataAllKeysFullList, title, header });
+        header = false;
+      });
     });
     return csvContent;
   };
@@ -474,15 +488,19 @@ export class CreatedPostLoader {
     this.noMoreLeft = false;
     this.postData.length = 0;
     this.isLoading = false;
+    this.orgId = null;
   }
+
+  static setCredentials = (orgId: string) => {
+    this.orgId = orgId;
+  };
 
   static async getPosts() {
     try {
       if (this.noMoreLeft || this.isLoading) { return; }
       this.isLoading = true;
-      const orgId: string | undefined = (await auth().currentUser?.getIdTokenResult())?.claims?.o;
-      if (orgId === undefined) { return; }
-      let query = this.firestore.collection("posts").where("orgId", "==", orgId).orderBy("createdAt", "desc");
+      if (this.orgId === null) { return; }
+      let query = this.firestore.collection("posts").where("orgId", "==", this.orgId).orderBy("createdAt", "desc");
       if (this.lastDate) {
         query = query.startAfter(this.lastDate);
       }
@@ -497,13 +515,10 @@ export class CreatedPostLoader {
           ...doc.data(),
           docId: doc.id,
         } as GathrPostData;
-        const rsvpItem = await RsvpCache.fetchRsvpItem(doc.id);
-        if (!rsvpItem) throw new Error("Failed to retrieve rsvp item")
-        return { igPostData: null, gathrPostData: postData, rsvpItem: rsvpItem };
+        const rsvpMappings = await RsvpCache.getFullRsvpMappings(doc.id);
+        return { igPostData: null, gathrPostData: postData, rsvpMappings: rsvpMappings };
       });
-      const [postItems] = await Promise.all([
-        Promise.all(postPromises),
-      ]);
+      const postItems = await Promise.all(postPromises);
       this.lastDate = postItems[postItems.length - 1].gathrPostData!.createdAt!;
       this.postData = [...this.postData, ...postItems];
     } catch (error) {
@@ -755,7 +770,7 @@ export const propagatePostUpdate = (mode: "create" | "update" | "delete", target
       {
         igPostData: null,
         gathrPostData: null,
-        rsvpItem: null,
+        rsvpMappings: [],
         ...updatedPost,
       },
       ...CreatedPostLoader.postData,
