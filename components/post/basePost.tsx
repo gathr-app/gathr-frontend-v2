@@ -1,29 +1,26 @@
-import { View, Text, TouchableOpacity, useWindowDimensions, Pressable, Animated, Platform } from "react-native";
+import { View, Text, TouchableOpacity, useWindowDimensions, Pressable, Animated, Platform, Linking } from "react-native";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { MaterialIcons } from "@expo/vector-icons";
 import { usePathname, useRouter } from "expo-router";
 import { Image, ImageSource } from "expo-image";
 import * as Haptics from "expo-haptics";
-import { AnimationFunction, limitTranslateBySwipeDirection, Notifier } from "react-native-notifier";
-import { Pressable as RNGHPressable } from "react-native-gesture-handler";
+import { AnimationFunction, limitTranslateBySwipeDirection } from "react-native-notifier";
 
 import { RsvpStatus, BasePostProps, ProfileCacheItem } from "@/utils/interfaces";
 import { useGlobalContext } from "@/app/_layout";
 import { FeedImageOrVideo } from "../dynamicImage";
 import Carousel from "../Carousel";
-import { addEvent, joinLeaveOrg } from "@/utils/api/user";
-import { ProfileCache, RsvpCache } from "@/utils/cache";
+import { addEvent } from "@/utils/api/user";
+import { RsvpCache } from "@/utils/cache";
 import ContextMenu from "react-native-context-menu-view";
-import { aspectRatioFromMediaItem, createEventFromGathrPostData, EventEmitHandler, findEventInCalendar, formatDateLocal, handleError, requestAllBasePermissions } from "@/utils/helpers";
+import { aspectRatioFromMediaItem, createEventFromGathrPostData, EventEmitHandler, findEventInCalendar, formatDateLocal, LINK_REGEX, requestAllBasePermissions } from "@/utils/helpers";
 import { deleteEventAsync, Event } from "expo-calendar";
-import { FixedSafeAreaView } from "../fixedSafeAreaView";
 import { tutorialOverlayRef } from "../tutorialOverlay";
 import { BlurView } from "expo-blur";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import colors from "@/colors";
-import Reanimated, { createAnimatedComponent, EntryAnimationsValues, EntryExitAnimationFunction, ExitAnimationsValues, FlipInEasyX, FlipOutEasyX, LinearTransition, SlideInUp, SlideOutUp, StretchInY, useAnimatedStyle, useDerivedValue, useSharedValue, withTiming } from "react-native-reanimated";
+import Reanimated, { EntryAnimationsValues, EntryExitAnimationFunction, ExitAnimationsValues, LinearTransition, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { GlobalData } from "@/utils/globalData";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 const CustomEntering: EntryExitAnimationFunction = (
   values: EntryAnimationsValues
@@ -133,24 +130,6 @@ export const rsvpStatusText: Record<RsvpStatus, [string, string, string]> = {
   ],
 };
 
-const JoinOrgNotif: React.FC<{ orgName: string }> = ({ orgName }) => {
-
-  const [clicked, setClicked] = useState(false);
-
-  return (
-    <FixedSafeAreaView disableTopSafeArea pointerEvents="box-none">
-      <Pressable className="bg-appForeground mx-auto mb-14 px-4 py-2 rounded-full flex flex-row items-center justify-center">
-        <MaterialIcons
-          name={clicked ? "check-circle" : "add-circle"}
-          color={colors.appPrimary}
-          size={20}
-        />
-        <Text className="text-appPrimary text-sm text-center ml-2">{`Join ${orgName}`}</Text>
-      </Pressable>
-    </FixedSafeAreaView>
-  )
-};
-
 const CollapsibleBioContent = React.memo(({ profileCache }: { profileCache: ProfileCacheItem }) => (
   <BlurView
     intensity={Platform.OS === "android" ? 0 : undefined}
@@ -166,9 +145,31 @@ const CollapsibleBioContent = React.memo(({ profileCache }: { profileCache: Prof
   </BlurView>
 ));
 
+const BlurViewAdapted: React.FC<{
+  children: React.ReactNode,
+  outerContainerClassName?: string,
+  innerContainerClassName?: string,
+}> = ({ children, outerContainerClassName, innerContainerClassName}) => (
+  <View className={`rounded-full border border-appPrimary/20 android:bg-appBackground2/40 ${outerContainerClassName}`}>
+    <View className="rounded-full overflow-hidden">
+      <BlurView intensity={Platform.OS === "android" ? 0 : undefined} className={innerContainerClassName}>
+        {children}
+      </BlurView>
+    </View>
+  </View>
+)
+
+const openLink = (text: string) => {
+  if (text.startsWith("http://") || text.startsWith("https://")) {
+    Linking.openURL(text);
+  } else {
+    Linking.openURL("https://" + text);
+  }
+}
+
 const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, profileCache, gathrPostData, rsvpStatus }) => {
 
-  const { user, setUser } = useGlobalContext();
+  const { user } = useGlobalContext();
 
   const [isDescriptionShown, setIsDescriptionShown] = useState(false);
   const [carouselIdx, setCarouselIdx] = useState(0);
@@ -190,10 +191,37 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, pro
   const router = useRouter();
   const isExpired = useRef(new Date().getTime() > gathrPostData.endDate);
   const pathname = usePathname();
+  const [linkTexts, linkIndices] = useMemo(() => {
+    if (gathrPostData.description === null) return [[], []];
+    const indices: { start: number, end: number, highlight: boolean }[] = [];
+    const texts: { title: string }[] = [];
+    const matches = [...gathrPostData.description.matchAll(LINK_REGEX)];
+    let lastEnd = 0;
+    matches.forEach((match) => {
+      const start = match.index;
+      const end = match.index + match[0].length;
+      if (start !== 0) {
+        indices.push({ start: lastEnd, end: start, highlight: false });
+      }
+      indices.push({ start, end, highlight: true });
+      texts.push({ title: match[0] });
+      lastEnd = end;
+    });
+    if (indices.length === 0) {
+      indices.push({ start: 0, end: gathrPostData.description.length, highlight: false });
+    } else if (lastEnd !== gathrPostData.description.length) {
+      indices.push({ start: lastEnd, end: gathrPostData.description.length, highlight: false });
+    }
+    return [texts, indices];
+  }, []);
+  const linkIconOpacity = useSharedValue(1);
+  useEffect(() => {
+    linkIconOpacity.value = withTiming(isDescriptionShown ? 0 : 1, { duration: 300 });
+  }, [isDescriptionShown]);
+  const linkIconAnimatedStyle = useAnimatedStyle(() => ({
+    opacity: linkIconOpacity.value,
+  }));
 
-  const insets = useSafeAreaInsets();
-  const joinOrgNotifMargin = insets.bottom + (Platform.OS === "android" ? 75 : 85);
-  
   useEffect(() => {
     Promise.all(gathrPostData.mediaUrls.map(async (item) => {
       if (item.type === "image") {
@@ -387,11 +415,28 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, pro
         >
           <CollapsibleBioContent profileCache={profileCache} />
         </View>
+        {linkTexts.length > 0 &&
+          <View className="absolute top-0 right-0">
+            <ContextMenu
+              dropdownMenuMode
+              actions={linkTexts}
+              onPress={(e) => { openLink(e.nativeEvent.name); }}
+            >
+              <BlurViewAdapted outerContainerClassName="m-2" innerContainerClassName="p-1">
+                <MaterialIcons
+                  color={colors.appPrimary}
+                  name="link"
+                  size={25}
+                  className="-rotate-45"
+                />
+              </BlurViewAdapted>
+            </ContextMenu>
+          </View>
+        }
         <View className="absolute bottom-0 flex-row justify-between w-full" pointerEvents="box-none">
           <ContextMenu
             disabled={rsvpStatusState === "notInvited" || isExpired.current}
             dropdownMenuMode
-            className=""
             actions={rsvpStatusState === "notInvited" ? [
               {title: "Attending"},
               {title: "Maybe"},
@@ -422,34 +467,31 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, pro
                 });
               }}
             >
-              <View className="rounded-full mr-3 mt-3 overflow-hidden border border-appPrimary/20 android:bg-appBackground2/40">
-                <BlurView intensity={Platform.OS === "android" ? 0 : undefined} className="flex-row items-center p-1">
-                  <MaterialIcons
-                    color={isExpired.current ? colors.appSecondary : rsvpStatusText[rsvpStatusState][1]}
-                    name={isExpired.current ? "event-busy" : rsvpStatusText[rsvpStatusState][2] as keyof typeof MaterialIcons.glyphMap}
-                    size={25}
-                  />
-                  {isExpired.current ?
-                    <Text className="text-appSecondary mx-1 font-semibold">Expired</Text> :
-                    <Text style={{color: rsvpStatusText[rsvpStatusState][1]}} className="mx-1 font-semibold">{rsvpStatusText[rsvpStatusState][0]}</Text>
-                  }
-                </BlurView>
-              </View>
+              <BlurViewAdapted outerContainerClassName="mr-3 mt-3" innerContainerClassName="flex-row items-center p-1">
+                <MaterialIcons
+                  color={isExpired.current ? colors.appSecondary : rsvpStatusText[rsvpStatusState][1]}
+                  name={isExpired.current ? "event-busy" : rsvpStatusText[rsvpStatusState][2] as keyof typeof MaterialIcons.glyphMap}
+                  size={25}
+                />
+                {isExpired.current ?
+                  <Text className="text-appSecondary mx-1 font-semibold">Expired</Text> :
+                  <Text style={{color: rsvpStatusText[rsvpStatusState][1]}} className="mx-1 font-semibold">{rsvpStatusText[rsvpStatusState][0]}</Text>
+                }
+              </BlurViewAdapted>
             </TouchableOpacity>
           </ContextMenu>
           {gathrPostData.description !== null &&
             <TouchableOpacity
               className="p-2"
-              onPress={() => { setIsDescriptionShown(!isDescriptionShown); }}>
-              <View className="ml-3 mt-3 rounded-full overflow-hidden border border-appPrimary/20 android:bg-appBackground2/40">
-                <BlurView intensity={Platform.OS === "android" ? 0 : undefined} className="p-1">
-                  <MaterialIcons
-                    color={colors.appPrimary}
-                    name={isDescriptionShown ? "close" : "keyboard-arrow-down"}
-                    size={25}
-                  />
-                </BlurView>
-              </View>
+              onPress={() => { setIsDescriptionShown(!isDescriptionShown); }}
+            >
+              <BlurViewAdapted outerContainerClassName="ml-3 mt-3" innerContainerClassName="flex-row items-center p-1">
+                <MaterialIcons
+                  color={colors.appPrimary}
+                  name={isDescriptionShown ? "close" : "keyboard-arrow-down"}
+                  size={25}
+                />
+              </BlurViewAdapted>
             </TouchableOpacity>
           }
         </View>
@@ -480,10 +522,22 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, pro
           />
           <Text className="text-appSecondary ml-2">{gathrPostData.location}</Text>
         </View> */}
-        {gathrPostData.description &&
+        {gathrPostData.description !== null &&
           <Text className="text-appPrimary mx-2 mb-4 mt-3">
-            {gathrPostData.description}
+            {linkIndices.map(({ start, end, highlight }, idx) => {
+              const slicedText = gathrPostData.description!.slice(start, end);
+              return (
+                <Text
+                  key={idx}
+                  className={highlight ? "text-appForeground" : "text-appPrimary"}
+                  onPress={highlight ? () => { openLink(slicedText); } : undefined }
+                >
+                  {slicedText}
+                </Text>
+              );
+            })}
           </Text>
+          
         }
         {gathrPostData.tags.length > 0 &&
           <View className="flex-row flex-wrap mx-2 mb-4">

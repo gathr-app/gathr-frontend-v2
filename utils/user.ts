@@ -46,7 +46,7 @@ export const setUserFromAuthUser = async (authUser: FirebaseAuthTypes.User, setU
     handleError("Could not retrieve email");
     return;
   }
-  const idToken = await authUser.getIdTokenResult();
+  const idToken = await authUser.getIdTokenResult(true);
   const igToken = idToken.claims?.ig as string | undefined;
   let orgId = idToken.claims?.o as string | undefined;
   if (!orgId) {

@@ -384,3 +384,16 @@ export const withNavigationAnimation = (func: () => any, anim: StackAnimationTyp
   EventEmitHandler.emit("configureNavigationAnimation", anim);
   func();
 };
+
+export const LINK_REGEX = /\b(?:https?:\/\/)?[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z0-9-]{2,}(?:\/[^\s]*)?/gi;
+
+
+export const debounce = <T extends (...args: any[]) => void>(func: T, wait: number) => {
+  let timeoutId: ReturnType<typeof setTimeout> | null = null;
+  return (...args: Parameters<T>) => {
+    if (timeoutId) clearTimeout(timeoutId);
+    timeoutId = setTimeout(() => {
+      func(...args);
+    }, wait);
+  };
+};

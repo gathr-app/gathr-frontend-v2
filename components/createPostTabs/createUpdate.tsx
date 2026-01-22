@@ -15,7 +15,7 @@ import { createOrUpdatePost, sendGenericPushMessage } from "@/utils/api/feed";
 import * as Haptics from "expo-haptics";
 import * as Crypto from "expo-crypto";
 import * as ImagePicker from "expo-image-picker";
-import { askAndRedirectIfDeclined, EventEmitHandler, handleError, showAlert, showTutorialMessage } from "@/utils/helpers";
+import { askAndRedirectIfDeclined, debounce, EventEmitHandler, handleError, LINK_REGEX, showAlert, showTutorialMessage } from "@/utils/helpers";
 import { FileUploadManager, propagatePostUpdate } from "@/utils/api/org";
 import { BottomSheetSelectorProps, BottomSheetSelectionItem, useBottomSheetHelper } from "@/components/bottomSheet";
 import ProgressRing from "../progressRing";
@@ -30,6 +30,7 @@ import Animated, {
 import SegmentedControl from "@react-native-segmented-control/segmented-control";
 import { scheduleOnRN } from "react-native-worklets";
 import colors from "@/colors";
+import { LinearGradient } from "expo-linear-gradient";
 
 const MEDIA_ITEM_SIZE = 70;
 
@@ -258,6 +259,10 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean, setIsPreviewingM
     return Array(tags.length).fill(false);
   });
   const [postDetailsChanged, setPostDetailsChanged] = useState(false);
+  const [detectedLinks, setDetectedLinks] = useState([...description.matchAll(LINK_REGEX)].length);
+  const handleLinkDetection = useCallback(debounce((text: string) => {
+    setDetectedLinks([...text.matchAll(LINK_REGEX)].length)
+  }, 500), []);
   const [segmentedControlIdx, setSegmentedControlIdx] = useState(0);
   const { showBottomSheetSelector, BottomSheetComponent } = useBottomSheetHelper();
 
@@ -433,13 +438,13 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean, setIsPreviewingM
                   uploadSelectedFiles={uploadSelectedFiles}
                   onPreviewSelect={openImgPreview}
                 />
-              {/* <LinearGradient
+              <LinearGradient
                 colors={[colors.appBackground + "00", colors.appBackground]}
                 start={[0, 0]}
                 end={[1, 0]}
                 style={{position: "absolute", right: 0, top: 0, height: "100%", width: 32, marginRight: 16}}
                 pointerEvents="none"
-              /> */}
+              />
             </View>
 
             <View className="flex-row items-center justify-between px-4 mb-3">
@@ -461,7 +466,12 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean, setIsPreviewingM
             </View>
 
             <View className="px-4 mb-4">
-              <Text className="text-appPrimary font-semibold text-lg mb-1">Description:</Text>
+              <View className="flex-row flex-1 items-baseline justify-between">
+                <Text className="text-appPrimary font-semibold text-lg mb-1">Description:</Text>
+                {detectedLinks > 0 &&
+                  <Text className="text-appForeground italic">{`${detectedLinks} link${detectedLinks === 1 ? "" : "s"}`}</Text>
+                }
+              </View>
               <TextInput
                 multiline
                 className="bg-appBackground2 rounded text-appPrimary justify-center p-2 h-24"
@@ -470,6 +480,10 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean, setIsPreviewingM
                 onChangeText={(text) => {
                   setDescription(text);
                   setPostDetailsChanged(true);
+                  handleLinkDetection(text);
+                }}
+                onFocus={() => {
+                  showTutorialMessage("createPostInformLinks", "Links in your description are automatically detected and made clickable!");
                 }}
                 maxLength={2500}
                 placeholderTextColor={colors.appSecondary}
@@ -603,6 +617,15 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean, setIsPreviewingM
                 { cancelable: true }
               );
               return;
+            }
+            if (description.toLowerCase().includes("link in bio")) {
+              const linkInBioProceed = await new Promise((resolve) => {
+                Alert.alert("You can add links!", "We noticed you have the text 'Link in bio' in your description. Are you sure you want to proceed? You can add clickable links directly to your description.", [
+                  { text: "Go Back", style: "cancel", onPress: () => { resolve(false); } },
+                  { text: "Proceed", style: "destructive", onPress: () => { resolve(true); } }
+                ]);
+              });
+              if (!linkInBioProceed) return;
             }
             if (!hasChangedDate.current) {
               const proceed = await new Promise((resolve) => {
