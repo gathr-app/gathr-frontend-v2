@@ -43,7 +43,6 @@ export class SearchPaginator {
       return;
     }
     const cacheItems = await ProfileCache.getProfilesBySnapshot(snapshot);
-    if (cacheItems === null) return;
     const newResults = snapshot.docs.map((doc, idx) => ({
       orgId: doc.id as string,
       profileCache: cacheItems[idx]
@@ -144,13 +143,9 @@ export class SearchManager {
 
   static fetchOrgsByQuery = async (search: string): Promise<{ orgId: string, profileCache: ProfileCacheItem }[]> => {
     if (search === "") return [];
-
     const orgIds = this.getIdsWithSimilarityThreshold(search, 0.4);
     if (orgIds.length === 0) return [];
-
     const profiles = await ProfileCache.getProfilesByIds(orgIds);
-    if (profiles === null) return [];
-
     return orgIds.map((orgId, index) => ({
       orgId,
       profileCache: profiles[index]

@@ -62,7 +62,7 @@ const DeletePost: React.FC<{ textInputsDisabled: boolean }> = ({ textInputsDisab
                     setNavigationDismissDisabled(true);
                     const isSuccess = await deletePost(mediaId, updateMessage);
                     if (!isSuccess) return;
-                    propagatePostUpdate("delete", "mediaId", mediaId, { gathrPostData: null, rsvpItem: null })
+                    propagatePostUpdate("delete", "mediaId", mediaId, { gathrPostData: null, rsvpMappings: null })
                     GlobalData.writePostFlag = "delete";
                     setNavigationDismissDisabled(false);
                     router.dismiss();

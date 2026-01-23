@@ -1,6 +1,6 @@
 import { getFunctions, httpsCallable } from "@react-native-firebase/functions";
 import { fetchJson, handleError } from "../helpers";
-import { RsvpItem, GathrPostData, IgGathrPostData, IgPostData, InstagramDetails, MediaUrlItem } from "../interfaces";
+import { RsvpMapping, GathrPostData, IgGathrPostData, IgPostData, InstagramDetails, MediaUrlItem } from "../interfaces";
 import { FirebaseAuthTypes } from "@react-native-firebase/auth";
 import { getFirestore } from "@react-native-firebase/firestore";
 import { RsvpCache } from "../cache";
@@ -102,32 +102,32 @@ export class IgPostLoader {
     return {
       igPostData,
       gathrPostData: null,
-      rsvpItem: null,
+      rsvpMappings: null,
     };
   };
 
   static async getPosts(): Promise<void> {
 
-    const fetchGathrPostData = async (igMediaId: string): Promise<[GathrPostData | null, RsvpItem | null]> => {
+    const fetchGathrPostData = async (igMediaId: string): Promise<[GathrPostData | null, RsvpMapping[] | null]> => {
       const snapshot = await this.firestore.collection("posts").where("mediaId", "==", `instagram_${igMediaId}`).where("orgId", "==", this.orgId).get();
       if (snapshot.docs.length !== 1) return [null, null];
       const gathrPostData = {
         ...snapshot.docs[0].data(),
         docId: snapshot.docs[0].id,
       } as GathrPostData;
-      const rsvpItem = await RsvpCache.fetchRsvpItem(snapshot.docs[0].id);
+      const rsvpItem = await RsvpCache.getFullRsvpMappings(snapshot.docs[0].id);
       return [gathrPostData, rsvpItem];
     };
 
     const fetchPostAsync = async (igMediaId: string, igRespJson: any): Promise<IgGathrPostData> => { // eslint-disable-line
       const [
-        [gathrPostData, rsvpItem],
+        [gathrPostData, rsvpMappings],
         igPostData
       ] = await Promise.all([
         fetchGathrPostData(igMediaId),
         this.getIgPostFromIgMediaResp(igMediaId, igRespJson)
       ]);
-      return { igPostData, gathrPostData, rsvpItem };
+      return { igPostData, gathrPostData, rsvpMappings };
     };
 
     try {

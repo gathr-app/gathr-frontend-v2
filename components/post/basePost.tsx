@@ -6,7 +6,7 @@ import { Image, ImageSource } from "expo-image";
 import * as Haptics from "expo-haptics";
 import { AnimationFunction, limitTranslateBySwipeDirection } from "react-native-notifier";
 
-import { RsvpStatus, BasePostProps, ProfileCacheItem } from "@/utils/interfaces";
+import { RsvpStatus, BasePostProps, ProfileCacheItem, UserRsvpStatusMap } from "@/utils/interfaces";
 import { useGlobalContext } from "@/app/_layout";
 import { FeedImageOrVideo } from "../dynamicImage";
 import Carousel from "../Carousel";
@@ -167,13 +167,13 @@ const openLink = (text: string) => {
   }
 }
 
-const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, profileCache, gathrPostData, rsvpStatus }) => {
+const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, profileCache, gathrPostData, rsvpStatusMap }) => {
 
-  const { user } = useGlobalContext();
+  const targetOccurrenceId = 0; // TODO: multiple occurrences
 
   const [isDescriptionShown, setIsDescriptionShown] = useState(false);
   const [carouselIdx, setCarouselIdx] = useState(0);
-  const [rsvpStatusState, setRsvpStatusState] = useState<RsvpStatus>(rsvpStatus);
+  const [rsvpStatusMapState, setRsvpStatusMapState] = useState<UserRsvpStatusMap>(rsvpStatusMap);
 
   const initialBioClipDimensions = { width: 38, height: 38 };
   const [bioExpanded, setBioExpanded] = useState(false);
@@ -189,7 +189,7 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, pro
   const carouselContainerRef = useRef<View>(null);
   const imgSourcesRef = useRef<(ImageSource | null)[]>([]);
   const router = useRouter();
-  const isExpired = useRef(new Date().getTime() > gathrPostData.endDate);
+  const isExpired = useRef(Date.now() > gathrPostData.endDate); // TODO: handle multiple occurrences
   const pathname = usePathname();
   const [linkTexts, linkIndices] = useMemo(() => {
     if (gathrPostData.description === null) return [[], []];
@@ -243,15 +243,18 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, pro
   }, []);
 
   useEffect(() => { // when postloader propagates rsvp cache change, need to reflect
-    setRsvpStatusState(rsvpStatus)
-  }, [rsvpStatus]);
+    setRsvpStatusMapState(rsvpStatusMap)
+  }, [rsvpStatusMap]);
 
   const eventAddHelper = async (newRsvpStatus: RsvpStatus) => {
     if (isExpired.current) return;
-    const oldRsvpStatus = rsvpStatusState;
+    const oldRsvpStatus = rsvpStatusMapState[targetOccurrenceId];
     if (oldRsvpStatus === newRsvpStatus) return;
-    setRsvpStatusState(newRsvpStatus);
-    RsvpCache.setRsvpCacheForEmail(gathrPostData.docId, user.email, newRsvpStatus);
+    const oldRsvpStatusMap = {...rsvpStatusMapState};
+    const newRsvpStatusMap = {...rsvpStatusMapState};
+    newRsvpStatusMap[targetOccurrenceId] = newRsvpStatus;
+    setRsvpStatusMapState(newRsvpStatusMap);
+    await RsvpCache.setRsvpCacheForSelf(gathrPostData.docId, targetOccurrenceId, gathrPostData.startDate, newRsvpStatus);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
     let createdEvtId: string | null = null;
     let deletedEvt: Event | null = null;
@@ -278,8 +281,8 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, pro
     }
     const isSuccess = await addEvent(gathrPostData.docId, newRsvpStatus);
     if (!isSuccess) { // fallback if failed
-      RsvpCache.setRsvpCacheForEmail(gathrPostData.docId, user.email, oldRsvpStatus);
-      setRsvpStatusState(oldRsvpStatus);
+      await RsvpCache.setRsvpCacheForSelf(gathrPostData.docId, targetOccurrenceId, gathrPostData.startDate, oldRsvpStatus);
+      setRsvpStatusMapState(oldRsvpStatusMap);
       if (createdEvtId !== null) {
         await deleteEventAsync(createdEvtId);
       } else if (deletedEvt !== null) {
@@ -435,9 +438,9 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, pro
         }
         <View className="absolute bottom-0 flex-row justify-between w-full" pointerEvents="box-none">
           <ContextMenu
-            disabled={rsvpStatusState === "notInvited" || isExpired.current}
+            disabled={rsvpStatusMapState[targetOccurrenceId] === "notInvited" || isExpired.current}
             dropdownMenuMode
-            actions={rsvpStatusState === "notInvited" ? [
+            actions={rsvpStatusMapState[targetOccurrenceId] === "notInvited" ? [
               {title: "Attending"},
               {title: "Maybe"},
             ] : [
@@ -458,7 +461,7 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, pro
           >
             <TouchableOpacity
               className="p-2"
-              disabled={rsvpStatusState !== "notInvited" || isExpired.current}
+              disabled={rsvpStatusMapState[targetOccurrenceId] !== "notInvited" || isExpired.current}
               onPress={() => {
                 requestAllBasePermissions(true).then((granted) => {
                   if (granted) {
@@ -469,13 +472,13 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, pro
             >
               <BlurViewAdapted outerContainerClassName="mr-3 mt-3" innerContainerClassName="flex-row items-center p-1">
                 <MaterialIcons
-                  color={isExpired.current ? colors.appSecondary : rsvpStatusText[rsvpStatusState][1]}
-                  name={isExpired.current ? "event-busy" : rsvpStatusText[rsvpStatusState][2] as keyof typeof MaterialIcons.glyphMap}
+                  color={isExpired.current ? colors.appSecondary : rsvpStatusText[rsvpStatusMapState[targetOccurrenceId]][1]}
+                  name={isExpired.current ? "event-busy" : rsvpStatusText[rsvpStatusMapState[targetOccurrenceId]][2] as keyof typeof MaterialIcons.glyphMap}
                   size={25}
                 />
                 {isExpired.current ?
                   <Text className="text-appSecondary mx-1 font-semibold">Expired</Text> :
-                  <Text style={{color: rsvpStatusText[rsvpStatusState][1]}} className="mx-1 font-semibold">{rsvpStatusText[rsvpStatusState][0]}</Text>
+                  <Text style={{color: rsvpStatusText[rsvpStatusMapState[targetOccurrenceId]][1]}} className="mx-1 font-semibold">{rsvpStatusText[rsvpStatusMapState[targetOccurrenceId]][0]}</Text>
                 }
               </BlurViewAdapted>
             </TouchableOpacity>

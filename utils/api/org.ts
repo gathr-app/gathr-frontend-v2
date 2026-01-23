@@ -145,7 +145,7 @@ class AttendanceAnalyticsIndividualHandler {
 
   firestore: FirebaseFirestoreTypes.Module;
   postId: string;
-  occurrence: number;
+  occurrenceId: number;
   rsvpMappings: RsvpMapping[];
   additionalDataAllKeysSet: Set<string>;
   rsvpStatuses: Record<RsvpStatus, number>;
@@ -156,10 +156,10 @@ class AttendanceAnalyticsIndividualHandler {
   attendanceList: AttendancePerson[];
   isLoaded: boolean;
 
-  constructor(postId: string, occurrence: number, rsvpMappings: RsvpMapping[]) {
+  constructor(postId: string, occurrenceId: number, rsvpMappings: RsvpMapping[]) {
     this.firestore = getFirestore();
     this.postId = postId;
-    this.occurrence = occurrence;
+    this.occurrenceId = occurrenceId;
     this.rsvpMappings = rsvpMappings;
     this.additionalDataAllKeysSet = new Set();
     this.rsvpStatuses = {
@@ -182,7 +182,7 @@ class AttendanceAnalyticsIndividualHandler {
       const snapshot = await this.firestore
         .collection("attendanceMappings")
         .where("postId", "==", this.postId)
-        .where("occurrence", "==", this.occurrence)
+        .where("occurrenceId", "==", this.occurrenceId)
         .orderBy("at", "desc")
         .get();
       const resp: AttendanceMapping[] = [];
@@ -374,19 +374,20 @@ export class AttendanceAnalyticsHandler {
   static createOrUpdateCachedHandlers = (postId: string, rsvpMappings: RsvpMapping[]) => {
     const occurrenceMap: Record<number, RsvpMapping[]> = {};
     rsvpMappings.forEach((r) => {
-      if (!Object.hasOwn(occurrenceMap, r.occurrence)) {
-        occurrenceMap[r.occurrence] = [];
+      if (!Object.hasOwn(occurrenceMap, r.occurrenceId)) {
+        occurrenceMap[r.occurrenceId] = [];
       }
-      occurrenceMap[r.occurrence].push(r);
+      occurrenceMap[r.occurrenceId].push(r);
     });
-    const occurrences = Object.keys(occurrenceMap).map(Number).sort();
-    return occurrences.map((occurrence) => {
-      const handlerKey = `${postId}-${occurrence}`;
+    const rsvpMappingByOccurrence = Object.entries(occurrenceMap).map(([occ, r]) => [Number(occ), r[0].startDate, r] as [number, number, RsvpMapping[]]);
+    rsvpMappingByOccurrence.sort((a, b) => a[1] - b[1]);
+    return rsvpMappingByOccurrence.map(([occurrenceId, , filteredRsvpMappings]) => {
+      const handlerKey = `${postId}-${occurrenceId}`;
       if (Object.hasOwn(this.handlers, handlerKey)) {
-        this.handlers[handlerKey].rsvpMappings = rsvpMappings;
+        this.handlers[handlerKey].rsvpMappings = filteredRsvpMappings;
         return this.handlers[handlerKey];
       } else {
-        const newHandler = new AttendanceAnalyticsIndividualHandler(postId, occurrence, occurrenceMap[occurrence]);
+        const newHandler = new AttendanceAnalyticsIndividualHandler(postId, occurrenceId, filteredRsvpMappings);
         this.handlers[handlerKey] = newHandler;
         return newHandler;
       }
@@ -770,7 +771,7 @@ export const propagatePostUpdate = (mode: "create" | "update" | "delete", target
       {
         igPostData: null,
         gathrPostData: null,
-        rsvpMappings: [],
+        rsvpMappings: null,
         ...updatedPost,
       },
       ...CreatedPostLoader.postData,

@@ -4,8 +4,8 @@ import { deleteEventAsync, openEventInCalendarAsync } from "expo-calendar";
 import * as Haptics from "expo-haptics";
 import { Image } from "expo-image";
 import { useRouter } from "expo-router";
-import React, { useCallback, useEffect, useRef, useState } from "react";
-import { Alert, RefreshControl, Text, TouchableOpacity, View, ViewToken } from "react-native";
+import React, { useEffect, useRef, useState } from "react";
+import { RefreshControl, Text, TouchableOpacity, View } from "react-native";
 import Animated, {
   LinearTransition,
 } from "react-native-reanimated";
@@ -16,7 +16,7 @@ import { Spinner } from "@/components/progress";
 import { UpcomingEventPostLoader } from "@/utils/api/feed";
 import { addEvent } from "@/utils/api/user";
 import { RsvpCache } from "@/utils/cache";
-import { createEventFromGathrPostData, findEventInCalendar, formatDateRangeLocal, showTutorialMessage } from "@/utils/helpers";
+import { createEventFromGathrPostData, findEventInCalendar, formatDateRangeLocal } from "@/utils/helpers";
 import { RsvpStatus, BasePostExternalProps } from "@/utils/interfaces";
 import { GlobalData } from "@/utils/globalData";
 import { tutorialOverlayRef } from "@/components/tutorialOverlay";
@@ -35,6 +35,8 @@ interface Layout { width: number; height: number; x: number; y: number; color: s
 
 const Calendar = () => {
 
+  const targetOccurrenceId = 0; // TODO: target occurrence
+
   const router = useRouter();
   // when user comes to calendar tab from another tab, need to check calendar permissions
   const isFocused = useIsFocused();
@@ -51,20 +53,22 @@ const Calendar = () => {
 
   const acceptOrTentativeOrDeclineEvent = async (index: number, rsvpStatus: RsvpStatus) => {
     const oldPostProps = UpcomingEventPostLoader.postPropsList;
-    const docId = (oldPostProps[index] as BasePostExternalProps).gathrPostData.docId;
-    const oldRsvpStatus = (oldPostProps[index] as BasePostExternalProps).rsvpStatus;
-    const newPostProps = [...oldPostProps]; // need to create deep copy or set state fails
-    (newPostProps[index] as BasePostExternalProps).rsvpStatus = rsvpStatus;
+    const oldPost = oldPostProps[index] as BasePostExternalProps;
+    const docId = oldPost.gathrPostData.docId;
+    const oldRsvpStatus = oldPost.rsvpStatusMap[targetOccurrenceId] ?? "notInvited";
+    const newPostProps = [...oldPostProps];
+    const newPost = newPostProps[index] as BasePostExternalProps;
+    newPost.rsvpStatusMap[targetOccurrenceId] = rsvpStatus;
     UpcomingEventPostLoader.postPropsList = newPostProps; // reassign data in the loader
-    RsvpCache.setRsvpCacheForEmail(docId, user.email, rsvpStatus); // need to update cached rsvp state
+    RsvpCache.setRsvpCacheForSelf(docId, targetOccurrenceId, newPost.gathrPostData.startDate, rsvpStatus); // need to update cached rsvp state
     setPostProps(newPostProps); // and then set it to the state
     const isSuccess = await addEvent(docId, rsvpStatus);
     if (!isSuccess) { // fallback if failed
       UpcomingEventPostLoader.postPropsList = oldPostProps; // reassign data in the loader
-      RsvpCache.setRsvpCacheForEmail(docId, user.email, oldRsvpStatus); // need to update cached rsvp state
+      RsvpCache.setRsvpCacheForSelf(docId, targetOccurrenceId, newPost.gathrPostData.startDate, oldRsvpStatus); // need to update cached rsvp state
       setPostProps(oldPostProps); // and then set it to the state
     } else { // after api call success safely add/delete event if needed (for deletion, this is necessary, but for other 2 cases this is a fail-safe)
-      const gathrPostData = (oldPostProps[index] as BasePostExternalProps).gathrPostData;
+      const gathrPostData = oldPost.gathrPostData;
       const evt = await findEventInCalendar(gathrPostData);
       if (evt !== null) {
         if (rsvpStatus === "declined") {
@@ -124,7 +128,7 @@ const Calendar = () => {
             <View>
               <Text className="text-appSecondary font-bold mt-2 mb-4">{item}</Text>
             </View> :
-            <View className={`overflow-hidden ${item.rsvpStatus === "declined" ? "h-0" : "h-auto"}`}>
+            <View className={`overflow-hidden ${item.rsvpStatusMap[targetOccurrenceId] === "declined" ? "h-0" : "h-auto"}`}>{/* TODO: handle multiple rsvps */}
               <View className="flex-row">
                 <Image
                   className="rounded-full mr-2 mt-2"
@@ -187,11 +191,11 @@ const Calendar = () => {
                   </TouchableOpacity>
                   <View className="flex-row gap-2 mb-4 h-7">{/* Allow user to change their RSVP status */}
                     {rsvpStatuses.map(([rsvpStatus, rsvpButtonText], idx) =>
-                      <TouchableOpacity disabled={now.current.getTime() > item.gathrPostData.startDate} key={idx} className={`my-auto ${rsvpStatus === item.rsvpStatus ? "bg-appForeground" : ""} border-appForeground rounded-md px-2 py-1 border ${now.current.getTime() > item.gathrPostData.startDate ? "opacity-50" : ""}`} onPress={() => {
+                      <TouchableOpacity disabled={now.current.getTime() > item.gathrPostData.startDate} key={idx} className={`my-auto ${rsvpStatus === item.rsvpStatusMap[targetOccurrenceId] ? "bg-appForeground" : ""} border-appForeground rounded-md px-2 py-1 border ${now.current.getTime() > item.gathrPostData.startDate ? "opacity-50" : ""}`} onPress={() => {
                         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
                         acceptOrTentativeOrDeclineEvent(index, rsvpStatus);
-                      }}>
-                        <Text className={rsvpStatus === item.rsvpStatus ? "text-appPrimary" : "text-appForeground"}>{rsvpButtonText}</Text>
+                      }}>{/* TODO: handle multiple rsvps */}
+                        <Text className={rsvpStatus === item.rsvpStatusMap[targetOccurrenceId] ? "text-appPrimary" : "text-appForeground"}>{rsvpButtonText}</Text>{/* TODO: handle multiple rsvps */}
                       </TouchableOpacity>
                     )}
                   </View>

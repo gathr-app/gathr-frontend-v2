@@ -8,7 +8,7 @@ export type IsLoggedIn = "yes" | "no" | "unknown";
 export type FeedFilterChoice = "Your Interests" | "Your Orgs" | "Events Today" | "All" | "_org" | "_interest";
 export type ExtendedPermissionStatus = "granted" | "denied" | "undetermined" | "full";
 export type RsvpStatus = "accepted" | "declined" | "tentative" | "notResponded" | "notInvited";
-export type RsvpStatuses = { occurrence: number, rsvpStatus: RsvpStatus }[];
+export type UserRsvpStatusMap = Record<number, RsvpStatus>;
 
 export interface UserProps {
   name: string;
@@ -109,7 +109,7 @@ export interface GathrPostData {
 export interface IgGathrPostData {
   igPostData: IgPostData | null;
   gathrPostData: GathrPostData | null;
-  rsvpMappings: RsvpMapping[];
+  rsvpMappings: RsvpMapping[] | null;
 }
 
 export interface BasePostInternalProps {
@@ -121,7 +121,7 @@ export interface BasePostInternalProps {
 export interface BasePostExternalProps {
   profileCache: ProfileCacheItem;
   gathrPostData: GathrPostData;
-  rsvpStatuses: RsvpStatuses;
+  rsvpStatusMap: UserRsvpStatusMap;
 }
 
 export interface BasePostProps extends BasePostInternalProps, BasePostExternalProps { }
@@ -176,7 +176,7 @@ export interface RsvpMapping {
   at: number;
   startDate: number;
   status: RsvpStatus;
-  occurrence: number;
+  occurrenceId: number;
 }
 
 export interface AttendanceMapping {
@@ -184,7 +184,7 @@ export interface AttendanceMapping {
   on: string;
   at: number;
   byName: string;
-  occurrence: string;
+  occurrenceId: number;
   additionalData: Record<string, string | string[]>;
 }
 

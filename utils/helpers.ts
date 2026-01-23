@@ -6,7 +6,7 @@ import { Notifier, NotifierComponents } from "react-native-notifier";
 import * as Haptics from "expo-haptics";
 import { requestReview } from "expo-store-review";
 import { createNanoEvents } from "nanoevents";
-import { GathrPostData, MediaUrlItem, RsvpItem, RsvpStatus } from "./interfaces";
+import { GathrPostData, MediaUrlItem, RsvpStatus } from "./interfaces";
 import { GlobalData } from "@/utils/globalData";
 import { appConstants, PROJECT_DETAILS } from "@/utils/constants";
 import colors from "@/colors";

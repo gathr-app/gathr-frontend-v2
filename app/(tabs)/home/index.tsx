@@ -23,7 +23,6 @@ const Home = () => {
       goToBasePost(deepLinkData.post as string, user.email);
     } else if (deepLinkData.userId) {
       ProfileCache.getProfileById(deepLinkData.userId as string).then((cacheItem) => {
-        if (cacheItem === null) return;
         GlobalData.orgProps = {
           filterType: "_org",
           filterKey: deepLinkData.userId as string,
@@ -33,7 +32,7 @@ const Home = () => {
           memberCount: cacheItem.memberCount,
         }
         router.push("/home/orgPage");
-      })
+      });
     }
   }, []);
   return <HomeView />

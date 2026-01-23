@@ -163,10 +163,7 @@ const HomeView: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHo
     loadPosts(); // initial post load on mount
     // if we are on an org page, then we need to retrieve whether we are a member or not (this is cached)
     if (filterTypeState === "_org") {
-      ProfileCache.getProfileById(filterKeyState).then((profile) => {
-        if (!profile) return;
-        setIsJoined(profile.isMember);
-      });
+      ProfileCache.getProfileById(filterKeyState).then((profile) => { setIsJoined(profile.isMember); });
     }
   }, []);
 
@@ -468,7 +465,6 @@ const HomeView: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHo
             }
             <Text className="font-bold text-appSecondary mx-4 mb-3" onPress={() => {
               ProfileCache.getProfileById(filterKey).then((cacheItem) => {
-                if (cacheItem === null) return;
                 Linking.openURL(`mailto:${cacheItem.mostRecentAdmin}?subject=${cacheItem.shortName} - Reaching Out`);
               })
             }}>Contact</Text>

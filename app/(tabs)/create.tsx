@@ -19,7 +19,7 @@ import { setUserFromAuthUser } from "@/utils/user";
 import SemesterSummary from "@/components/createTabs/semesterSummary";
 import { LICENSED_DOMAINS } from "@/utils/constants";
 import { handleInstagramOauth } from "@/utils/api/oauth";
-import { FileUploadManager, FormResponseHandler, setLicensedOrgClaimsIfPresent, setNonLicensedOrgClaims } from "@/utils/api/org";
+import { FileUploadManager, setLicensedOrgClaimsIfPresent, setNonLicensedOrgClaims } from "@/utils/api/org";
 import { ProfileCache } from "@/utils/cache";
 import ContextMenu from "react-native-context-menu-view";
 import { EventEmitHandler, fetchJson, getUniversityDomain, handleError, showAlert } from "@/utils/helpers";
@@ -61,8 +61,7 @@ const Create = () => {
     const runAsync = async () => {
       if (user.orgId === null) return;
       const profile = await ProfileCache.getProfileById(user.orgId, true);
-      setMemberCount(profile?.memberCount ?? null);
-      if (!profile) return;
+      setMemberCount(profile.memberCount);
       if (profile.tags.length === 0) {
         router.push("orgOnboarding"); // need to onboard org if profile not set up
       }
@@ -122,45 +121,45 @@ const Create = () => {
   }, []);
 
   const nonLicensedIgLoginHelper = async () => {
-    const snapshot = await getFirestore().collection("nonLicensedTokenStore").where("email", "==", user.email).get();
-    const promises = snapshot.docs.map(async (doc) => {
-      const tok = doc.data().tok as string;
-      const profileUrl = `https://graph.instagram.com/v22.0/me?fields=user_id&access_token=${tok}`;
-      const respJson = await fetchJson(profileUrl);
-      if (respJson?.user_id === undefined) {
-        return null;
+    try {
+      const snapshot = await getFirestore().collection("nonLicensedTokenStore").where("email", "==", user.email).get();
+      const promises = snapshot.docs.map(async (doc) => {
+        const tok = doc.data().tok as string;
+        const profileUrl = `https://graph.instagram.com/v22.0/me?fields=user_id&access_token=${tok}`;
+        const respJson = await fetchJson(profileUrl);
+        if (respJson?.user_id === undefined) throw new Error("Unable to retrieve Instagram user ID");
+        const mappingSnapshot = await getFirestore().collection("nonLicensedIgProfileMappings").where("igUserId", "==", respJson.user_id).get();
+        if (mappingSnapshot.empty) throw new Error("This Instagram account isn't registered");
+        const orgId = mappingSnapshot.docs[0].data().orgId as string;
+        const profile = await ProfileCache.getProfileById(orgId);
+        return { title: profile.fullName, img: profile.profilePicUrl, tok: tok, orgId: orgId };
+      });
+      const profiles: (BottomSheetSelectionItem & { tok?: string, orgId?: string })[] = await Promise.all(promises);
+      profiles.push({ title: "Connect Another Organization", icon: "add" });
+      let selectionResult: {
+          title: string;
+          idx: number;
+      } | null = { title: "Connect Another Organization", idx: 0 };
+      if (profiles.length > 1) {
+        selectionResult = await showBottomSheetSelector({ items: profiles });
       }
-      const mappingSnapshot = await getFirestore().collection("nonLicensedIgProfileMappings").where("igUserId", "==", respJson.user_id).get();
-      if (mappingSnapshot.empty) return null;
-      const orgId = mappingSnapshot.docs[0].data().orgId as string;
-      const profile = await ProfileCache.getProfileById(orgId);
-      if (profile === null) return null;
-      return { title: profile.fullName, img: profile.profilePicUrl, tok: tok, orgId: orgId };
-    });
-    const profiles_ = await Promise.all(promises);
-    const profiles: (BottomSheetSelectionItem & { tok?: string, orgId?: string })[] = profiles_.filter((p) => p !== null);
-    profiles.push({ title: "Connect Another Organization", icon: "add" });
-    let selectionResult: {
-        title: string;
-        idx: number;
-    } | null = { title: "Connect Another Organization", idx: 0 };
-    if (profiles.length > 1) {
-      selectionResult = await showBottomSheetSelector({ items: profiles });
-    }
-    if (selectionResult === null) return;
-    if (selectionResult.idx === profiles.length - 1) {
-      const igAuthRes = await handleInstagramOauth();
-      const authUser = auth().currentUser;
-      if (authUser === null || igAuthRes === null) return;
-      await authUser.getIdTokenResult(true); // force token update to get claims
-      await setUserFromAuthUser(authUser, setUser);
-    } else {
-      if (profiles[selectionResult.idx].orgId === user.orgId) return;
-      const authUser = auth().currentUser;
-      if (authUser === null) return;
-      const res = await setNonLicensedOrgClaims(profiles[selectionResult.idx].tok!);
-      await authUser.getIdTokenResult(true);
-      await setUserFromAuthUser(authUser, setUser);
+      if (selectionResult === null) return;
+      if (selectionResult.idx === profiles.length - 1) {
+        const igAuthRes = await handleInstagramOauth();
+        const authUser = auth().currentUser;
+        if (authUser === null || igAuthRes === null) return;
+        await authUser.getIdTokenResult(true); // force token update to get claims
+        await setUserFromAuthUser(authUser, setUser);
+      } else {
+        if (profiles[selectionResult.idx].orgId === user.orgId) return;
+        const authUser = auth().currentUser;
+        if (authUser === null) return;
+        const res = await setNonLicensedOrgClaims(profiles[selectionResult.idx].tok!);
+        await authUser.getIdTokenResult(true);
+        await setUserFromAuthUser(authUser, setUser);
+      }
+    } catch (err) {
+      handleError(err);
     }
   }
 
@@ -261,9 +260,6 @@ const Create = () => {
                     const yourOrgs = await Promise.all(snapshot.docs.map(async (doc) => {
                       const orgId = doc.data().orgId as string;
                       const profileCache = await ProfileCache.getProfileById(orgId);
-                      if (profileCache === null) {
-                        throw new Error("Could not find organization for given ID");
-                      }
                       return { title: profileCache.fullName, orgId: orgId };
                     }));
                     const selectionResult = await showBottomSheetSelector({ items: yourOrgs });

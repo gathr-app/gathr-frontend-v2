@@ -1,5 +1,5 @@
 import { Gesture } from "react-native-gesture-handler";
-import { IgGathrPostData, GathrPostData, RsvpItem, OrgProps } from "./interfaces";
+import { IgGathrPostData, GathrPostData, RsvpMapping, OrgProps } from "./interfaces";
 
 export class GlobalData { // placed in separate file to avoid cyclic imports
   static notifPressCode: string | null = null;
@@ -8,7 +8,7 @@ export class GlobalData { // placed in separate file to avoid cyclic imports
   static isReview = false; // during ios/instagram app review, we need to expose a "test university" with gmail login so that the reviewers can access the app
   static gathrSummaryPostData: {
     gathrPostData: GathrPostData;
-    rsvpItem: RsvpItem;
+    rsvpMappings: RsvpMapping[];
   } | null = null;
   static nativeScrollGesture = Gesture.Native();
   static orgProps: OrgProps | null = null;

@@ -1,18 +1,18 @@
 import { View, Text, TouchableOpacity } from "react-native";
 import React, { useEffect, useState } from "react";
 import { Image } from "expo-image";
-import { RsvpItem, GathrPostData } from "@/utils/interfaces";
+import { RsvpMapping, GathrPostData } from "@/utils/interfaces";
 import { useRouter } from "expo-router";
 import { useIsFocused } from "@react-navigation/native";
 import { GlobalData } from "@/utils/globalData";
-import { FormResponseHandler, updatePoints } from "@/utils/api/org";
+import { AttendanceAnalyticsHandler, updatePoints } from "@/utils/api/org";
 import { formatDateRangeLocal, formatPercentage } from "@/utils/helpers";
 import { summaryBarColors } from "@/utils/constants";
 import { BarChartItem } from "./barChartItem";
 
-const SemesterSummaryItem: React.FC<{ postData: { gathrPostData: GathrPostData, rsvpItem: RsvpItem }; isPointMode: boolean }> = ({ postData, isPointMode }) => {
+const SemesterSummaryItem: React.FC<{ postData: { gathrPostData: GathrPostData, rsvpMappings: RsvpMapping[] }; isPointMode: boolean }> = ({ postData, isPointMode }) => {
 
-  const [points, setPoints] = useState(postData.rsvpItem.points);
+  const [points, setPoints] = useState(0); // TODO: points
   const [isSaveButtonDisabled, setIsSaveButtonDisabled] = useState(false);
 
   const router = useRouter();
@@ -22,7 +22,8 @@ const SemesterSummaryItem: React.FC<{ postData: { gathrPostData: GathrPostData, 
     GlobalData.gathrSummaryPostData = null;
   }, [isFocused]);
 
-  const handler = FormResponseHandler.getHandlerFromRsvpCache(postData.rsvpItem);
+  const handlers = AttendanceAnalyticsHandler.createOrUpdateCachedHandlers(postData.gathrPostData.docId, postData.rsvpMappings);
+  const handler = handlers[0]; // TODO: multiple handlers
 
   const metrics = [
     formatPercentage((handler.memberPresent + handler.guestPresent) / (handler.memberPresent + handler.guestPresent + handler.memberAbsent + handler.guestAbsent)),
@@ -64,7 +65,7 @@ const SemesterSummaryItem: React.FC<{ postData: { gathrPostData: GathrPostData, 
             <TouchableOpacity disabled={isSaveButtonDisabled} className={`rounded bg-appForeground items-center justify-center flex-grow w-32 ${isSaveButtonDisabled ? "opacity-70" : ""}`} onPress={() => {
               setIsSaveButtonDisabled(true);
               updatePoints(postData.gathrPostData.docId, points).then(() => {
-                handler.updatePoints(points);
+                // handler.updatePoints(points); TODO: handle points
                 setIsSaveButtonDisabled(false);
               });
             }}>

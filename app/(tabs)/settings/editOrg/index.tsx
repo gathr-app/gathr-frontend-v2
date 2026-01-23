@@ -33,13 +33,12 @@ const EditOrg = () => {
       }
     });
     if (user.orgId === null) return;
-    ProfileCache.getProfileById(user.orgId).then((profileCache) => { setBio(profileCache?.bio ?? ""); });
+    ProfileCache.getProfileById(user.orgId).then((profileCache) => { setBio(profileCache.bio ?? ""); });
   }, []);
 
   const getMajorsOrTags = async (mode: "majors" | "tags"): Promise<(string | null)[]> => {
     if (user.orgId === null) return [null];
     const profile = await ProfileCache.getProfileById(user.orgId, true);
-    if (profile === null) return [null];
     const res = mode === "majors" ? profile.majors : profile.tags;
     return res.length === 0 ? [null] : res;
   };
@@ -144,7 +143,7 @@ const EditOrg = () => {
           const isSuccess = await updateOrg(newData);
           const profileCache = await ProfileCache.getProfileById(user.orgId!);
           ProfileCache.updateItem(user.orgId!, {
-            ...profileCache!,
+            ...profileCache,
             ...newData,
           });
           setNavigationDismissDisabled(false);

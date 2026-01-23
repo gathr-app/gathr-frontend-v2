@@ -653,7 +653,7 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean, setIsPreviewingM
                 permalink: permalink,
                 docId: createUpdateResult.docId,
               },
-              rsvpItem: await RsvpCache.fetchRsvpItem(createUpdateResult.docId, true),
+              rsvpMappings: await RsvpCache.getFullRsvpMappings(createUpdateResult.docId, true),
             });
             if (isCreating) {
               GlobalData.writePostFlag = "create";

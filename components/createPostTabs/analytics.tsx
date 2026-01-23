@@ -4,12 +4,11 @@ import React, { useEffect, useState } from "react";
 import { Alert, Platform, RefreshControl, ScrollView, Text, TouchableOpacity, View } from "react-native";
 import ContextMenu from "react-native-context-menu-view";
 
-import { FormResponseHandler, propagatePostUpdate, sendAnalyticsMail } from "@/utils/api/org";
+import { AttendanceAnalyticsHandler, propagatePostUpdate, sendAnalyticsMail } from "@/utils/api/org";
 import { formatTimeLocal, showAlert } from "@/utils/helpers";
 import { RsvpMapping, AttendancePerson, GathrPostData } from "@/utils/interfaces";
 import { Spinner } from "../progress";
 import { GlobalData } from "@/utils/globalData";
-import { useGlobalContext } from "@/app/_layout";
 
 const rsvpTextMappings = {
   accepted: ["Accepted", "text-appSuccess"],
@@ -19,7 +18,7 @@ const rsvpTextMappings = {
   notInvited: ["No RSVP", "text-appSecondary"],
 };
 
-const Analytics: React.FC<{ gathrPostData: GathrPostData, rsvpMappings: RsvpMapping[] }> = ({ gathrPostData, rsvpMappings }) => {
+const Analytics: React.FC<{ gathrPostData: GathrPostData, rsvpMappings: RsvpMapping[] | null }> = ({ gathrPostData, rsvpMappings }) => {
 
   const [attendanceList, setAttendanceList] = useState<{
     list: AttendancePerson[];
@@ -35,15 +34,17 @@ const Analytics: React.FC<{ gathrPostData: GathrPostData, rsvpMappings: RsvpMapp
   const [isRefreshing, setIsRefreshing] = useState(false);
 
   const runAttendanceUpdate = async () => {
-    const handler = FormResponseHandler.getHandlerFromRsvpCache(rsvpItem);
+    if (rsvpMappings === null) return;
+    const handlers = AttendanceAnalyticsHandler.createOrUpdateCachedHandlers(gathrPostData.docId, rsvpMappings);
+    const handler = handlers[0]; // TODO: multiple handlers
     setAttendanceList(null);
-    await handler.refreshIfNeeded()
+    await handler.load()
     setAttendanceList({
       list: handler.attendanceList,
-      accepted: rsvpItem.accepted.length,
-      declined: rsvpItem.declined.length,
-      tentative: rsvpItem.tentative.length,
-      notResponded: rsvpItem.notResponded.length,
+      accepted: handler.rsvpStatuses.accepted,
+      declined: handler.rsvpStatuses.declined,
+      tentative: handler.rsvpStatuses.tentative,
+      notResponded: handler.rsvpStatuses.notResponded,
       memberPresent: handler.memberPresent,
       memberAbsent: handler.memberAbsent,
       guestPresent: handler.guestPresent,
@@ -55,17 +56,18 @@ const Analytics: React.FC<{ gathrPostData: GathrPostData, rsvpMappings: RsvpMapp
     runAttendanceUpdate();
   }, []);
 
-  if (attendanceList === null || rsvpItem === null) return <Spinner />;
+  if (attendanceList === null || rsvpMappings === null) return <Spinner />;
   return (
     <ScrollView contentContainerClassName="flex-grow" showsVerticalScrollIndicator={false} refreshControl={
       <RefreshControl
         refreshing={isRefreshing}
         onRefresh={() => {
           setIsRefreshing(true);
-          FormResponseHandler.getHandlerFromRemote(gathrPostData.docId).then((handler) => {
-            handler.refresh().then(() => {
+          AttendanceAnalyticsHandler.getHandlersFromRemote(gathrPostData.docId).then((handlers) => {
+            const handler = handlers[0]; // TODO: multiple handlers
+            handler.load().then(() => {
               GlobalData.writePostFlag = "attendanceRefresh";
-              propagatePostUpdate("update", "docId", gathrPostData.docId, { rsvpItem: handler.rsvpItem });
+              propagatePostUpdate("update", "docId", gathrPostData.docId, { rsvpMappings: handler.rsvpMappings });
               setIsRefreshing(false);
               setAttendanceList((curr) => ({
                 ...curr!,
@@ -90,11 +92,13 @@ const Analytics: React.FC<{ gathrPostData: GathrPostData, rsvpMappings: RsvpMapp
             ]} onPress={(e) => {
               if (e.nativeEvent.index === 0) {
                 const setClipboard = Platform.OS === "ios" ? Clipboard.setUrlAsync : Clipboard.setStringAsync;
-                setClipboard(`https://getgathr.app/app/home?formId=${rsvpItem.formId}`);
+                setClipboard(`https://getgathr.app/app/home?formId=${gathrPostData.docId}&occurrence=${0}`); // TODO: select occurence
                 showAlert("Link copied!");
               } else if (e.nativeEvent.index === 1) {
                 Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Rigid);
-                const csv = FormResponseHandler.getHandlerFromRsvpCache(rsvpItem!).constructCsv();
+                const handlers = AttendanceAnalyticsHandler.createOrUpdateCachedHandlers(gathrPostData.docId, rsvpMappings);
+                const handler = handlers[0]; // TODO: multiple handlers
+                const csv = handler.constructCsv();
                 if (csv === "") {
                   Alert.alert(
                     "",

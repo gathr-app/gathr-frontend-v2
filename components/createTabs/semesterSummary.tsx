@@ -1,11 +1,11 @@
 import { View, Text, TouchableOpacity, RefreshControl, ScrollView, Alert } from "react-native";
 import React, { useEffect, useRef, useState } from "react";
 import { formatPercentage, getRecentSemesters, showAlert } from "@/utils/helpers";
-import { FormResponseHandler, sendAnalyticsMail } from "@/utils/api/org";
+import { AttendanceAnalyticsHandler, sendAnalyticsMail } from "@/utils/api/org";
 import ContextMenu from "react-native-context-menu-view";
 import { MaterialIcons } from "@expo/vector-icons";
 import SemesterSummaryItem from "../semesterSummaryItem";
-import { RsvpItem, GathrPostData } from "@/utils/interfaces";
+import { RsvpMapping, GathrPostData } from "@/utils/interfaces";
 import { Spinner } from "../progress";
 import { summaryBarColors } from "@/utils/constants";
 import { BarChartItem } from "../barChartItem";
@@ -18,16 +18,16 @@ const semesterOptions = getRecentSemesters(12);
 
 const SemesterSummary = () => {
 
-  const loadSummaryData = async (force: boolean = false) => {
+  const loadSummaryData = async (shouldRefresh: boolean = false) => {
     setSummaryData((curr) => ({
       ...curr,
       isLoading: true,
     }));
-    await FormResponseHandler.refreshAll(selectedSemester, force);
+    await AttendanceAnalyticsHandler.loadAll(selectedSemester, shouldRefresh);
     setSummaryData((curr) => ({
       ...curr,
-      postData: FormResponseHandler.semesterMappings[selectedSemester],
-      stats: FormResponseHandler.stats[selectedSemester],
+      postData: AttendanceAnalyticsHandler.semesterMappings[selectedSemester],
+      stats: AttendanceAnalyticsHandler.stats[selectedSemester],
       isLoading: false,
     }));
   };
@@ -36,7 +36,7 @@ const SemesterSummary = () => {
   const [isPullRefreshing, setIsPullRefreshing] = useState(false);
   // const [segmentedSelectedIdx, setSegmentedSelectedIdx] = useState(0);
   const [summaryData, setSummaryData] = useState<{
-    postData: { gathrPostData: GathrPostData, rsvpItem: RsvpItem }[];
+    postData: { gathrPostData: GathrPostData, rsvpMappings: RsvpMapping[] }[];
     stats: {
       eventCount: number;
       accepted: number;
@@ -59,7 +59,7 @@ const SemesterSummary = () => {
   const lastCheckedOrgId = useRef(user.orgId)
   useEffect(() => {
     if (lastCheckedOrgId.current !== user.orgId) {
-      FormResponseHandler.clear();
+      AttendanceAnalyticsHandler.clear();
       lastCheckedOrgId.current = user.orgId;
     }
     loadSummaryData();
@@ -129,7 +129,7 @@ const SemesterSummary = () => {
                     return;
                   }
                   if (e.nativeEvent.index === 0) {
-                    const csvData = FormResponseHandler.constructFullCsv(selectedSemester);
+                    const csvData = AttendanceAnalyticsHandler.constructFullCsv(selectedSemester);
                     sendAnalyticsMail(selectedSemester, csvData).then((isSuccess) => {
                       if (isSuccess) {
                         showAlert("Data sent to your email");

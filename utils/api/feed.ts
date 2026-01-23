@@ -1,12 +1,12 @@
-import { FirebaseFirestoreTypes, getFirestore } from "@react-native-firebase/firestore";
+import { FieldPath, firebase, FirebaseFirestoreTypes, getFirestore } from "@react-native-firebase/firestore";
 import { ProfileCache, RsvpCache } from "../cache";
-import { rsvpStatusFromRsvpItem, formatMonthYearLocal, getUniversityDomain, handleError } from "../helpers";
-import { RsvpItem, RsvpStatus, BasePostExternalProps, FeedFilter, FeedFilterChoice, GathrPostData, MediaUrlItem } from "../interfaces";
+import { formatMonthYearLocal, getUniversityDomain, handleError } from "../helpers";
+import { RsvpMapping, RsvpStatus, BasePostExternalProps, FeedFilter, FeedFilterChoice, GathrPostData, MediaUrlItem, UserRsvpStatusMap, ProfileCacheItem } from "../interfaces";
 import { getFunctions, httpsCallable } from "@react-native-firebase/functions";
 import { router } from "expo-router";
 import { GlobalData } from "../globalData";
 
-export const getOneBasePost = async (docId: string, email: string): Promise<BasePostExternalProps | null> => {
+export const getOneBasePost = async (docId: string): Promise<BasePostExternalProps | null> => {
   try {
     const doc = await getFirestore().collection("posts").doc(docId).get();
     if (!doc.exists()) return null;
@@ -14,14 +14,13 @@ export const getOneBasePost = async (docId: string, email: string): Promise<Base
       ...doc.data()!,
       docId,
     } as GathrPostData;
-    const [profileCache, rsvpStatus] = await Promise.all([
+    const [profileCache, rsvpStatusMap] = await Promise.all([
       ProfileCache.getProfileById(gathrPostData.orgId),
-      RsvpCache.getRsvpStatusForEmail(doc.id, email),
+      RsvpCache.getUserRsvpStatusMap(doc.id),
     ]);
-    if (profileCache === null || rsvpStatus === null) return null;
     return {
       gathrPostData: gathrPostData,
-      rsvpStatus: rsvpStatus,
+      rsvpStatusMap: rsvpStatusMap,
       profileCache: profileCache,
     } as BasePostExternalProps;
   } catch {
@@ -29,8 +28,8 @@ export const getOneBasePost = async (docId: string, email: string): Promise<Base
   }
 };
 
-export const goToBasePost = (docId: string, email: string, baseRoute: string = "home") => {
-  getOneBasePost(docId, email).then((injectedPost) => {
+export const goToBasePost = (docId: string, baseRoute: string = "home") => {
+  getOneBasePost(docId).then((injectedPost) => {
     if (injectedPost === null) return;
     router.replace(baseRoute);
     GlobalData.orgProps = {
@@ -90,11 +89,10 @@ export class GathrPostLoader {
 
   async propagateRsvpCache() {
     const newPropsPromises = this.postPropsList.map(async (basePostProps) => {
-      const newStatus_ = await RsvpCache.getRsvpStatusForEmail(basePostProps.gathrPostData.docId, this.email);
-      const newStatus = newStatus_ ?? basePostProps.rsvpStatus;
+      const newMap = await RsvpCache.getUserRsvpStatusMap(basePostProps.gathrPostData.docId);
       return {
         ...basePostProps,
-        rsvpStatus: newStatus,
+        rsvpStatus: newMap,
       } as BasePostExternalProps;
     });
     this.postPropsList = await Promise.all(newPropsPromises);
@@ -160,20 +158,18 @@ export class GathrPostLoader {
           ...doc.data(),
           docId: doc.id,
         } as GathrPostData;
-        const [profileCache, rsvpStatus] = await Promise.all([
+        const [profileCache, rsvpStatusMap] = await Promise.all([
           ProfileCache.getProfileById(postData.orgId),
-          RsvpCache.getRsvpStatusForEmail(doc.id, this.email),
+          RsvpCache.getUserRsvpStatusMap(doc.id),
         ]);
-        if (!rsvpStatus) throw new Error("Failed to retrieve rsvp status")
-        if (!profileCache) throw new Error("Failed to retrieve profile");
-        return { docId: doc.id, profileCache, postData, rsvpStatus };
+        return { docId: doc.id, profileCache, postData, rsvpStatusMap };
       });
       const postItems = await Promise.all(postPromises);
       this.lastDate = [postItems[postItems.length - 1].postData.expired!, postItems[postItems.length - 1].postData.createdAt!];
       const newPosts: BasePostExternalProps[] = postItems.map((postItem) => ({
         profileCache: postItem.profileCache,
         gathrPostData: postItem.postData,
-        rsvpStatus: postItem.rsvpStatus,
+        rsvpStatusMap: postItem.rsvpStatusMap,
       }));
       if (this.feedFilterType === "Events Today") {
         newPosts.sort((a, b) => {
@@ -197,87 +193,33 @@ export class GathrPostLoader {
   };
 };
 
-class UpcomingPostPaginator {
-  lastDate: number;
-  noMoreLeft: boolean;
-  email: string;
-  rsvpStatus: RsvpStatus;
-  batchSize: number;
-  firestore: FirebaseFirestoreTypes.Module;
-
-  constructor(email: string, rsvpStatus: RsvpStatus, batchSize: number) {
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    this.lastDate = today.getTime();
-    this.noMoreLeft = false;
-    this.email = email;
-    this.rsvpStatus = rsvpStatus;
-    this.batchSize = batchSize;
-    this.firestore = getFirestore();
-  }
-
-  reset = () => {
-    this.lastDate = Date.now();
-    this.noMoreLeft = false;
-  }
-
-  getRsvpsPerRsvpStatus = async (): Promise<Record<string, RsvpItem>> => {
-    if (this.noMoreLeft) {
-      return {};
-    }
-    const query = this.firestore.collection("rsvps").where(this.rsvpStatus, "array-contains", this.email).orderBy("startDateWithEntropy", "asc").startAfter(this.lastDate);
-    const snapshot = await query.limit(this.batchSize).get();
-    if (snapshot.empty) {
-      this.noMoreLeft = true;
-      return {};
-    }
-    const rsvpItems: Record<string, RsvpItem> = {};
-    for (let i = 0; i < snapshot.docs.length; i++) {
-      const doc = snapshot.docs[i];
-      const data = doc.data() as RsvpItem;
-      rsvpItems[doc.id] = data;
-      if (i === snapshot.docs.length - 1) {
-        this.lastDate = data.startDateWithEntropy;
-      }
-    }
-    return rsvpItems;
-  }
-}
-
 export class UpcomingEventPostLoader {
-  static batchSize = 6;
+  static batchSize = 10;
   static postPropsList: (string | BasePostExternalProps)[] = [];
   static isLoading = false;
   static noMoreLeft = false;
+  static lastItem = [Date.now(), ""];
   static firestore = getFirestore();
   static email: string | null = null;
-  static paginators: UpcomingPostPaginator[] = [];
 
   static setEmail = (email: string) => {
     this.email = email;
-    this.paginators = [
-      new UpcomingPostPaginator(email, "accepted", this.batchSize),
-      // new UpcomingPostPaginator(email, "declined", this.batchSize), // do not show declined events
-      new UpcomingPostPaginator(email, "tentative", this.batchSize),
-      new UpcomingPostPaginator(email, "notResponded", this.batchSize),
-    ];
   }
 
   static reset = () => {
     this.postPropsList.length = 0;
     this.isLoading = false;
     this.noMoreLeft = false;
-    this.paginators.forEach((paginator) => { paginator.reset(); });
+    this.lastItem = [Date.now(), ""];
   }
 
   static async propagateRsvpCache() {
     const newPropsPromises = this.postPropsList.map(async (basePostProps) => {
       if (typeof basePostProps === "string") return basePostProps;
-      const newStatus_ = await RsvpCache.getRsvpStatusForEmail(basePostProps.gathrPostData.docId, this.email!);
-      const newStatus = newStatus_ ?? basePostProps.rsvpStatus;
+      const newMap = await RsvpCache.getUserRsvpStatusMap(basePostProps.gathrPostData.docId);
       return {
         ...basePostProps,
-        rsvpStatus: newStatus,
+        rsvpStatusMap: newMap,
       } as BasePostExternalProps;
     });
     this.postPropsList = await Promise.all(newPropsPromises);
@@ -288,36 +230,31 @@ export class UpcomingEventPostLoader {
       if (this.email === null) throw new Error("Email null");
       if (this.noMoreLeft || this.isLoading) return;
       this.isLoading = true;
-      const rsvpsPerRsvpStatus = await Promise.all(
-        this.paginators.map((paginator) => paginator.getRsvpsPerRsvpStatus())
-      );
-      const allRsvps = rsvpsPerRsvpStatus.reduce((acc, curr) => ({...acc, ...curr}), {});
-      const docIds = Object.keys(allRsvps);
-      if (docIds.length === 0) {
+      const snap = await this.firestore.collection("rsvpMappings").where("by", "==", this.email).orderBy("startDate", "asc").orderBy(firebase.firestore.FieldPath.documentId()).startAfter(...this.lastItem).limit(this.batchSize).get();
+      const rsvpMappings = snap.docs.map((d) => d.data() as RsvpMapping);
+      if (rsvpMappings.length === 0) {
         this.noMoreLeft = true;
         return;
       }
-      const postSnapshot = await this.firestore.collection("posts").where("__name__", "in", docIds).get();
-      const orgIds = postSnapshot.docs.map((doc) => (doc.data() as GathrPostData).orgId);
+      const postSnapshot = await this.firestore.collection("posts").where("__name__", "in", rsvpMappings.map((r) => r.on)).get();
+      const gathrPosts = postSnapshot.docs.map((doc) => doc.data() as GathrPostData);
+      const orgIds = gathrPosts.map((p) => p.orgId);
       const profileCaches = await ProfileCache.getProfilesByIds(orgIds);
-      let postProps: BasePostExternalProps[] = [];
-      if (profileCaches === null) return;
-      for (let i = 0; i < postSnapshot.docs.length; i++) {
-        const doc = postSnapshot.docs[i];
-        const gathrPostData = {
-          ...doc.data(),
-          docId: doc.id,
-        } as GathrPostData;
-        const rsvpItem = allRsvps[doc.id];
-        const basePostProps = {
-          profileCache: profileCaches[i],
-          gathrPostData: gathrPostData,
-          rsvpStatus: rsvpStatusFromRsvpItem(this.email, rsvpItem),
-        } as BasePostExternalProps;
-        postProps.push(basePostProps);
+      const postMap: Record<string, [GathrPostData, ProfileCacheItem, UserRsvpStatusMap]> = {};
+      const promises = [];
+      for (let i = 0; i < gathrPosts.length; i++) {
+        const promise = RsvpCache.getUserRsvpStatusMap(gathrPosts[i].docId).then((rsvpStatusMap) => {
+          postMap[gathrPosts[i].docId] = [gathrPosts[i], profileCaches[i], rsvpStatusMap];
+        });
+        promises.push(promise);
       }
+      await Promise.all(promises);
+      let postProps: BasePostExternalProps[] = rsvpMappings.map((r) => ({
+        gathrPostData: postMap[r.on][0],
+        profileCache: postMap[r.on][1],
+        rsvpStatusMap: postMap[r.on][2],
+      }));
       postProps = [...this.postPropsList.filter((item) => typeof item !== "string"), ...postProps];
-      postProps.sort((a, b) => a.gathrPostData.startDate - b.gathrPostData.startDate);
       const interLeavedPostProps: (string | BasePostExternalProps)[] = [];
       let lastMonth = "";
       for (const post of postProps) {
@@ -329,6 +266,7 @@ export class UpcomingEventPostLoader {
         interLeavedPostProps.push(post);
       }
       this.postPropsList = interLeavedPostProps;
+      this.lastItem
     } catch (error) {
       handleError(error);
     } finally {

@@ -134,7 +134,7 @@ const CreateTab: React.FC<{ igLoginLoading: boolean, setIgLoginLoading: React.Di
       <FloatingButtonSet ref={floatingButtonSetRef} className="absolute flex-col-reverse bottom-[11.25rem] right-5" buttons={[
         {iconStr: "photo", onPress: () => {
           Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-          GlobalData.postData = { igPostData: null, gathrPostData: null, rsvpItem: null };
+          GlobalData.postData = { igPostData: null, gathrPostData: null, rsvpMappings: null };
           router.push("createPostWrapper");
         }},
         {iconStr: "instagram", onPress: () => {
