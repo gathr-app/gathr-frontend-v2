@@ -12,6 +12,12 @@ export const isReviewMode = async (): Promise<boolean> => {
   return false;
 };
 
+export const shouldForceLatestVersion = async (): Promise<boolean> => {
+  const latestVer = await MetadataHandler.getMetadataItem("breakingForceUpdate");
+  if (latestVer === "none") return false;
+  return latestVer !== Application.nativeApplicationVersion;
+};
+
 export class MetadataHandler {
   private static firestore = getFirestore();
   private static metadata: Record<string, string> = {};
