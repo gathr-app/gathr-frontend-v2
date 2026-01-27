@@ -15,7 +15,7 @@ const Auth: React.FC = () => {
   const horizontalLeftMovement = useRef(new Animated.Value(0)).current;
 
   const [selectedIdx, setSelectedIdx] = useState<number | null>(0);
-  const [showReviewOption, setShowReviewOption] = useState(true);
+  const [showReviewOption, setShowReviewOption] = useState(false);
   const reviewCounter = useRef(0);
 
   useEffect(() => {
