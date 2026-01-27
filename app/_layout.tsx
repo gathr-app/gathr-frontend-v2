@@ -26,7 +26,7 @@ import "@/utils/interopCssHelper";
 import { setUserFromAuthUser } from "@/utils/user";
 import { getFirestore } from "@react-native-firebase/firestore";
 import "../global.css";
-import { isReviewMode } from "@/utils/api/metadata";
+import { isReviewMode, shouldForceLatestVersion } from "@/utils/api/metadata";
 import { LICENSED_DOMAINS } from "@/utils/constants";
 import { loadAsync } from "expo-font";
 import { TutorialOverlay } from "@/components/tutorialOverlay";
@@ -217,6 +217,11 @@ const RootLayout: React.FC = () => {
         isReviewMode(),
         loadAsync("MABlackItalic", require("@/assets/fonts/MontserratAlternates-BlackItalic.ttf")),
       ]);
+      const forceUpdate = await shouldForceLatestVersion();
+      if (forceUpdate) {
+        withNavigationAnimation(() => { router.replace("breakingForceUpdate"); });
+        return;
+      }
       GlobalData.isReview = isReview;
       if (isLoggedIn !== null) {
         setIsLoggedIn(isLoggedIn);
