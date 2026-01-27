@@ -41,7 +41,7 @@ const CreateTab: React.FC<{ igLoginLoading: boolean, setIgLoginLoading: React.Di
 
   useEffect(() => {
     const runAsync = async () => {
-      CreatedPostLoader.reset();
+      CreatedPostLoader.clearPosts();
       IgPostLoader.resetPosts();
       await loadPosts(); // load posts on auth success
     };
@@ -89,7 +89,7 @@ const CreateTab: React.FC<{ igLoginLoading: boolean, setIgLoginLoading: React.Di
             onRefresh={() => {
               setIsPullRefreshing(true);
               setPostData([]);
-              CreatedPostLoader.reset();
+              CreatedPostLoader.clearPosts();
               loadPosts().then(() => {
                 setIsPullRefreshing(false);
                 setPostData(CreatedPostLoader.postData);

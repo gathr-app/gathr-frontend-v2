@@ -371,13 +371,15 @@ export class AttendanceAnalyticsHandler {
     this.orgId = orgId;
   };
 
-  static createOrUpdateCachedHandlers = (postId: string, rsvpMappings: RsvpMapping[]) => {
+  static createOrUpdateCachedHandlers = (post: GathrPostData, rsvpMappings: RsvpMapping[]) => {
+    const postId = post.docId;
+    const occurrences = post.occurrences;
     const occurrenceMap: Record<number, RsvpMapping[]> = {};
+    occurrences.forEach((o) => { occurrenceMap[o.occurrenceId] = []; });
     rsvpMappings.forEach((r) => {
-      if (!Object.hasOwn(occurrenceMap, r.occurrenceId)) {
-        occurrenceMap[r.occurrenceId] = [];
+      if (Object.hasOwn(occurrenceMap, r.occurrenceId)) {
+        occurrenceMap[r.occurrenceId].push(r);
       }
-      occurrenceMap[r.occurrenceId].push(r);
     });
     const rsvpMappingByOccurrence = Object.entries(occurrenceMap).map(([occ, r]) => [Number(occ), r[0].startDate, r] as [number, number, RsvpMapping[]]);
     rsvpMappingByOccurrence.sort((a, b) => a[1] - b[1]);
@@ -394,9 +396,9 @@ export class AttendanceAnalyticsHandler {
     });
   };
 
-  static getHandlersFromRemote = async (postId: string) => {
-    const rsvpMappings = await RsvpCache.getFullRsvpMappings(postId, true);
-    return this.createOrUpdateCachedHandlers(postId, rsvpMappings);
+  static getHandlersFromRemote = async (post: GathrPostData) => {
+    const rsvpMappings = await RsvpCache.getFullRsvpMappings(post.docId, true);
+    return this.createOrUpdateCachedHandlers(post, rsvpMappings);
   }
 
   static loadAll = async (semester: string, shouldRefresh: boolean = false) => {
@@ -431,7 +433,7 @@ export class AttendanceAnalyticsHandler {
     };
     const promises: Promise<void>[] = [];
     combinedPostsAndRsvps.forEach(async (postAndRsvps) => {
-      const handlers = this.createOrUpdateCachedHandlers(postAndRsvps.gathrPostData.docId, postAndRsvps.rsvpMappings);
+      const handlers = this.createOrUpdateCachedHandlers(postAndRsvps.gathrPostData, postAndRsvps.rsvpMappings);
       handlers.forEach((handler) => {
         const promise = handler.load(shouldRefresh).then(() => {
           this.stats[semester].accepted += handler.rsvpStatuses.accepted;
@@ -452,7 +454,7 @@ export class AttendanceAnalyticsHandler {
   static constructFullCsv = (semester: string): string => {
     const titlesAndHandlers = this.semesterMappings[semester].map((postAndRsvpData) => ({
       title: postAndRsvpData.gathrPostData.title,
-      handlers: this.createOrUpdateCachedHandlers(postAndRsvpData.gathrPostData.docId, postAndRsvpData.rsvpMappings),
+      handlers: this.createOrUpdateCachedHandlers(postAndRsvpData.gathrPostData, postAndRsvpData.rsvpMappings),
     }));
     const additionalDataAllKeysFullSet = new Set<string>();
     titlesAndHandlers.forEach(({ handlers }) => {
@@ -484,11 +486,15 @@ export class CreatedPostLoader {
   static firestore = getFirestore();
   static orgId: string | null = null;
 
-  static reset() {
+  static clearPosts() {
     this.lastDate = null;
     this.noMoreLeft = false;
     this.postData.length = 0;
     this.isLoading = false;
+  }
+
+  static reset() {
+    this.clearPosts();
     this.orgId = null;
   }
 

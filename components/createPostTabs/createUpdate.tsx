@@ -649,6 +649,7 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean, setIsPreviewingM
                 startDate: startDate.getTime(),
                 endDate: endDate.getTime(),
                 location: location,
+                occurrences: [{ occurrenceId: 0, startDate: startDate.getTime(), endDate: endDate.getTime(), location: location }], // TODO: multiple occurrences
                 tags: selectedTags,
                 permalink: permalink,
                 docId: createUpdateResult.docId,

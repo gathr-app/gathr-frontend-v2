@@ -35,7 +35,7 @@ const Analytics: React.FC<{ gathrPostData: GathrPostData, rsvpMappings: RsvpMapp
 
   const runAttendanceUpdate = async () => {
     if (rsvpMappings === null) return;
-    const handlers = AttendanceAnalyticsHandler.createOrUpdateCachedHandlers(gathrPostData.docId, rsvpMappings);
+    const handlers = AttendanceAnalyticsHandler.createOrUpdateCachedHandlers(gathrPostData, rsvpMappings);
     const handler = handlers[0]; // TODO: multiple handlers
     setAttendanceList(null);
     await handler.load()
@@ -63,7 +63,7 @@ const Analytics: React.FC<{ gathrPostData: GathrPostData, rsvpMappings: RsvpMapp
         refreshing={isRefreshing}
         onRefresh={() => {
           setIsRefreshing(true);
-          AttendanceAnalyticsHandler.getHandlersFromRemote(gathrPostData.docId).then((handlers) => {
+          AttendanceAnalyticsHandler.getHandlersFromRemote(gathrPostData).then((handlers) => {
             const handler = handlers[0]; // TODO: multiple handlers
             handler.load().then(() => {
               GlobalData.writePostFlag = "attendanceRefresh";
@@ -96,7 +96,7 @@ const Analytics: React.FC<{ gathrPostData: GathrPostData, rsvpMappings: RsvpMapp
                 showAlert("Link copied!");
               } else if (e.nativeEvent.index === 1) {
                 Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Rigid);
-                const handlers = AttendanceAnalyticsHandler.createOrUpdateCachedHandlers(gathrPostData.docId, rsvpMappings);
+                const handlers = AttendanceAnalyticsHandler.createOrUpdateCachedHandlers(gathrPostData, rsvpMappings);
                 const handler = handlers[0]; // TODO: multiple handlers
                 const csv = handler.constructCsv();
                 if (csv === "") {

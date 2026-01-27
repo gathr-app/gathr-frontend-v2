@@ -22,7 +22,7 @@ const SemesterSummaryItem: React.FC<{ postData: { gathrPostData: GathrPostData, 
     GlobalData.gathrSummaryPostData = null;
   }, [isFocused]);
 
-  const handlers = AttendanceAnalyticsHandler.createOrUpdateCachedHandlers(postData.gathrPostData.docId, postData.rsvpMappings);
+  const handlers = AttendanceAnalyticsHandler.createOrUpdateCachedHandlers(postData.gathrPostData, postData.rsvpMappings);
   const handler = handlers[0]; // TODO: multiple handlers
 
   const metrics = [

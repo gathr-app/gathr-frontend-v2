@@ -208,6 +208,7 @@ export class RsvpCache {
         occurrenceId: occurrenceId,
         startDate: startDate,
         status: newStatus,
+        isFresh: true,
       });
     }
   };

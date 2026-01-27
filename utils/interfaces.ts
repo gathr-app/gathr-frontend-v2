@@ -90,6 +90,13 @@ export interface MediaUrlItem {
   storageIdx: number;
 }
 
+export interface GathrPostOccurrence {
+  occurrenceId: number;
+  startDate: number;
+  endDate: number;
+  location: string;
+}
+
 export interface GathrPostData {
   mediaId: string;
   orgId: string;
@@ -99,6 +106,7 @@ export interface GathrPostData {
   startDate: number;
   endDate: number;
   location: string;
+  occurrences: GathrPostOccurrence[];
   tags: string[];
   permalink: string;
   docId: string;
@@ -177,6 +185,7 @@ export interface RsvpMapping {
   startDate: number;
   status: RsvpStatus;
   occurrenceId: number;
+  isFresh: boolean;
 }
 
 export interface AttendanceMapping {

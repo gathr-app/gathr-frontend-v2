@@ -15,6 +15,8 @@ const Auth: React.FC = () => {
   const horizontalLeftMovement = useRef(new Animated.Value(0)).current;
 
   const [selectedIdx, setSelectedIdx] = useState<number | null>(0);
+  const [showReviewOption, setShowReviewOption] = useState(false);
+  const reviewCounter = useRef(0);
 
   useEffect(() => {
     Animated.parallel([
@@ -56,6 +58,13 @@ const Auth: React.FC = () => {
       <Animated.View
         className="relative"
         style={{ transform: [{ translateY: logoPosition }, { translateX: horizontalLeftMovement }] }}
+        onStartShouldSetResponder={() => {
+          reviewCounter.current += 1;
+          if (reviewCounter.current === 30) {
+            setShowReviewOption(true);
+          }
+          return false;
+        }}
       >
         <Animated.View
           className="absolute top-0"
@@ -70,7 +79,7 @@ const Auth: React.FC = () => {
         transform: [{ translateY: buttonPosition }],
         opacity: opacityVal,
       }]}>
-        {GlobalData.isReview &&
+        {GlobalData.isReview && showReviewOption &&
           <View className="w-4/5 mb-3">
             <Dropdown
               defaultText="Select Your University"
