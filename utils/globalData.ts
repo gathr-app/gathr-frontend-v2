@@ -16,8 +16,7 @@ export class GlobalData { // placed in separate file to avoid cyclic imports
   // Occurrence selector modal data
   static occurrenceSelectorData: {
     occurrences: GathrPostOccurrence[];
-    emphasisStartDate: number | null; // startDate of the occurrence to emphasize
-    now: Date; // minimum date for the first occurrence
+    minimumOccurrenceStartDate: Date | null; // minimum date for occurrences (null when updating, allows past dates)
     onSave: (occurrences: GathrPostOccurrence[]) => void;
   } | null = null;
 };

@@ -323,17 +323,22 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean, setIsPreviewingM
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     GlobalData.occurrenceSelectorData = {
       occurrences: occurrences,
-      emphasisStartDate: !isCreating ? gathrPostData.startDate : null,
-      now: now,
+      minimumOccurrenceStartDate: isCreating ? now : null,
       onSave: (newOccurrences) => {
         setOccurrences(newOccurrences);
         setPostDetailsChanged(true);
-        // Update startDate, endDate, and location to match the first occurrence
+        // Update startDate, endDate, and location to match the closest upcoming occurrence
+        // (or the last occurrence if all are in the past)
         if (newOccurrences.length > 0) {
-          const firstOccurrence = newOccurrences[0];
-          setStartDate(new Date(firstOccurrence.startDate));
-          setEndDate(new Date(firstOccurrence.endDate));
-          setLocation(firstOccurrence.location);
+          // Find the first occurrence whose startDate is >= now
+          let targetOccurrence = newOccurrences.find(occ => occ.startDate >= now.getTime());
+          // If all are in the past, use the last occurrence
+          if (!targetOccurrence) {
+            targetOccurrence = newOccurrences[newOccurrences.length - 1];
+          }
+          setStartDate(new Date(targetOccurrence.startDate));
+          setEndDate(new Date(targetOccurrence.endDate));
+          setLocation(targetOccurrence.location);
         }
       },
     };

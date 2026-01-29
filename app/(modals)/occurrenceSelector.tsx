@@ -21,10 +21,10 @@ interface OccurrenceItemProps {
   onUpdate: (updated: GathrPostOccurrence) => void;
   onDelete: () => void;
   canDelete: boolean;
-  minimumStartDate?: Date;
+  hasError: boolean;
 }
 
-const OccurrenceItem: React.FC<OccurrenceItemProps> = ({ occurrence, isEmphasized, onUpdate, onDelete, canDelete, minimumStartDate }) => {
+const OccurrenceItem: React.FC<OccurrenceItemProps> = ({ occurrence, isEmphasized, onUpdate, onDelete, canDelete, hasError }) => {
   const [startDate, setStartDate] = useState(new Date(occurrence.startDate));
   const [endDate, setEndDate] = useState(new Date(occurrence.endDate));
   const [location, setLocation] = useState(occurrence.location);
@@ -58,9 +58,9 @@ const OccurrenceItem: React.FC<OccurrenceItemProps> = ({ occurrence, isEmphasize
       setEndDate(date);
     }
   };
-
+  
   return (
-    <Animated.View entering={FadeIn} exiting={FadeOut} className={`mb-2 p-3 rounded-lg bg-appBackground2/50 ${isEmphasized ? "border border-appForeground/40" : ""}`}>
+    <Animated.View entering={FadeIn} exiting={FadeOut} className={`mb-2 p-3 rounded-lg bg-appBackground2/50 border ${hasError ? "border-appDanger" : isEmphasized ? "border-appForeground/40" : "border-appBackground2/50"}`}>
       {isEmphasized && (
         <View className="flex-row items-center mb-2">
           <MaterialIcons name="keyboard-double-arrow-right" color={colors.appForeground} size={16} />
@@ -73,7 +73,6 @@ const OccurrenceItem: React.FC<OccurrenceItemProps> = ({ occurrence, isEmphasize
         <DateTimePickerView
           value={startDate}
           onChange={handleStartDateChange}
-          minimumDate={minimumStartDate}
           androidBackgroundColor={colors.appBackground}
         />
       </View>
@@ -127,8 +126,26 @@ const OccurrenceSelector = () => {
     return maxId + 1;
   });
 
-  const emphasisStartDate = selectorData.emphasisStartDate;
-  const now = selectorData.now;
+  const minimumOccurrenceStartDate = selectorData.minimumOccurrenceStartDate;
+
+  // Validation: check for errors on each occurrence
+  const getOccurrenceError = useCallback((index: number): boolean => {
+    const occ = occurrences[index];
+    // Error if creating (minimumOccurrenceStartDate not null) and startDate < minimumOccurrenceStartDate
+    if (minimumOccurrenceStartDate !== null && occ.startDate < minimumOccurrenceStartDate.getTime()) {
+      return true;
+    }
+    // Error if startDate < endDate of previous item
+    if (index > 0) {
+      const prevOcc = occurrences[index - 1];
+      if (occ.startDate < prevOcc.endDate) {
+        return true;
+      }
+    }
+    return false;
+  }, [occurrences, minimumOccurrenceStartDate]);
+
+  const hasValidationErrors = occurrences.some((_, index) => getOccurrenceError(index));
 
   const handleUpdateOccurrence = useCallback((updated: GathrPostOccurrence) => {
     setOccurrences(prev => prev.map(o => o.occurrenceId === updated.occurrenceId ? updated : o));
@@ -194,29 +211,23 @@ const OccurrenceSelector = () => {
     router.dismiss();
   };
 
-  const isEmphasized = (occurrence: GathrPostOccurrence): boolean => {
-    if (emphasisStartDate !== null) {
-      return occurrence.startDate === emphasisStartDate;
-    }
-    return occurrences[0]?.occurrenceId === occurrence.occurrenceId;
-  };
-
-  const getMinimumStartDate = (index: number): Date => {
-    if (index === 0) return now;
-    const previousOccurrence = occurrences[index - 1];
-    return new Date(previousOccurrence.endDate);
-  };
+  // Find the closest upcoming occurrence to emphasize (none if all are in the past)
+  const emphasizedOccurrenceId = (() => {
+    const nowMs = Date.now();
+    const upcomingOccurrence = occurrences.find(occ => occ.startDate >= nowMs);
+    return upcomingOccurrence?.occurrenceId ?? null;
+  })();
 
   const renderItem = useCallback(({ item, index }: { item: GathrPostOccurrence; index: number }) => (
     <OccurrenceItem
       occurrence={item}
-      isEmphasized={isEmphasized(item)}
+      isEmphasized={item.occurrenceId === emphasizedOccurrenceId && minimumOccurrenceStartDate === null}
       onUpdate={handleUpdateOccurrence}
       onDelete={() => handleDeleteOccurrence(item.occurrenceId)}
       canDelete={occurrences.length > 1}
-      minimumStartDate={getMinimumStartDate(index)}
+      hasError={getOccurrenceError(index)}
     />
-  ), [occurrences.length, emphasisStartDate, handleUpdateOccurrence, handleDeleteOccurrence]);
+  ), [occurrences, emphasizedOccurrenceId, handleUpdateOccurrence, handleDeleteOccurrence, getOccurrenceError]);
 
   const ListFooterComponent = useCallback(() => (
     <>
@@ -271,7 +282,8 @@ const OccurrenceSelector = () => {
 
       <View className="px-4 pb-6">
         <TouchableOpacity
-          className="bg-appForeground rounded-lg py-3 items-center"
+          disabled={hasValidationErrors}
+          className={`rounded-lg py-3 items-center ${hasValidationErrors ? "bg-appForeground/50" : "bg-appForeground"}`}
           onPress={handleSave}
         >
           <Text className="text-appPrimary font-semibold">Save</Text>
