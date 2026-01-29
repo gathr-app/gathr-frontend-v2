@@ -7,7 +7,7 @@ import PossiblyDisabledButton from "../buttons/PossiblyDisabledButton";
 import { TagsPill } from "@/components/interestsPill";
 import { appConstants, tags } from "@/utils/constants";
 import { useRouter } from "expo-router";
-import { MediaUploadItem, MediaUrlItem } from "@/utils/interfaces";
+import { GathrPostOccurrence, MediaUploadItem, MediaUrlItem } from "@/utils/interfaces";
 import { useGlobalContext } from "@/app/_layout";
 import { GlobalData } from "@/utils/globalData";
 import { RsvpCache } from "@/utils/cache";
@@ -15,7 +15,7 @@ import { createOrUpdatePost, sendGenericPushMessage } from "@/utils/api/feed";
 import * as Haptics from "expo-haptics";
 import * as Crypto from "expo-crypto";
 import * as ImagePicker from "expo-image-picker";
-import { askAndRedirectIfDeclined, debounce, EventEmitHandler, handleError, LINK_REGEX, showAlert, showTutorialMessage } from "@/utils/helpers";
+import { askAndRedirectIfDeclined, debounce, EventEmitHandler, formatDateRangeLocal, handleError, LINK_REGEX, showAlert, showTutorialMessage } from "@/utils/helpers";
 import { FileUploadManager, propagatePostUpdate } from "@/utils/api/org";
 import { BottomSheetSelectorProps, BottomSheetSelectionItem, useBottomSheetHelper } from "@/components/bottomSheet";
 import ProgressRing from "../progressRing";
@@ -251,6 +251,13 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean, setIsPreviewingM
   const [genericPushMessage, setGenericPushMessage] = useState("");
   const [startDate, setStartDate] = useState(gathrPostData?.startDate ? new Date(gathrPostData.startDate) : new Date());
   const [endDate, setEndDate] = useState(gathrPostData?.endDate ? new Date(gathrPostData.endDate) : new Date());
+  const [occurrences, setOccurrences] = useState<GathrPostOccurrence[]>(() => {
+    if (gathrPostData?.occurrences && gathrPostData.occurrences.length > 0) {
+      return gathrPostData.occurrences;
+    }
+    return [{ occurrenceId: 0, startDate: startDate.getTime(), endDate: endDate.getTime(), location: location }];
+  });
+  const hasMultipleOccurrences = occurrences.length > 1;
   const [tagSelectionState, setTagSelectionState] = useState<boolean[]>(() => {
     if (gathrPostData?.tags) {
       const selectedTagSet = new Set(gathrPostData.tags);
@@ -336,6 +343,38 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean, setIsPreviewingM
     }
   }, []);
 
+  // Sync single occurrence with startDate/endDate/location
+  useEffect(() => {
+    if (!hasMultipleOccurrences) {
+      setOccurrences([{
+        occurrenceId: occurrences[0]?.occurrenceId ?? 0,
+        startDate: startDate.getTime(),
+        endDate: endDate.getTime(),
+        location: location,
+      }]);
+    }
+  }, [startDate, endDate, location, hasMultipleOccurrences]);
+
+  const openOccurrenceSelector = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    GlobalData.occurrenceSelectorData = {
+      occurrences: occurrences,
+      emphasisStartDate: !isCreating ? gathrPostData.startDate : null,
+      onSave: (newOccurrences) => {
+        setOccurrences(newOccurrences);
+        setPostDetailsChanged(true);
+        // Update startDate, endDate, and location to match the first occurrence
+        if (newOccurrences.length > 0) {
+          const firstOccurrence = newOccurrences[0];
+          setStartDate(new Date(firstOccurrence.startDate));
+          setEndDate(new Date(firstOccurrence.endDate));
+          setLocation(firstOccurrence.location);
+        }
+      },
+    };
+    router.push("/(modals)/occurrenceSelector");
+  };
+
   const setDate = (setDateState: React.Dispatch<React.SetStateAction<Date>>, event: DateTimePickerEvent, date: Date | undefined) => {
     if (date !== undefined) {
       setDateState(date);
@@ -354,8 +393,12 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean, setIsPreviewingM
     }
   }, []);
 
-  const isTitleOrLocationBlank = eventTitle.trim().length === 0 || location.trim().length === 0;
-  const locationTimeNotChanged = !isCreating && (
+  const isTitleOrLocationBlank = eventTitle.trim().length === 0 || (
+    hasMultipleOccurrences
+      ? occurrences.some(occ => occ.location.trim().length === 0)
+      : location.trim().length === 0
+  );
+  const locationTimeNotChanged = !isCreating && !hasMultipleOccurrences && (
     startDate.getTime() === gathrPostData.startDate &&
     endDate.getTime() === gathrPostData.endDate &&
     location === gathrPostData.location
@@ -496,41 +539,72 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean, setIsPreviewingM
         }
         {(isCreating || segmentedControlIdx === 1) &&
           <>
-            <View className="flex-row items-center justify-between px-4 mb-2">
-              <Text className="text-appPrimary font-semibold text-lg">Start Date:</Text>
-              <DateTimePickerView
-                value={startDate}
-                onChange={(event, date) => {
-                  hasChangedDate.current = true;
-                  setDate(setStartDate, event, date);
-                }}
-              />
-            </View>
-            <View className="flex-row items-center justify-between px-4 mb-4">
-              <Text className="text-appPrimary font-semibold text-lg">End Date:</Text>
-              <DateTimePickerView
-                value={endDate}
-                onChange={(event, date) => {
-                  hasChangedDate.current = true;
-                  setDate(setEndDate, event, date);
-                }}
-                minimumDate={startDate}
-              />
-            </View>
+            {!hasMultipleOccurrences && (
+              <>
+                <View className="flex-row items-center justify-between px-4 mb-2">
+                  <Text className="text-appPrimary font-semibold text-lg">Start Date:</Text>
+                  <DateTimePickerView
+                    value={startDate}
+                    onChange={(event, date) => {
+                      hasChangedDate.current = true;
+                      setDate(setStartDate, event, date);
+                    }}
+                  />
+                </View>
+                <View className="flex-row items-center justify-between px-4 mb-4">
+                  <Text className="text-appPrimary font-semibold text-lg">End Date:</Text>
+                  <DateTimePickerView
+                    value={endDate}
+                    onChange={(event, date) => {
+                      hasChangedDate.current = true;
+                      setDate(setEndDate, event, date);
+                    }}
+                    minimumDate={startDate}
+                  />
+                </View>
 
-            <View className="flex-row items-center justify-between px-4 mb-3">
-              <Text className="text-appPrimary font-semibold text-lg mr-3">Location:</Text>
-              <View className="flex-1">
-                <TextInput
-                  className="bg-appBackground2 rounded text-appPrimary justify-center px-2 py-2 android:py-1"
-                  placeholder="Reitz G123"
-                  value={location}
-                  onChangeText={setLocation}
-                  maxLength={200}
-                  placeholderTextColor={colors.appSecondary}
-                  editable={!textInputsDisabled}
-                />
+                <View className="flex-row items-center justify-between px-4 mb-3">
+                  <Text className="text-appPrimary font-semibold text-lg mr-3">Location:</Text>
+                  <View className="flex-1">
+                    <TextInput
+                      className="bg-appBackground2 rounded text-appPrimary justify-center px-2 py-2 android:py-1"
+                      placeholder="Reitz G123"
+                      value={location}
+                      onChangeText={setLocation}
+                      maxLength={200}
+                      placeholderTextColor={colors.appSecondary}
+                      editable={!textInputsDisabled}
+                    />
+                  </View>
+                </View>
+              </>
+            )}
+
+            <View className="px-4 mb-3">
+              <View className="flex-row items-center justify-between">
+                <Text className="text-appSecondary">
+                  {hasMultipleOccurrences ? `Occurs ${occurrences.length} times` : "Does not repeat"}
+                </Text>
+                <TouchableOpacity
+                  className="flex-row items-center bg-appBackground2 px-3 py-2 rounded-md"
+                  onPress={openOccurrenceSelector}
+                >
+                  <MaterialIcons name="tune" color={colors.appPrimary} size={18} />
+                  <Text className="text-appPrimary ml-1">Configure</Text>
+                </TouchableOpacity>
               </View>
+              {hasMultipleOccurrences && (
+                <View className="mt-2">
+                  {[...occurrences].sort((a, b) => a.startDate - b.startDate).map((occ, idx) => (
+                    <View key={occ.occurrenceId} className="mb-1">
+                      <Text className="text-appSecondary text-sm">
+                        {formatDateRangeLocal(occ.startDate, occ.endDate)}
+                      </Text>
+                      <Text className="text-appSecondary/70 text-xs">{occ.location}</Text>
+                    </View>
+                  ))}
+                </View>
+              )}
             </View>
           </>
         }
@@ -627,7 +701,7 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean, setIsPreviewingM
               });
               if (!linkInBioProceed) return;
             }
-            if (!hasChangedDate.current) {
+            if (!hasChangedDate.current && !hasMultipleOccurrences) {
               const proceed = await new Promise((resolve) => {
                 Alert.alert("Dates not changed", "It looks like you haven't changed the start or end date. Are you sure you want to proceed?", [
                   { text: "Cancel", style: "cancel", onPress: () => { resolve(false); } },
@@ -649,7 +723,7 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean, setIsPreviewingM
                 startDate: startDate.getTime(),
                 endDate: endDate.getTime(),
                 location: location,
-                occurrences: [{ occurrenceId: 0, startDate: startDate.getTime(), endDate: endDate.getTime(), location: location }], // TODO: multiple occurrences
+                occurrences: occurrences,
                 tags: selectedTags,
                 permalink: permalink,
                 docId: createUpdateResult.docId,
