@@ -260,8 +260,11 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean, setIsPreviewingM
 
   useEffect(() => {
     const minEndDate = new Date(startDate.getTime() + 15 * 60 * 1000);
+    const maxEndDate = new Date(startDate.getTime() + 24 * 60 * 60 * 1000);
     if (endDate < minEndDate) {
       setEndDate(minEndDate);
+    } else if (endDate > maxEndDate) {
+      setEndDate(maxEndDate);
     }
   }, [startDate, endDate]);
 

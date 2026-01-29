@@ -1,11 +1,11 @@
-import { View, Text, TouchableOpacity, ScrollView, TextInput, Alert } from "react-native";
+import { View, Text, TouchableOpacity, TextInput, Alert } from "react-native";
 import React, { useState, useEffect, useCallback } from "react";
 import { useRouter } from "expo-router";
 import { MaterialIcons } from "@expo/vector-icons";
 import { DateTimePickerEvent } from "@react-native-community/datetimepicker";
 import ContextMenu from "react-native-context-menu-view";
 import * as Haptics from "expo-haptics";
-import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
+import Animated, { FadeIn, FadeOut, LinearTransition } from "react-native-reanimated";
 
 import { FixedSafeAreaView } from "@/components/fixedSafeAreaView";
 import { DismissModalHeader } from "@/components/header";
@@ -31,9 +31,12 @@ const OccurrenceItem: React.FC<OccurrenceItemProps> = ({ occurrence, isEmphasize
 
   useEffect(() => {
     const minEndDate = new Date(startDate.getTime() + 15 * 60 * 1000);
+    const maxEndDate = new Date(startDate.getTime() + 24 * 60 * 60 * 1000);
     let revisedEndDate = endDate;
     if (endDate < minEndDate) {
       revisedEndDate = minEndDate;
+    } else if (endDate > maxEndDate) {
+      revisedEndDate = maxEndDate;
     }
     onUpdate({
       occurrenceId: occurrence.occurrenceId,
@@ -57,7 +60,7 @@ const OccurrenceItem: React.FC<OccurrenceItemProps> = ({ occurrence, isEmphasize
   };
 
   return (
-    <View className={`mb-2 p-3 rounded-lg bg-appBackground2/50 ${isEmphasized ? "border border-appForeground/40" : ""}`}>
+    <Animated.View entering={FadeIn} exiting={FadeOut} className={`mb-2 p-3 rounded-lg bg-appBackground2/50 ${isEmphasized ? "border border-appForeground/40" : ""}`}>
       {isEmphasized && (
         <View className="flex-row items-center mb-2">
           <MaterialIcons name="keyboard-double-arrow-right" color={colors.appForeground} size={16} />
@@ -110,7 +113,7 @@ const OccurrenceItem: React.FC<OccurrenceItemProps> = ({ occurrence, isEmphasize
         <MaterialIcons name="delete" color={colors.appDanger} size={18} />
         <Text className="text-appDanger ml-1">Remove</Text>
       </TouchableOpacity>
-    </View>
+    </Animated.View>
   );
 };
 
@@ -139,7 +142,7 @@ const OccurrenceSelector = () => {
   const handleAddOccurrence = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     const lastOccurrence = occurrences[occurrences.length - 1];
-    const newStartDate = lastOccurrence.endDate + 1000; // Start just after previous end
+    const newStartDate = lastOccurrence.endDate + 7 * 24 * 60 * 60 * 1000;
     const duration = lastOccurrence.endDate - lastOccurrence.startDate;
     setOccurrences(prev => [...prev, {
       occurrenceId: nextId,
@@ -205,57 +208,67 @@ const OccurrenceSelector = () => {
     return new Date(previousOccurrence.endDate);
   };
 
+  const renderItem = useCallback(({ item, index }: { item: GathrPostOccurrence; index: number }) => (
+    <OccurrenceItem
+      occurrence={item}
+      isEmphasized={isEmphasized(item)}
+      onUpdate={handleUpdateOccurrence}
+      onDelete={() => handleDeleteOccurrence(item.occurrenceId)}
+      canDelete={occurrences.length > 1}
+      minimumStartDate={getMinimumStartDate(index)}
+    />
+  ), [occurrences.length, emphasisStartDate, handleUpdateOccurrence, handleDeleteOccurrence]);
+
+  const ListFooterComponent = useCallback(() => (
+    <>
+      <View className="flex-row justify-between mt-1">
+        {occurrences.length === 1 ? (
+          <ContextMenu
+            dropdownMenuMode
+            actions={[
+              { title: "Weekly" },
+              { title: "Biweekly" },
+            ]}
+            onPress={(e) => {
+              if (e.nativeEvent.index === 0) {
+                handleAutoFill(1);
+              } else if (e.nativeEvent.index === 1) {
+                handleAutoFill(2);
+              }
+            }}
+          >
+            <TouchableOpacity className="flex-row items-center">
+              <MaterialIcons name="auto-fix-high" color={colors.appForeground} size={18} />
+              <Text className="text-appForeground ml-1">Auto-fill</Text>
+            </TouchableOpacity>
+          </ContextMenu>
+        ) : (
+          <View />
+        )}
+        <TouchableOpacity
+          className="flex-row items-center"
+          onPress={handleAddOccurrence}
+        >
+          <MaterialIcons name="add" color={colors.appForeground} size={18} />
+          <Text className="text-appForeground ml-1">Add Occurrence</Text>
+        </TouchableOpacity>
+      </View>
+      <View className="h-20" />
+    </>
+  ), [occurrences.length, handleAddOccurrence, handleAutoFill]);
+
   return (
     <FixedSafeAreaView disableTopSafeArea className="flex-1 bg-appBackground">
       <DismissModalHeader useCloseButton headerName="Configure Occurrences" />
-      <ScrollView className="flex-1 px-4" showsVerticalScrollIndicator={false}>
-        {occurrences.map((occurrence, index) => (
-          <OccurrenceItem
-            key={occurrence.occurrenceId}
-            occurrence={occurrence}
-            isEmphasized={isEmphasized(occurrence)}
-            onUpdate={handleUpdateOccurrence}
-            onDelete={() => handleDeleteOccurrence(occurrence.occurrenceId)}
-            canDelete={occurrences.length > 1}
-            minimumStartDate={getMinimumStartDate(index)}
-          />
-        ))}
-
-        <View className="flex-row justify-between mt-1">
-          {occurrences.length === 1 ? (
-            <ContextMenu
-              dropdownMenuMode
-              actions={[
-                { title: "Weekly" },
-                { title: "Biweekly" },
-              ]}
-              onPress={(e) => {
-                if (e.nativeEvent.index === 0) {
-                  handleAutoFill(1);
-                } else if (e.nativeEvent.index === 1) {
-                  handleAutoFill(2);
-                }
-              }}
-            >
-              <TouchableOpacity className="flex-row items-center">
-                <MaterialIcons name="auto-fix-high" color={colors.appForeground} size={18} />
-                <Text className="text-appForeground ml-1">Auto-fill</Text>
-              </TouchableOpacity>
-            </ContextMenu>
-          ) : (
-            <View />
-          )}
-          <TouchableOpacity
-            className="flex-row items-center"
-            onPress={handleAddOccurrence}
-          >
-            <MaterialIcons name="add" color={colors.appForeground} size={18} />
-            <Text className="text-appForeground ml-1">Add Occurrence</Text>
-          </TouchableOpacity>
-        </View>
-
-        <View className="h-20" />
-      </ScrollView>
+      <Animated.FlatList
+        className="flex-1 px-4"
+        data={occurrences}
+        renderItem={renderItem}
+        keyExtractor={(item) => item.occurrenceId.toString()}
+        showsVerticalScrollIndicator={false}
+        itemLayoutAnimation={LinearTransition}
+        ListFooterComponent={ListFooterComponent}
+      />
 
       <View className="px-4 pb-6">
         <TouchableOpacity
