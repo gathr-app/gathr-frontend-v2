@@ -16,7 +16,7 @@ export const BasicHeader: React.FC<{ headerName: string }> = ({ headerName }) =>
   );
 };
 
-export const DismissModalHeader: React.FC<{ headerName: string, destination?: string }> = ({ headerName, destination }) => {
+export const DismissModalHeader: React.FC<{ headerName: string, destination?: string, useCloseButton?: boolean }> = ({ headerName, destination, useCloseButton }) => {
 
   const router = useRouter();
   const { navigationDismissDisabled } = useGlobalContext();
@@ -37,7 +37,7 @@ export const DismissModalHeader: React.FC<{ headerName: string, destination?: st
       >
         <MaterialIcons
           color={colors.appPrimary}
-          name="arrow-back-ios-new"
+          name={useCloseButton ? "close" : "arrow-back-ios-new"}
           size={25}
         />
       </TouchableOpacity>

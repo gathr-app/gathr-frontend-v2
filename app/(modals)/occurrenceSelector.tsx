@@ -1,75 +1,19 @@
-import { View, Text, TouchableOpacity, ScrollView, TextInput, Platform, Keyboard } from "react-native";
+import { View, Text, TouchableOpacity, ScrollView, TextInput, Alert } from "react-native";
 import React, { useState, useEffect, useCallback } from "react";
 import { useRouter } from "expo-router";
 import { MaterialIcons } from "@expo/vector-icons";
-import DateTimePicker, { DateTimePickerEvent, DateTimePickerAndroid } from "@react-native-community/datetimepicker";
+import { DateTimePickerEvent } from "@react-native-community/datetimepicker";
+import ContextMenu from "react-native-context-menu-view";
 import * as Haptics from "expo-haptics";
+import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
 
+import { FixedSafeAreaView } from "@/components/fixedSafeAreaView";
 import { DismissModalHeader } from "@/components/header";
+import { DateTimePickerView } from "@/components/dateTimePicker";
 import { GlobalData } from "@/utils/globalData";
 import { GathrPostOccurrence } from "@/utils/interfaces";
 import { getSemesterDates, getRecentSemesters } from "@/utils/helpers";
 import colors from "@/colors";
-
-const formatDateTime = (date: Date | number) => {
-  const userTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  const dateFormatter = new Intl.DateTimeFormat("en-US", {
-    timeZone: userTimeZone,
-    year: "numeric",
-    month: "short",
-    day: "numeric"
-  });
-  const timeFormatter = new Intl.DateTimeFormat("en-US", {
-    timeZone: userTimeZone,
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: true
-  });
-  return {
-    formattedDateStr: dateFormatter.format(date),
-    formattedTimeStr: timeFormatter.format(date)
-  };
-};
-
-const DateTimePickerView: React.FC<{
-  value: Date,
-  onChange: (event: DateTimePickerEvent, date: Date | undefined) => void,
-  minimumDate?: Date
-}> = ({ value, onChange, minimumDate }) => {
-  if (Platform.OS === "ios") {
-    return (
-      <DateTimePicker
-        value={value}
-        onChange={onChange}
-        mode="datetime"
-        accentColor={colors.appForeground}
-        themeVariant="dark"
-        onTouchStart={() => { Keyboard.dismiss(); }}
-        minimumDate={minimumDate}
-      />
-    );
-  }
-  const { formattedDateStr, formattedTimeStr } = formatDateTime(value);
-  return (
-    <View className="flex-row gap-1">
-      <TouchableOpacity className="bg-appBackground rounded-lg px-2 py-1" onPress={() => DateTimePickerAndroid.open({
-        value: value,
-        mode: "date",
-        onChange: onChange,
-        minimumDate: minimumDate,
-      })}>
-        <Text className="text-appPrimary">{formattedDateStr}</Text>
-      </TouchableOpacity>
-      <TouchableOpacity className="bg-appBackground rounded-lg px-2 py-1" onPress={() => DateTimePickerAndroid.open({
-        value: value,
-        mode: "time",
-        onChange: onChange,
-      })}>
-        <Text className="text-appPrimary">{formattedTimeStr}</Text>
-      </TouchableOpacity>
-    </View>
-  );
-};
 
 interface OccurrenceItemProps {
   occurrence: GathrPostOccurrence;
@@ -77,9 +21,10 @@ interface OccurrenceItemProps {
   onUpdate: (updated: GathrPostOccurrence) => void;
   onDelete: () => void;
   canDelete: boolean;
+  minimumStartDate?: Date;
 }
 
-const OccurrenceItem: React.FC<OccurrenceItemProps> = ({ occurrence, isEmphasized, onUpdate, onDelete, canDelete }) => {
+const OccurrenceItem: React.FC<OccurrenceItemProps> = ({ occurrence, isEmphasized, onUpdate, onDelete, canDelete, minimumStartDate }) => {
   const [startDate, setStartDate] = useState(new Date(occurrence.startDate));
   const [endDate, setEndDate] = useState(new Date(occurrence.endDate));
   const [location, setLocation] = useState(occurrence.location);
@@ -113,11 +58,11 @@ const OccurrenceItem: React.FC<OccurrenceItemProps> = ({ occurrence, isEmphasize
   };
 
   return (
-    <View className={`mb-4 p-3 rounded-lg ${isEmphasized ? "bg-appForeground/20 border border-appForeground" : "bg-appBackground2"}`}>
+    <View className={`mb-2 p-3 rounded-lg bg-appBackground2/50 ${isEmphasized ? "border border-appForeground/40" : ""}`}>
       {isEmphasized && (
         <View className="flex-row items-center mb-2">
-          <MaterialIcons name="star" color={colors.appForeground} size={16} />
-          <Text className="text-appForeground text-xs ml-1">Primary occurrence</Text>
+          <MaterialIcons name="keyboard-double-arrow-right" color={colors.appForeground} size={16} />
+          <Text className="text-appForeground text-xs ml-1">Coming Up Next:</Text>
         </View>
       )}
 
@@ -126,6 +71,8 @@ const OccurrenceItem: React.FC<OccurrenceItemProps> = ({ occurrence, isEmphasize
         <DateTimePickerView
           value={startDate}
           onChange={handleStartDateChange}
+          minimumDate={minimumStartDate}
+          androidBackgroundColor={colors.appBackground}
         />
       </View>
 
@@ -135,6 +82,7 @@ const OccurrenceItem: React.FC<OccurrenceItemProps> = ({ occurrence, isEmphasize
           value={endDate}
           onChange={handleEndDateChange}
           minimumDate={startDate}
+          androidBackgroundColor={colors.appBackground}
         />
       </View>
 
@@ -142,7 +90,7 @@ const OccurrenceItem: React.FC<OccurrenceItemProps> = ({ occurrence, isEmphasize
         <Text className="text-appPrimary font-semibold mr-3">Location:</Text>
         <View className="flex-1">
           <TextInput
-            className="bg-appBackground rounded text-appPrimary px-2 py-2 android:py-1"
+            className="bg-appBackground2 rounded text-appPrimary px-2 py-2 android:py-1"
             placeholder="Reitz G123"
             value={location}
             onChangeText={setLocation}
@@ -154,7 +102,7 @@ const OccurrenceItem: React.FC<OccurrenceItemProps> = ({ occurrence, isEmphasize
 
       {canDelete && (
         <TouchableOpacity
-          className="mt-3 flex-row items-center justify-center"
+          className="mt-3 flex-row items-center justify-end"
           onPress={() => {
             Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
             onDelete();
@@ -182,8 +130,6 @@ const OccurrenceSelector = () => {
 
   const emphasisStartDate = selectorData?.emphasisStartDate ?? null;
 
-  const sortedOccurrences = [...occurrences].sort((a, b) => a.startDate - b.startDate);
-
   const handleUpdateOccurrence = useCallback((updated: GathrPostOccurrence) => {
     setOccurrences(prev => prev.map(o => o.occurrenceId === updated.occurrenceId ? updated : o));
   }, []);
@@ -194,8 +140,8 @@ const OccurrenceSelector = () => {
 
   const handleAddOccurrence = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    const lastOccurrence = sortedOccurrences[sortedOccurrences.length - 1];
-    const newStartDate = lastOccurrence.startDate + 7 * 24 * 60 * 60 * 1000;
+    const lastOccurrence = occurrences[occurrences.length - 1];
+    const newStartDate = lastOccurrence.endDate + 1000; // Start just after previous end
     const duration = lastOccurrence.endDate - lastOccurrence.startDate;
     setOccurrences(prev => [...prev, {
       occurrenceId: nextId,
@@ -206,17 +152,17 @@ const OccurrenceSelector = () => {
     setNextId(prev => prev + 1);
   };
 
-  const handleAutoFillWeekly = () => {
+  const handleAutoFill = (intervalWeeks: number) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     const currentSemester = getRecentSemesters(1)[0];
     const { end: semesterEnd } = getSemesterDates(currentSemester);
 
-    const firstOccurrence = sortedOccurrences[0];
+    const firstOccurrence = occurrences[0];
     const duration = firstOccurrence.endDate - firstOccurrence.startDate;
-    const weekMs = 7 * 24 * 60 * 60 * 1000;
+    const intervalMs = intervalWeeks * 7 * 24 * 60 * 60 * 1000;
 
     const newOccurrences: GathrPostOccurrence[] = [firstOccurrence];
-    let currentStart = firstOccurrence.startDate + weekMs;
+    let currentStart = firstOccurrence.startDate + intervalMs;
     let currentId = nextId;
 
     while (currentStart < semesterEnd.getTime()) {
@@ -226,7 +172,7 @@ const OccurrenceSelector = () => {
         endDate: currentStart + duration,
         location: firstOccurrence.location,
       });
-      currentStart += weekMs;
+      currentStart += intervalMs;
       currentId++;
     }
 
@@ -235,9 +181,16 @@ const OccurrenceSelector = () => {
   };
 
   const handleSave = () => {
+    const hasEmptyLocation = occurrences.some(occ => occ.location.trim().length === 0);
+    if (hasEmptyLocation) {
+      Alert.alert("Missing location", "Please enter a location for all occurrences.",
+        [{ text: "OK", style: "cancel" }],
+        { cancelable: true }
+      );
+      return;
+    }
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
-    const sortedForSave = [...occurrences].sort((a, b) => a.startDate - b.startDate);
-    selectorData?.onSave(sortedForSave);
+    selectorData?.onSave(occurrences);
     router.dismiss();
   };
 
@@ -245,14 +198,20 @@ const OccurrenceSelector = () => {
     if (emphasisStartDate !== null) {
       return occurrence.startDate === emphasisStartDate;
     }
-    return sortedOccurrences[0]?.occurrenceId === occurrence.occurrenceId;
+    return occurrences[0]?.occurrenceId === occurrence.occurrenceId;
+  };
+
+  const getMinimumStartDate = (index: number): Date | undefined => {
+    if (index === 0) return undefined;
+    const previousOccurrence = occurrences[index - 1];
+    return new Date(previousOccurrence.endDate);
   };
 
   return (
-    <View className="flex-1 bg-appBackground">
-      <DismissModalHeader headerName="Configure Occurrences" />
+    <FixedSafeAreaView disableTopSafeArea className="flex-1 bg-appBackground">
+      <DismissModalHeader useCloseButton headerName="Configure Occurrences" />
       <ScrollView className="flex-1 px-4" showsVerticalScrollIndicator={false}>
-        {sortedOccurrences.map((occurrence) => (
+        {occurrences.map((occurrence, index) => (
           <OccurrenceItem
             key={occurrence.occurrenceId}
             occurrence={occurrence}
@@ -260,20 +219,34 @@ const OccurrenceSelector = () => {
             onUpdate={handleUpdateOccurrence}
             onDelete={() => handleDeleteOccurrence(occurrence.occurrenceId)}
             canDelete={occurrences.length > 1}
+            minimumStartDate={getMinimumStartDate(index)}
           />
         ))}
 
-        <View className="flex-row justify-between mb-6">
-          {occurrences.length === 1 && (
-            <TouchableOpacity
-              className="flex-row items-center"
-              onPress={handleAutoFillWeekly}
+        <View className="flex-row justify-between">
+          {occurrences.length === 1 ? (
+            <ContextMenu
+              dropdownMenuMode
+              actions={[
+                { title: "Weekly" },
+                { title: "Biweekly" },
+              ]}
+              onPress={(e) => {
+                if (e.nativeEvent.index === 0) {
+                  handleAutoFill(1);
+                } else if (e.nativeEvent.index === 1) {
+                  handleAutoFill(2);
+                }
+              }}
             >
-              <MaterialIcons name="auto-fix-high" color={colors.appForeground} size={18} />
-              <Text className="text-appForeground ml-1">Auto-fill weekly</Text>
-            </TouchableOpacity>
+              <TouchableOpacity className="flex-row items-center">
+                <MaterialIcons name="auto-fix-high" color={colors.appForeground} size={18} />
+                <Text className="text-appForeground ml-1">Auto-fill</Text>
+              </TouchableOpacity>
+            </ContextMenu>
+          ) : (
+            <View />
           )}
-          {occurrences.length > 1 && <View />}
           <TouchableOpacity
             className="flex-row items-center"
             onPress={handleAddOccurrence}
@@ -294,7 +267,7 @@ const OccurrenceSelector = () => {
           <Text className="text-appPrimary font-semibold">Save</Text>
         </TouchableOpacity>
       </View>
-    </View>
+    </FixedSafeAreaView>
   );
 };
 

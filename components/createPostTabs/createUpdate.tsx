@@ -1,8 +1,9 @@
-import { View, Text, TextInput, ScrollView, Alert, Keyboard, Platform, TouchableOpacity } from "react-native";
+import { View, Text, TextInput, ScrollView, Alert, TouchableOpacity } from "react-native";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Image } from "expo-image";
 import { MaterialIcons } from "@expo/vector-icons";
-import DateTimePicker, { DateTimePickerEvent, DateTimePickerAndroid } from "@react-native-community/datetimepicker";
+import { DateTimePickerEvent } from "@react-native-community/datetimepicker";
+import { DateTimePickerView } from "@/components/dateTimePicker";
 import PossiblyDisabledButton from "../buttons/PossiblyDisabledButton";
 import { TagsPill } from "@/components/interestsPill";
 import { appConstants, tags } from "@/utils/constants";
@@ -33,26 +34,12 @@ import colors from "@/colors";
 import { LinearGradient } from "expo-linear-gradient";
 
 const MEDIA_ITEM_SIZE = 70;
-
-const formatDateTime = (date: Date | number) => {
-  const userTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  const dateFormatter = new Intl.DateTimeFormat("en-US", {
-    timeZone: userTimeZone,
-    year: "numeric",
-    month: "long",
-    day: "numeric"
-  });
-  const timeFormatter = new Intl.DateTimeFormat("en-US", {
-    timeZone: userTimeZone,
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: true
-  });
-  return {
-    formattedDateStr: dateFormatter.format(date),
-    formattedTimeStr: timeFormatter.format(date)
-  };
-};
+const getNow = () => {
+  const now = new Date();
+  now.setSeconds(0);
+  now.setMilliseconds(0);
+  return now;
+}
 
 const HorizontalImageSelector: React.FC<{
   mediaItems: MediaUploadItem[],
@@ -171,46 +158,6 @@ const HorizontalImageSelector: React.FC<{
 
 const MemoizedHorizontalImageSelector = React.memo(HorizontalImageSelector);
 
-const DateTimePickerView: React.FC<{
-  value: Date,
-  onChange: (event: DateTimePickerEvent, date: Date | undefined) => void,
-  minimumDate?: Date
-}> = ({ value, onChange, minimumDate }) => {
-  if (Platform.OS === "ios") {
-    return (
-      <DateTimePicker
-        value={value}
-        onChange={onChange}
-        mode="datetime"
-        accentColor={colors.appForeground}
-        themeVariant="dark"
-        onTouchStart={() => { Keyboard.dismiss(); }}
-        minimumDate={minimumDate}
-      />
-    );
-  }
-  const { formattedDateStr, formattedTimeStr } = formatDateTime(value);
-  return (
-    <View className="flex-row gap-1">
-      <TouchableOpacity className="bg-appBackground2 rounded-lg px-2 py-1" onPress={() => DateTimePickerAndroid.open({
-        value: value,
-        mode: "date",
-        onChange: onChange,
-        minimumDate: minimumDate,
-      })}>
-        <Text className="text-appPrimary">{formattedDateStr}</Text>
-      </TouchableOpacity>
-      <TouchableOpacity className="bg-appBackground2 rounded-lg px-2 py-1" onPress={() => DateTimePickerAndroid.open({
-        value: value,
-        mode: "time",
-        onChange: onChange,
-      })}>
-        <Text className="text-appPrimary">{formattedTimeStr}</Text>
-      </TouchableOpacity>
-    </View>
-  );
-};
-
 const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean, setIsPreviewingMedia: React.Dispatch<React.SetStateAction<boolean>> }> = ({ textInputsDisabled, setIsPreviewingMedia }) => {
 
   const postData = GlobalData.postData!;
@@ -234,7 +181,7 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean, setIsPreviewingM
   }
   const isCreating = gathrPostData === null;
 
-  const now = useRef(new Date()).current;
+  const now = useRef(getNow()).current;
   const hasChangedDate = useRef(!isCreating);
 
   const { navigationDismissDisabled, setNavigationDismissDisabled, user } = useGlobalContext();
@@ -249,8 +196,8 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean, setIsPreviewingM
   const [description, setDescription] = useState(caption ?? "");
   const [updateMessage, setUpdateMessage] = useState("");
   const [genericPushMessage, setGenericPushMessage] = useState("");
-  const [startDate, setStartDate] = useState(gathrPostData?.startDate ? new Date(gathrPostData.startDate) : new Date());
-  const [endDate, setEndDate] = useState(gathrPostData?.endDate ? new Date(gathrPostData.endDate) : new Date());
+  const [startDate, setStartDate] = useState(gathrPostData?.startDate ? new Date(gathrPostData.startDate) : now);
+  const [endDate, setEndDate] = useState(gathrPostData?.endDate ? new Date(gathrPostData.endDate) : now);
   const [occurrences, setOccurrences] = useState<GathrPostOccurrence[]>(() => {
     if (gathrPostData?.occurrences && gathrPostData.occurrences.length > 0) {
       return gathrPostData.occurrences;
@@ -356,6 +303,20 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean, setIsPreviewingM
   }, [startDate, endDate, location, hasMultipleOccurrences]);
 
   const openOccurrenceSelector = () => {
+    if (!hasChangedDate.current) {
+      Alert.alert("Set dates first", "Please set the start and end dates before configuring recurring occurrences.",
+        [{ text: "OK", style: "cancel" }],
+        { cancelable: true }
+      );
+      return;
+    }
+    if (location.trim().length === 0) {
+      Alert.alert("Set location first", "Please enter a location before configuring recurring occurrences.",
+        [{ text: "OK", style: "cancel" }],
+        { cancelable: true }
+      );
+      return;
+    }
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     GlobalData.occurrenceSelectorData = {
       occurrences: occurrences,
@@ -549,6 +510,7 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean, setIsPreviewingM
                       hasChangedDate.current = true;
                       setDate(setStartDate, event, date);
                     }}
+                    minimumDate={now}
                   />
                 </View>
                 <View className="flex-row items-center justify-between px-4 mb-4">
@@ -582,7 +544,7 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean, setIsPreviewingM
 
             <View className="px-4 mb-3">
               <View className="flex-row items-center justify-between">
-                <Text className="text-appSecondary">
+                <Text className="text-appSecondary text-lg font-semibold">
                   {hasMultipleOccurrences ? `Occurs ${occurrences.length} times` : "Does not repeat"}
                 </Text>
                 <TouchableOpacity
@@ -595,7 +557,7 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean, setIsPreviewingM
               </View>
               {hasMultipleOccurrences && (
                 <View className="mt-2">
-                  {[...occurrences].sort((a, b) => a.startDate - b.startDate).map((occ, idx) => (
+                  {occurrences.map((occ) => (
                     <View key={occ.occurrenceId} className="mb-1">
                       <Text className="text-appSecondary text-sm">
                         {formatDateRangeLocal(occ.startDate, occ.endDate)}
@@ -675,13 +637,6 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean, setIsPreviewingM
               await sendGenericPushMessage(gathrPostData!.docId, genericPushMessage);
               showAlert("Message sent!");
               router.dismissAll();
-              return;
-            }
-            if (startDate < now) {
-              Alert.alert("Invalid Start Date", "Start Date cannot be in the past.",
-                [{ text: "Got It", style: "cancel" }],
-                { cancelable: true }
-              );
               return;
             }
             const selectedTags = tags.filter((_, idx) => tagSelectionState[idx]).map((t) => t[0]);
