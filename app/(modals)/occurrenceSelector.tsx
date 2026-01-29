@@ -31,18 +31,17 @@ const OccurrenceItem: React.FC<OccurrenceItemProps> = ({ occurrence, isEmphasize
 
   useEffect(() => {
     const minEndDate = new Date(startDate.getTime() + 15 * 60 * 1000);
+    let revisedEndDate = endDate;
     if (endDate < minEndDate) {
-      setEndDate(minEndDate);
+      revisedEndDate = minEndDate;
     }
-  }, [startDate]);
-
-  useEffect(() => {
     onUpdate({
       occurrenceId: occurrence.occurrenceId,
       startDate: startDate.getTime(),
-      endDate: endDate.getTime(),
+      endDate: revisedEndDate.getTime(),
       location: location,
     });
+    setEndDate(revisedEndDate);
   }, [startDate, endDate, location]);
 
   const handleStartDateChange = (event: DateTimePickerEvent, date: Date | undefined) => {
@@ -100,18 +99,17 @@ const OccurrenceItem: React.FC<OccurrenceItemProps> = ({ occurrence, isEmphasize
         </View>
       </View>
 
-      {canDelete && (
-        <TouchableOpacity
-          className="mt-3 flex-row items-center justify-end"
-          onPress={() => {
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-            onDelete();
-          }}
-        >
-          <MaterialIcons name="delete" color={colors.appDanger} size={18} />
-          <Text className="text-appDanger ml-1">Remove</Text>
-        </TouchableOpacity>
-      )}
+      <TouchableOpacity
+        disabled={!canDelete}
+        className={`mt-3 flex-row items-center justify-end ${canDelete ? "" : "opacity-50"}`}
+        onPress={() => {
+          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+          onDelete();
+        }}
+      >
+        <MaterialIcons name="delete" color={colors.appDanger} size={18} />
+        <Text className="text-appDanger ml-1">Remove</Text>
+      </TouchableOpacity>
     </View>
   );
 };
@@ -223,7 +221,7 @@ const OccurrenceSelector = () => {
           />
         ))}
 
-        <View className="flex-row justify-between">
+        <View className="flex-row justify-between mt-1">
           {occurrences.length === 1 ? (
             <ContextMenu
               dropdownMenuMode
