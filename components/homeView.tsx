@@ -45,7 +45,6 @@ const HomeView: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHo
   const [isPostsLoading, setIsPostsLoading] = useState(false); // posts paginated by post loader batch size
   const [isPullRefreshing, setIsPullRefreshing] = useState(false); // pull to refresh
   const [postPropsList, setPostPropsList] = useState<BasePostExternalProps[]>([]); // the posts in the post loader need to be assigned a state
-  const [isOrgDescriptionHidden, setIsOrgDescriptionHidden] = useState(false); // when scroll down on filter _org, hide org description
   const [orgDescriptionHeight, setOrgDescriptionHeight] = useState(0); // need to measure the view that contains the org description dynamically, so we know how far to move to hide it
   const [memberCountState, setMemberCountState] = useState<number | undefined>(orgProps.memberCount === undefined ? undefined : orgProps.memberCount);
 

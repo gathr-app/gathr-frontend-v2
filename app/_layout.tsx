@@ -93,7 +93,6 @@ const RootLayout: React.FC = () => {
       );
     }, "none");
   };
-  // TODO: SDK 54 update has broken search params in layout file with home/index.tsx structure, forced to rename to home/home.tsx. Keep an eye on this
 
   // can be "unknown", "no", or "yes"
   // "unknown" is set initially

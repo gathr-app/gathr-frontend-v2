@@ -1,6 +1,6 @@
 import { FirebaseFirestoreTypes, getFirestore } from "@react-native-firebase/firestore";
 import { handleError } from "./helpers";
-import { ProfileCacheItem, RsvpMapping, RsvpStatus, UserRsvpStatusMap } from "./interfaces";
+import { GathrPostOccurrence, ProfileCacheItem, RsvpMapping, RsvpStatus, UserRsvpStatusMap } from "./interfaces";
 import { PROJECT_DETAILS } from "./constants";
 import * as VideoThumbnails from "expo-video-thumbnails";
 
@@ -157,7 +157,7 @@ export class RsvpCache {
     if (!forceRefresh && Object.hasOwn(this.rsvps, postId) && this.rsvps[postId][0] === "full") {
       return this.rsvps[postId][1];
     }
-    const snap = await this.firestore.collection("rsvpMappings").where("postId", "==", postId).get();
+    const snap = await this.firestore.collection("rsvpMappings").where("on", "==", postId).get();
     const rsvpMappings = snap.docs.map((r) => r.data() as RsvpMapping);
     this.rsvps[postId] = ["full", rsvpMappings];
     return rsvpMappings;
@@ -172,7 +172,7 @@ export class RsvpCache {
         return this.rsvps[postId][1];
       }
     }
-    const snap = await this.firestore.collection("rsvpMappings").where("postId", "==", postId).where("by", "==", this.userEmail).get();
+    const snap = await this.firestore.collection("rsvpMappings").where("on", "==", postId).where("by", "==", this.userEmail).get();
     const rsvpMappings = snap.docs.map((r) => r.data() as RsvpMapping);
     this.rsvps[postId] = ["user", rsvpMappings];
     return rsvpMappings;
@@ -186,9 +186,10 @@ export class RsvpCache {
     return occurrenceMappings[0];
   };
 
-  static getUserRsvpStatusMap = async (postId: string, forceRefresh?: boolean): Promise<UserRsvpStatusMap> => {
+  static getUserRsvpStatusMap = async (postId: string, occurrences: GathrPostOccurrence[], forceRefresh?: boolean): Promise<UserRsvpStatusMap> => {
     const mappings = await this.getUserRsvpMappings(postId, forceRefresh);
     const res: UserRsvpStatusMap = {};
+    occurrences.forEach((o) => { res[o.occurrenceId] = "notInvited"; });
     mappings.forEach((r) => { res[r.occurrenceId] = r.status; });
     return res;
   };

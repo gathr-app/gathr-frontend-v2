@@ -218,9 +218,6 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, pro
   useEffect(() => {
     linkIconOpacity.value = withTiming(isDescriptionShown ? 0 : 1, { duration: 300 });
   }, [isDescriptionShown]);
-  const linkIconAnimatedStyle = useAnimatedStyle(() => ({
-    opacity: linkIconOpacity.value,
-  }));
 
   useEffect(() => {
     Promise.all(gathrPostData.mediaUrls.map(async (item) => {

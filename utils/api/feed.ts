@@ -16,7 +16,7 @@ export const getOneBasePost = async (docId: string): Promise<BasePostExternalPro
     } as GathrPostData;
     const [profileCache, rsvpStatusMap] = await Promise.all([
       ProfileCache.getProfileById(gathrPostData.orgId),
-      RsvpCache.getUserRsvpStatusMap(doc.id),
+      RsvpCache.getUserRsvpStatusMap(doc.id, gathrPostData.occurrences),
     ]);
     return {
       gathrPostData: gathrPostData,
@@ -89,7 +89,7 @@ export class GathrPostLoader {
 
   async propagateRsvpCache() {
     const newPropsPromises = this.postPropsList.map(async (basePostProps) => {
-      const newMap = await RsvpCache.getUserRsvpStatusMap(basePostProps.gathrPostData.docId);
+      const newMap = await RsvpCache.getUserRsvpStatusMap(basePostProps.gathrPostData.docId, basePostProps.gathrPostData.occurrences);
       return {
         ...basePostProps,
         rsvpStatus: newMap,
@@ -160,7 +160,7 @@ export class GathrPostLoader {
         } as GathrPostData;
         const [profileCache, rsvpStatusMap] = await Promise.all([
           ProfileCache.getProfileById(postData.orgId),
-          RsvpCache.getUserRsvpStatusMap(doc.id),
+          RsvpCache.getUserRsvpStatusMap(doc.id, postData.occurrences),
         ]);
         return { docId: doc.id, profileCache, postData, rsvpStatusMap };
       });
@@ -216,7 +216,7 @@ export class UpcomingEventPostLoader {
   static async propagateRsvpCache() {
     const newPropsPromises = this.postPropsList.map(async (basePostProps) => {
       if (typeof basePostProps === "string") return basePostProps;
-      const newMap = await RsvpCache.getUserRsvpStatusMap(basePostProps.gathrPostData.docId);
+      const newMap = await RsvpCache.getUserRsvpStatusMap(basePostProps.gathrPostData.docId, basePostProps.gathrPostData.occurrences);
       return {
         ...basePostProps,
         rsvpStatusMap: newMap,
@@ -243,7 +243,7 @@ export class UpcomingEventPostLoader {
       const postMap: Record<string, [GathrPostData, ProfileCacheItem, UserRsvpStatusMap]> = {};
       const promises = [];
       for (let i = 0; i < gathrPosts.length; i++) {
-        const promise = RsvpCache.getUserRsvpStatusMap(gathrPosts[i].docId).then((rsvpStatusMap) => {
+        const promise = RsvpCache.getUserRsvpStatusMap(gathrPosts[i].docId, gathrPosts[i].occurrences).then((rsvpStatusMap) => {
           postMap[gathrPosts[i].docId] = [gathrPosts[i], profileCaches[i], rsvpStatusMap];
         });
         promises.push(promise);

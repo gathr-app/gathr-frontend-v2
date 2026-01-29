@@ -374,14 +374,14 @@ export class AttendanceAnalyticsHandler {
   static createOrUpdateCachedHandlers = (post: GathrPostData, rsvpMappings: RsvpMapping[]) => {
     const postId = post.docId;
     const occurrences = post.occurrences;
-    const occurrenceMap: Record<number, RsvpMapping[]> = {};
-    occurrences.forEach((o) => { occurrenceMap[o.occurrenceId] = []; });
+    const occurrenceMap: Record<number, { startDate: number, mappings: RsvpMapping[] }> = {};
+    occurrences.forEach((o) => { occurrenceMap[o.occurrenceId] = { startDate: o.startDate, mappings: [] }; });
     rsvpMappings.forEach((r) => {
       if (Object.hasOwn(occurrenceMap, r.occurrenceId)) {
-        occurrenceMap[r.occurrenceId].push(r);
+        occurrenceMap[r.occurrenceId].mappings.push(r);
       }
     });
-    const rsvpMappingByOccurrence = Object.entries(occurrenceMap).map(([occ, r]) => [Number(occ), r[0].startDate, r] as [number, number, RsvpMapping[]]);
+    const rsvpMappingByOccurrence = Object.entries(occurrenceMap).map(([occ, r]) => [Number(occ), r.startDate, r.mappings] as [number, number, RsvpMapping[]]);
     rsvpMappingByOccurrence.sort((a, b) => a[1] - b[1]);
     return rsvpMappingByOccurrence.map(([occurrenceId, , filteredRsvpMappings]) => {
       const handlerKey = `${postId}-${occurrenceId}`;
