@@ -119,17 +119,16 @@ const OccurrenceItem: React.FC<OccurrenceItemProps> = ({ occurrence, isEmphasize
 
 const OccurrenceSelector = () => {
   const router = useRouter();
-  const selectorData = GlobalData.occurrenceSelectorData;
+  const selectorData = GlobalData.occurrenceSelectorData!;
 
-  const [occurrences, setOccurrences] = useState<GathrPostOccurrence[]>(
-    selectorData?.occurrences ?? [{ occurrenceId: 0, startDate: Date.now(), endDate: Date.now() + 60 * 60 * 1000, location: "" }]
-  );
+  const [occurrences, setOccurrences] = useState<GathrPostOccurrence[]>(selectorData.occurrences);
   const [nextId, setNextId] = useState(() => {
-    const maxId = Math.max(...(selectorData?.occurrences ?? []).map(o => o.occurrenceId), -1);
+    const maxId = Math.max(...selectorData.occurrences.map(o => o.occurrenceId), -1);
     return maxId + 1;
   });
 
-  const emphasisStartDate = selectorData?.emphasisStartDate ?? null;
+  const emphasisStartDate = selectorData.emphasisStartDate;
+  const now = selectorData.now;
 
   const handleUpdateOccurrence = useCallback((updated: GathrPostOccurrence) => {
     setOccurrences(prev => prev.map(o => o.occurrenceId === updated.occurrenceId ? updated : o));
@@ -191,7 +190,7 @@ const OccurrenceSelector = () => {
       return;
     }
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
-    selectorData?.onSave(occurrences);
+    selectorData.onSave(occurrences);
     router.dismiss();
   };
 
@@ -202,8 +201,8 @@ const OccurrenceSelector = () => {
     return occurrences[0]?.occurrenceId === occurrence.occurrenceId;
   };
 
-  const getMinimumStartDate = (index: number): Date | undefined => {
-    if (index === 0) return undefined;
+  const getMinimumStartDate = (index: number): Date => {
+    if (index === 0) return now;
     const previousOccurrence = occurrences[index - 1];
     return new Date(previousOccurrence.endDate);
   };

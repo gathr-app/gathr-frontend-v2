@@ -324,6 +324,7 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean, setIsPreviewingM
     GlobalData.occurrenceSelectorData = {
       occurrences: occurrences,
       emphasisStartDate: !isCreating ? gathrPostData.startDate : null,
+      now: now,
       onSave: (newOccurrences) => {
         setOccurrences(newOccurrences);
         setPostDetailsChanged(true);
@@ -561,11 +562,14 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean, setIsPreviewingM
               {hasMultipleOccurrences && (
                 <View className="mt-2">
                   {occurrences.map((occ) => (
-                    <View key={occ.occurrenceId} className="mb-1">
-                      <Text className="text-appSecondary text-sm">
-                        {formatDateRangeLocal(occ.startDate, occ.endDate)}
-                      </Text>
-                      <Text className="text-appSecondary/70 text-xs">{occ.location}</Text>
+                    <View key={occ.occurrenceId} className="flex-row mb-1">
+                      <View className="w-1 rounded-full bg-appForeground/50 mr-2" />
+                      <View className="flex-1">
+                        <Text className="text-appSecondary text-sm">
+                          {formatDateRangeLocal(occ.startDate, occ.endDate)}
+                        </Text>
+                        <Text className="text-appSecondary/70 text-xs">{occ.location}</Text>
+                      </View>
                     </View>
                   ))}
                 </View>
