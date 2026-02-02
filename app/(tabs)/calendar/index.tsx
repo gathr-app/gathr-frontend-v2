@@ -1,6 +1,6 @@
 import { useIsFocused } from "@react-navigation/native";
 import { MaterialIcons } from "@expo/vector-icons";
-import { deleteEventAsync, openEventInCalendarAsync } from "expo-calendar";
+import { openEventInCalendarAsync } from "expo-calendar";
 import * as Haptics from "expo-haptics";
 import { Image } from "expo-image";
 import { useRouter } from "expo-router";
@@ -16,8 +16,8 @@ import { Spinner } from "@/components/progress";
 import { UpcomingEventPostLoader } from "@/utils/api/feed";
 import { addEvent } from "@/utils/api/user";
 import { RsvpCache } from "@/utils/cache";
-import { createEventFromGathrPostData, findEventInCalendar, formatDateRangeLocal } from "@/utils/helpers";
-import { RsvpStatus, BasePostExternalProps } from "@/utils/interfaces";
+import { createCalendarEventIfNotExists, deleteCalendarEventIfExists, findCalendarEvent, formatDateRangeLocal } from "@/utils/helpers";
+import { RsvpStatus, CalendarPageItem } from "@/utils/interfaces";
 import { GlobalData } from "@/utils/globalData";
 import { tutorialOverlayRef } from "@/components/tutorialOverlay";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -30,54 +30,44 @@ const rsvpStatuses: [RsvpStatus, string][] = [
   ["declined", "Not Attending"],
 ];
 
-// interface to determine the dimensions and position of expanding view that appears when calendar item clicked
-interface Layout { width: number; height: number; x: number; y: number; color: string, evtId: string }
-
 const Calendar = () => {
-
-  const targetOccurrenceId = 0; // TODO: target occurrence
 
   const router = useRouter();
   // when user comes to calendar tab from another tab, need to check calendar permissions
   const isFocused = useIsFocused();
-  const { user } = useGlobalContext();
   const now = useRef(new Date());
 
-  const [postProps, setPostProps] = useState<(string | BasePostExternalProps)[] | null>(null);
+  const [calendarPageItems, setCalendarPageItems] = useState<(string | CalendarPageItem)[] | null>(null);
   const [isRefreshing, setIsRefreshing] = useState(false);
 
   const loadMorePosts = async () => {
     await UpcomingEventPostLoader.getPosts();
-    setPostProps(UpcomingEventPostLoader.postPropsList);
+    setCalendarPageItems(UpcomingEventPostLoader.calendarPageItems);
   };
 
   const acceptOrTentativeOrDeclineEvent = async (index: number, rsvpStatus: RsvpStatus) => {
-    const oldPostProps = UpcomingEventPostLoader.postPropsList;
-    const oldPost = oldPostProps[index] as BasePostExternalProps;
-    const docId = oldPost.gathrPostData.docId;
-    const oldRsvpStatus = oldPost.rsvpStatusMap[targetOccurrenceId] ?? "notInvited";
-    const newPostProps = [...oldPostProps];
-    const newPost = newPostProps[index] as BasePostExternalProps;
-    newPost.rsvpStatusMap[targetOccurrenceId] = rsvpStatus;
-    UpcomingEventPostLoader.postPropsList = newPostProps; // reassign data in the loader
-    RsvpCache.setRsvpCacheForSelf(docId, targetOccurrenceId, newPost.gathrPostData.startDate, rsvpStatus); // need to update cached rsvp state
-    setPostProps(newPostProps); // and then set it to the state
-    const isSuccess = await addEvent(docId, rsvpStatus);
+    const oldCalendarItems = UpcomingEventPostLoader.calendarPageItems;
+    const oldItem = oldCalendarItems[index] as CalendarPageItem;
+    const docId = oldItem.on;
+    const oldRsvpStatus = oldItem.status;
+    const newCalendarItems = [...oldCalendarItems];
+    const newItem = newCalendarItems[index] as CalendarPageItem;
+    newItem.status = rsvpStatus;
+    UpcomingEventPostLoader.calendarPageItems = newCalendarItems; // reassign data in the loader
+    RsvpCache.setRsvpCacheForSelf(docId, newItem.occurrenceId, newItem.startDate, rsvpStatus); // need to update cached rsvp state
+    setCalendarPageItems(newCalendarItems); // and then set it to the state
+    const isSuccess = await addEvent(docId, newItem.occurrenceId, rsvpStatus);
     if (!isSuccess) { // fallback if failed
-      UpcomingEventPostLoader.postPropsList = oldPostProps; // reassign data in the loader
-      RsvpCache.setRsvpCacheForSelf(docId, targetOccurrenceId, newPost.gathrPostData.startDate, oldRsvpStatus); // need to update cached rsvp state
-      setPostProps(oldPostProps); // and then set it to the state
-    } else { // after api call success safely add/delete event if needed (for deletion, this is necessary, but for other 2 cases this is a fail-safe)
-      const gathrPostData = oldPost.gathrPostData;
-      const evt = await findEventInCalendar(gathrPostData);
-      if (evt !== null) {
-        if (rsvpStatus === "declined") {
-          await deleteEventAsync(evt.id);
-        }
-      } else {
-        if (rsvpStatus === "accepted" || rsvpStatus === "tentative") {
-          await createEventFromGathrPostData(gathrPostData);
-        }
+      UpcomingEventPostLoader.calendarPageItems = oldCalendarItems; // reassign data in the loader
+      RsvpCache.setRsvpCacheForSelf(docId, newItem.occurrenceId, newItem.startDate, oldRsvpStatus); // need to update cached rsvp state
+      setCalendarPageItems(oldCalendarItems); // and then set it to the state
+    } else { // after api call success safely add/delete event if needed
+      const { on: docId, startDate, post } = newItem;
+      const { endDate, title, location } = post;
+      if (rsvpStatus === "accepted" || rsvpStatus === "tentative") {
+        await createCalendarEventIfNotExists({ docId, startDate, endDate, title, location })
+      } else if (rsvpStatus === "declined") {
+        await deleteCalendarEventIfExists({ startDate, endDate, title, location });
       }
     }
   };
@@ -90,9 +80,9 @@ const Calendar = () => {
 
   useEffect(() => {
     // if the user changes rsvp in home tab it needs to be reflected here
-    if (UpcomingEventPostLoader.postPropsList.length === 0) return;
+    if (UpcomingEventPostLoader.calendarPageItems.length === 0) return;
     UpcomingEventPostLoader.propagateRsvpCache().then(() => {
-      setPostProps(UpcomingEventPostLoader.postPropsList);
+      setCalendarPageItems(UpcomingEventPostLoader.calendarPageItems);
     });
   }, [isFocused]);
 
@@ -112,7 +102,7 @@ const Calendar = () => {
             onRefresh={() => {
               UpcomingEventPostLoader.reset();
               setIsRefreshing(true);
-              setPostProps(null);
+              setCalendarPageItems(null);
               loadMorePosts().then(() => {
                 setIsRefreshing(false);
               });
@@ -121,14 +111,14 @@ const Calendar = () => {
         }
         className="pt-2 px-3"
         showsVerticalScrollIndicator={false}
-        data={postProps ?? []}
+        data={calendarPageItems ?? []}
         keyExtractor={(_, index) => index.toString()}
         renderItem={({ item, index }) =>
           typeof item === "string" ?
             <View>
               <Text className="text-appSecondary font-bold mt-2 mb-4">{item}</Text>
             </View> :
-            <View className={`overflow-hidden ${item.rsvpStatusMap[targetOccurrenceId] === "declined" ? "h-0" : "h-auto"}`}>{/* TODO: handle multiple rsvps */}
+            <View className={`overflow-hidden ${item.status === "declined" ? "h-0" : "h-auto"}`}>{/* TODO: handle multiple rsvps */}
               <View className="flex-row">
                 <Image
                   className="rounded-full mr-2 mt-2"
@@ -137,26 +127,32 @@ const Calendar = () => {
                 />
                 <View className="flex-1">
                   <TouchableOpacity onPress={() => {
-                    GlobalData.orgProps = {
-                      filterType: "_org",
-                      filterKey: item.gathrPostData.orgId,
-                      shortName: item.profileCache.shortName,
-                      description: item.profileCache.bio,
-                      pfpUrl: item.profileCache.profilePicUrl,
-                      memberCount: item.profileCache.memberCount,
-                      injectedPost: item,
-                    }
-                    router.push("/calendar/orgPage");
+                    RsvpCache.getUserRsvpStatusMap(item.on, item.post.occurrences).then((statusMap) => {
+                      GlobalData.orgProps = {
+                        filterType: "_org",
+                        filterKey: item.on,
+                        shortName: item.profileCache.shortName,
+                        description: item.profileCache.bio,
+                        pfpUrl: item.profileCache.profilePicUrl,
+                        memberCount: item.profileCache.memberCount,
+                        injectedPost: {
+                          gathrPostData: item.post,
+                          rsvpStatusMap: statusMap,
+                          profileCache: item.profileCache,
+                        },
+                      };
+                      router.push("/calendar/orgPage");
+                    });
                   }}>
                     <View className="flex-row items-center">
                       <View className="mr-auto flex-1">
-                        <Text className="text-appPrimary text-lg font-semibold text-wrap">{item.gathrPostData.title}</Text>
+                        <Text className="text-appPrimary text-lg font-semibold text-wrap">{item.post.title}</Text>
                       </View>
                       <TouchableOpacity className="flex-row pr-2 pl-1 py-1" onPress={async () => {
-                        const evt = await findEventInCalendar(item.gathrPostData);
+                        const evt = await findCalendarEvent(item.startDate, item.post.endDate, item.post.title, item.post.location);
                         if (evt === null) return;
                         const { action } = await openEventInCalendarAsync({ id: evt.id });
-                        if (action === "deleted" && now.current.getTime() < item.gathrPostData.startDate) {
+                        if (action === "deleted" && now.current.getTime() < item.startDate) {
                           acceptOrTentativeOrDeclineEvent(index, "declined");
                         }
                       }}>
@@ -186,16 +182,16 @@ const Calendar = () => {
                         />
                       </TouchableOpacity>
                     </View>
-                    <Text className="text-appSecondary italic font-light">{item.gathrPostData.location}</Text>
-                    <Text className="text-appSecondary font-light mb-2">{formatDateRangeLocal(item.gathrPostData.startDate, item.gathrPostData.endDate)}</Text>
+                    <Text className="text-appSecondary italic font-light">{item.post.location}</Text>
+                    <Text className="text-appSecondary font-light mb-2">{formatDateRangeLocal(item.startDate, item.post.endDate)}</Text>
                   </TouchableOpacity>
                   <View className="flex-row gap-2 mb-4 h-7">{/* Allow user to change their RSVP status */}
                     {rsvpStatuses.map(([rsvpStatus, rsvpButtonText], idx) =>
-                      <TouchableOpacity disabled={now.current.getTime() > item.gathrPostData.startDate} key={idx} className={`my-auto ${rsvpStatus === item.rsvpStatusMap[targetOccurrenceId] ? "bg-appForeground" : ""} border-appForeground rounded-md px-2 py-1 border ${now.current.getTime() > item.gathrPostData.startDate ? "opacity-50" : ""}`} onPress={() => {
+                      <TouchableOpacity disabled={now.current.getTime() > item.startDate} key={idx} className={`my-auto ${rsvpStatus === item.status ? "bg-appForeground" : ""} border-appForeground rounded-md px-2 py-1 border ${now.current.getTime() > item.startDate ? "opacity-50" : ""}`} onPress={() => {
                         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
                         acceptOrTentativeOrDeclineEvent(index, rsvpStatus);
                       }}>{/* TODO: handle multiple rsvps */}
-                        <Text className={rsvpStatus === item.rsvpStatusMap[targetOccurrenceId] ? "text-appPrimary" : "text-appForeground"}>{rsvpButtonText}</Text>{/* TODO: handle multiple rsvps */}
+                        <Text className={rsvpStatus === item.status ? "text-appPrimary" : "text-appForeground"}>{rsvpButtonText}</Text>{/* TODO: handle multiple rsvps */}
                       </TouchableOpacity>
                     )}
                   </View>
@@ -205,7 +201,7 @@ const Calendar = () => {
             </View>
         }
         ListEmptyComponent={
-          postProps?.length === 0 ?
+          calendarPageItems?.length === 0 ?
             <Text className="text-appPrimary italic font-light mx-auto my-8">No upcoming events</Text> :
             !isRefreshing ?
               <View className="mt-6">
@@ -214,7 +210,7 @@ const Calendar = () => {
               undefined
         }
         onEndReached={() => {
-          if (postProps !== null) {
+          if (calendarPageItems !== null) {
             loadMorePosts();
           }
         }}

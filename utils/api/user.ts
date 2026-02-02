@@ -48,11 +48,11 @@ export const joinLeaveOrg = async (isJoining: boolean, on: string): Promise<bool
   }
 };
 
-export const addEvent = async (docId: string, newRsvpStatus: RsvpStatus): Promise<boolean> => {
+export const addEvent = async (docId: string, occurrenceId: number, newRsvpStatus: RsvpStatus): Promise<boolean> => {
   const functions = getFunctions();
   const addEventFunc = httpsCallable(functions, "addEvent");
   try {
-    await addEventFunc({ docId, rsvpMode: newRsvpStatus });
+    await addEventFunc({ docId, occurrenceId, rsvpMode: newRsvpStatus });
     return true;
   } catch (error) {
     handleError(error);

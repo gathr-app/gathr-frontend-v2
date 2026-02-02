@@ -13,7 +13,7 @@ import Carousel from "../Carousel";
 import { addEvent } from "@/utils/api/user";
 import { RsvpCache } from "@/utils/cache";
 import ContextMenu from "react-native-context-menu-view";
-import { aspectRatioFromMediaItem, createEventFromGathrPostData, EventEmitHandler, findEventInCalendar, formatDateLocal, LINK_REGEX, requestAllBasePermissions } from "@/utils/helpers";
+import { aspectRatioFromMediaItem, createCalendarEventIfNotExists, deleteCalendarEventIfExists, EventEmitHandler, formatDateLocal, LINK_REGEX, requestAllBasePermissions } from "@/utils/helpers";
 import { deleteEventAsync, Event } from "expo-calendar";
 import { tutorialOverlayRef } from "../tutorialOverlay";
 import { BlurView } from "expo-blur";
@@ -169,7 +169,7 @@ const openLink = (text: string) => {
 
 const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, profileCache, gathrPostData, rsvpStatusMap }) => {
 
-  const targetOccurrenceId = 0; // TODO: multiple occurrences
+  const targetOccurrenceId = 9; // TODO: multiple occurrences
 
   const [isDescriptionShown, setIsDescriptionShown] = useState(false);
   const [carouselIdx, setCarouselIdx] = useState(0);
@@ -253,38 +253,21 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, pro
     setRsvpStatusMapState(newRsvpStatusMap);
     await RsvpCache.setRsvpCacheForSelf(gathrPostData.docId, targetOccurrenceId, gathrPostData.startDate, newRsvpStatus);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
-    let createdEvtId: string | null = null;
-    let deletedEvt: Event | null = null;
-    if ((newRsvpStatus === "accepted" || newRsvpStatus === "tentative") && (oldRsvpStatus === "notInvited" || oldRsvpStatus === "declined")) {
-      createdEvtId = await createEventFromGathrPostData(gathrPostData);
-    } else if (newRsvpStatus === "declined") {
-      deletedEvt = await findEventInCalendar(gathrPostData);
-      if (deletedEvt === null) return;
-      await deleteEventAsync(deletedEvt.id);
-    } else if ((newRsvpStatus === "accepted" || newRsvpStatus === "tentative") && (oldRsvpStatus === "notResponded")) {
-      // This is a fail-safe, as rsvp pending events should already be on the calendar.
-      // But Apple says that background tasks are "not guaranteed to be delivered"
-      // so there is a chance the calendar notif never arrives due to low battery, etc
-      // Ideally, this block is never executed
-      const ideallyFoundEvt = await findEventInCalendar(gathrPostData);
-      if (ideallyFoundEvt === null) {
-        await createEventFromGathrPostData(gathrPostData);
-      }
-    }
     if (newRsvpStatus === "accepted" && oldRsvpStatus === "notInvited" && !profileCache.isMember) {
       setTimeout(() => {
         EventEmitHandler.emit("promptJoinOrgToast", gathrPostData.orgId, profileCache.shortName);
       }, 500);
     }
-    const isSuccess = await addEvent(gathrPostData.docId, newRsvpStatus);
-    if (!isSuccess) { // fallback if failed
+    const isSuccess = await addEvent(gathrPostData.docId, targetOccurrenceId, newRsvpStatus);
+    if (isSuccess) {
+      if (newRsvpStatus === "accepted" || newRsvpStatus === "tentative") {
+        await createCalendarEventIfNotExists(gathrPostData);
+      } else if (newRsvpStatus === "declined") {
+        await deleteCalendarEventIfExists(gathrPostData);
+      }
+    } else { // fallback if failed
       await RsvpCache.setRsvpCacheForSelf(gathrPostData.docId, targetOccurrenceId, gathrPostData.startDate, oldRsvpStatus);
       setRsvpStatusMapState(oldRsvpStatusMap);
-      if (createdEvtId !== null) {
-        await deleteEventAsync(createdEvtId);
-      } else if (deletedEvt !== null) {
-        await createEventFromGathrPostData(gathrPostData);
-      }
     }
   };
 

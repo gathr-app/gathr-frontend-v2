@@ -206,6 +206,16 @@ const OccurrenceSelector = () => {
       );
       return;
     }
+    const currentSemester = getRecentSemesters(1)[0];
+    const { end: semesterEnd } = getSemesterDates(currentSemester);
+    const exceedsSemester = occurrences.some(occ => occ.startDate > semesterEnd.getTime());
+    if (exceedsSemester) {
+      Alert.alert("Date out of range", "One or more occurrences have a start date beyond the end of the semester.",
+        [{ text: "OK", style: "cancel" }],
+        { cancelable: true }
+      );
+      return;
+    }
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
     selectorData.onSave(occurrences);
     router.dismiss();

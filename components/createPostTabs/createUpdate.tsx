@@ -154,8 +154,7 @@ const HorizontalImageSelector: React.FC<{
       style={{ backgroundColor: colors.appBackground }}
     />
   )
-}
-
+};
 const MemoizedHorizontalImageSelector = React.memo(HorizontalImageSelector);
 
 const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean, setIsPreviewingMedia: React.Dispatch<React.SetStateAction<boolean>> }> = ({ textInputsDisabled, setIsPreviewingMedia }) => {
@@ -678,7 +677,7 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean, setIsPreviewingM
               if (!proceed) return;
             }
             setNavigationDismissDisabled(true);
-            const createUpdateResult = await createOrUpdatePost(isCreating ? "create" : "update", mediaId, eventTitle, description === "" ? null : description, FileUploadManager.getUploadFileNames(), startDate.getTime(), endDate.getTime(), location, selectedTags, permalink, updateMessage);
+            const createUpdateResult = await createOrUpdatePost(isCreating ? "create" : "update", mediaId, eventTitle, description === "" ? null : description, FileUploadManager.getUploadFileNames(), occurrences, selectedTags, permalink, updateMessage);
             if (createUpdateResult === null) return;
             propagatePostUpdate(isCreating ? "create" : "update", "mediaId", mediaId, {
               gathrPostData: {

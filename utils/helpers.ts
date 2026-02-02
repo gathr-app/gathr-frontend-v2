@@ -1,6 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import messaging, { FirebaseMessagingTypes } from "@react-native-firebase/messaging";
-import { createEventAsync, EntityTypes, Event, getCalendarsAsync, getDefaultCalendarAsync, getEventsAsync, requestCalendarPermissionsAsync, PermissionStatus, Alarm, Calendar, getCalendarPermissionsAsync, deleteEventAsync } from "expo-calendar";
+import { createEventAsync, EntityTypes, Event, getCalendarsAsync, getDefaultCalendarAsync, getEventsAsync, requestCalendarPermissionsAsync, PermissionStatus, Alarm, Calendar, getCalendarPermissionsAsync, deleteEventAsync, getEventAsync, createCalendarAsync, SourceType, CalendarAccessLevel } from "expo-calendar";
 import { Alert, Linking, PermissionsAndroid, Platform } from "react-native";
 import { Notifier, NotifierComponents } from "react-native-notifier";
 import * as Haptics from "expo-haptics";
@@ -145,45 +145,67 @@ export const formatTimeLocal = (date: Date | number) => {
   }).format(date);
 };
 
-export const findEventInCalendar = async (gathrPostData: Partial<GathrPostData>): Promise<Event | null> => {
-  const cals = Platform.OS === "ios" ? await getCalendarsAsync(EntityTypes.EVENT) : await getCalendarsAsync();
-  const calIds = cals.map((cal) => cal.id);
-  let foundEvents = await getEventsAsync(calIds, new Date(gathrPostData.startDate!), new Date(gathrPostData.endDate!));
-  foundEvents = foundEvents.filter((evt) => evt.title === gathrPostData.title && evt.location === gathrPostData.location);
-  if (foundEvents.length === 0) return null;
-  return foundEvents[0];
-};
-
-export const createEventFromGathrPostData = async (gathrPostData: Partial<GathrPostData>, rsvpStatus?: RsvpStatus): Promise<string> => {
-  let defaultCal: Calendar;
-  if (Platform.OS === "ios") {
-    defaultCal = await getDefaultCalendarAsync();
-  } else {
-    const cals = await getCalendarsAsync();
-    const primaryCalendar = cals.find(cal => cal.isPrimary);
-    if (primaryCalendar) {
-      defaultCal = primaryCalendar; // Try to find the primary calendar first
-    } else {
-      const writableCalendar = cals.find(cal => cal.allowsModifications);
-      if (writableCalendar) {
-        defaultCal = writableCalendar; // Fallback to any writable calendar
-      } else {
-        defaultCal = cals[0]; // Fallback to the first calendar if no writable one is found
-      }
+export class RelevantCalendarId {
+  private static calendarId: string | null = null;
+  private static inFlight: Promise<string> | null = null;
+  static async get(): Promise<string> {
+    if (this.calendarId) {
+      return this.calendarId;
     }
+    if (this.inFlight) {
+      return this.inFlight;
+    }
+    this.inFlight = (async () => {
+      let id: string;
+
+      if (Platform.OS === "ios") {
+        const defaultCal = await getDefaultCalendarAsync();
+
+        if (defaultCal.allowsModifications) {
+          id = defaultCal.id;
+        } else {
+          const cals = await getCalendarsAsync(EntityTypes.EVENT);
+          const writableCal = cals.find(cal => cal.allowsModifications);
+
+          if (writableCal) {
+            id = writableCal.id;
+          } else {
+            id = await createCalendarAsync({
+              title: "Gathr Events",
+              sourceId: defaultCal.source!.id,
+              accessLevel: CalendarAccessLevel.OWNER,
+            });
+          }
+        }
+      } else {
+        const cals = await getCalendarsAsync(EntityTypes.EVENT);
+        const writableCal =
+          cals.find(cal => cal.isPrimary && cal.allowsModifications) ??
+          cals.find(cal => cal.allowsModifications);
+
+        if (writableCal) {
+          id = writableCal.id;
+        } else {
+          id = await createCalendarAsync({
+            title: "Gathr Events",
+            source: { name: "Gathr", type: SourceType.LOCAL },
+            accessLevel: CalendarAccessLevel.OWNER,
+          });
+        }
+      }
+      this.calendarId = id;
+      this.inFlight = null;
+      return id;
+    })();
+    return this.inFlight;
   }
-  const formattedUrl = `https://getgathr.app/app/home?post=${gathrPostData.docId}`;
-  const eventOptions: Omit<Partial<Event>, "id" | "organizer"> = {
-    title: gathrPostData.title!,
-    startDate: new Date(gathrPostData.startDate!),
-    endDate: new Date(gathrPostData.endDate!),
-    location: gathrPostData.location!,
-    notes: (
-      rsvpStatus === "accepted" ? `You responded that you're going.\n\nView the event or change your response on Gathr:\n${formattedUrl}` :
-      rsvpStatus === "tentative" ? `You responded that you might be going.\n\nView the event or change your response on Gathr:\n${formattedUrl}` :
-      `Please RSVP on Gathr:\n${formattedUrl}`
-    ),
-  };
+  static reset() {
+    this.calendarId = null;
+    this.inFlight = null;
+  }
+}
+
+const getAlarms = async (startDate: number) => {
   const alarms: Alarm[] = [];
   const alarm1Pref = await AsyncStorage.getItem("pref_relativeAlarm");
   if (alarm1Pref !== "none") {
@@ -191,15 +213,75 @@ export const createEventFromGathrPostData = async (gathrPostData: Partial<GathrP
   }
   const alarm2Pref = await AsyncStorage.getItem("pref_additionalReminderDisabled");
   if (alarm2Pref !== "true" && Platform.OS === "ios") {
-    const localDate = new Date(gathrPostData.startDate!);
+    const localDate = new Date(startDate);
     localDate.setHours(9, 0, 0, 0);
     alarms.push({ absoluteDate: localDate.toISOString() });
   }
-  if (alarms) {
+  return alarms;
+};
+
+export const findCalendarEvent = async (startDate: number, endDate: number, title: string, location: string): Promise<Event | null> => {
+  const calId = await RelevantCalendarId.get();
+  let foundEvents = await getEventsAsync([calId], new Date(startDate), new Date(endDate));
+  foundEvents = foundEvents.filter((evt) => evt.title === title && evt.location === location);
+  if (foundEvents.length === 0) return null;
+  return foundEvents[0];
+};
+
+export const createCalendarEventIfNotExists = async (gathrPostData: Pick<GathrPostData, "docId" | "startDate" | "endDate" | "title" | "location">): Promise<void> => {
+  const { startDate, endDate, title, location } = gathrPostData;
+  const calId = await RelevantCalendarId.get();
+  const foundEvent = await findCalendarEvent(startDate, endDate, title, location);
+  if (foundEvent !== null) return;
+  const formattedUrl = `https://getgathr.app/app/home?post=${gathrPostData.docId}`;
+  const notes = `Please RSVP on Gathr:\n${formattedUrl}`;
+  const eventOptions: Omit<Partial<Event>, "id" | "organizer"> = {
+    title: title,
+    startDate: new Date(startDate),
+    endDate: new Date(endDate),
+    location: location,
+    notes: notes,
+  };
+  const alarms = await getAlarms(startDate);
+  if (alarms.length) {
     eventOptions.alarms = alarms;
   }
-  const res = await createEventAsync(defaultCal.id, eventOptions);
-  return res;
+  await createEventAsync(calId, eventOptions);
+};
+
+export const deleteCalendarEventIfExists = async (gathrPostData: Pick<GathrPostData, "startDate" | "endDate" | "title" | "location">): Promise<void> => {
+  const { startDate, endDate, title, location } = gathrPostData;
+  const foundEvent = await findCalendarEvent(startDate, endDate, title, location);
+  if (foundEvent === null) return;
+  await deleteEventAsync(foundEvent.id);
+};
+
+export const applyCalendarDiff = async (postId: string, oldTitle: string, newTitle: string, diff: { method: "ADD" | "REMOVE"; location: string; startDate: number; endDate: number; }[]): Promise<void> => {
+  const calId = await RelevantCalendarId.get();
+  const formattedUrl = `https://getgathr.app/app/home?post=${postId}`;
+  const notes = `Please RSVP on Gathr:\n${formattedUrl}`;
+  await Promise.all(diff.map(async (item) => {
+    let foundEvents = await getEventsAsync([calId], new Date(item.startDate), new Date(item.endDate));
+    foundEvents = foundEvents.filter((evt) => evt.title === oldTitle && evt.location === item.location);
+    if (item.method === "ADD") {
+      if (foundEvents.length !== 0) return null;
+      const eventOptions: Omit<Partial<Event>, "id" | "organizer"> = {
+        title: newTitle,
+        startDate: new Date(item.startDate),
+        endDate: new Date(item.endDate),
+        location: item.location,
+        notes: notes,
+      };
+      const alarms = await getAlarms(item.startDate);
+      if (alarms.length) {
+        eventOptions.alarms = alarms;
+      }
+      return await createEventAsync(calId, eventOptions);
+    } else {
+      if (foundEvents.length === 0) return null;
+      return deleteEventAsync(foundEvents[0].id);
+    }
+  }));
 };
 
 export const askAndRedirectIfDeclined = async (prompt: string) => {
@@ -313,48 +395,10 @@ export const requestReviewWithKey = async (key: string) => {
 export const handlePushBackgroundOperation = async (message: FirebaseMessagingTypes.RemoteMessage) => {
   const data = message.data as Record<string, string> | undefined;
   if (!data) return;
-  if (data.mode === "respondCreate") {
+  if (["respondCreate", "respondUpdate", "respondDelete"].includes(data.mode)) {
     const permission = await getCalendarPermissionsAsync();
     if (!permission.granted) return;
-    await createEventFromGathrPostData({
-      title: data.title,
-      startDate: Number(data.startDate),
-      endDate: Number(data.endDate),
-      location: data.location,
-      docId: data.docId,
-    });
-  } else if (data.mode === "respondUpdate") {
-    const permission = await getCalendarPermissionsAsync();
-    if (!permission.granted) return;
-    const oldEvt = await findEventInCalendar({
-      title: data.oldTitle,
-      startDate: Number(data.oldStart),
-      endDate: Number(data.oldEnd),
-      location: data.oldLocation,
-    });
-    if (oldEvt !== null) {
-      await deleteEventAsync(oldEvt.id);
-    }
-    await createEventFromGathrPostData({
-      title: data.title,
-      startDate: Number(data.startDate),
-      endDate: Number(data.endDate),
-      location: data.location,
-      docId: data.docId,
-    });
-  } else if (data.mode === "respondDelete") {
-    const permission = await getCalendarPermissionsAsync();
-    if (!permission.granted) return;
-    const oldEvt = await findEventInCalendar({
-      title: data.oldTitle,
-      startDate: Number(data.oldStart),
-      endDate: Number(data.oldEnd),
-      location: data.oldLocation,
-      docId: data.docId,
-    });
-    if (oldEvt !== null) {
-      await deleteEventAsync(oldEvt.id);
-    }
+    await applyCalendarDiff(data.docId, data.oldTitle, data.title, JSON.parse(data.diff));
   }
 };
 

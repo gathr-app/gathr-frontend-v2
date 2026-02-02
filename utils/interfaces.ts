@@ -188,6 +188,11 @@ export interface RsvpMapping {
   isFresh: boolean;
 }
 
+export interface CalendarPageItem extends RsvpMapping {
+  post: GathrPostData;
+  profileCache: ProfileCacheItem;
+}
+
 export interface AttendanceMapping {
   by: string;
   on: string;

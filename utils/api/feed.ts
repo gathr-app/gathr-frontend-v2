@@ -1,7 +1,7 @@
 import { FieldPath, firebase, FirebaseFirestoreTypes, getFirestore } from "@react-native-firebase/firestore";
 import { ProfileCache, RsvpCache } from "../cache";
 import { formatMonthYearLocal, getUniversityDomain, handleError } from "../helpers";
-import { RsvpMapping, RsvpStatus, BasePostExternalProps, FeedFilter, FeedFilterChoice, GathrPostData, MediaUrlItem, UserRsvpStatusMap, ProfileCacheItem } from "../interfaces";
+import { RsvpMapping, RsvpStatus, BasePostExternalProps, FeedFilter, FeedFilterChoice, GathrPostData, MediaUrlItem, UserRsvpStatusMap, ProfileCacheItem, GathrPostOccurrence, CalendarPageItem } from "../interfaces";
 import { getFunctions, httpsCallable } from "@react-native-firebase/functions";
 import { router } from "expo-router";
 import { GlobalData } from "../globalData";
@@ -195,7 +195,7 @@ export class GathrPostLoader {
 
 export class UpcomingEventPostLoader {
   static batchSize = 10;
-  static postPropsList: (string | BasePostExternalProps)[] = [];
+  static calendarPageItems: (string | CalendarPageItem)[] = [];
   static isLoading = false;
   static noMoreLeft = false;
   static lastItem = [Date.now(), ""];
@@ -207,22 +207,23 @@ export class UpcomingEventPostLoader {
   }
 
   static reset = () => {
-    this.postPropsList.length = 0;
+    this.calendarPageItems.length = 0;
     this.isLoading = false;
     this.noMoreLeft = false;
-    this.lastItem = [Date.now(), ""];
+    this.lastItem = [Date.now(), 0];
   }
 
   static async propagateRsvpCache() {
-    const newPropsPromises = this.postPropsList.map(async (basePostProps) => {
-      if (typeof basePostProps === "string") return basePostProps;
-      const newMap = await RsvpCache.getUserRsvpStatusMap(basePostProps.gathrPostData.docId, basePostProps.gathrPostData.occurrences);
+    const newPropsPromises = this.calendarPageItems.map(async (calendarItem) => {
+      if (typeof calendarItem === "string") return calendarItem;
+      const newRsvp = await RsvpCache.getUserRsvpMapping(calendarItem.on, calendarItem.occurrenceId);
+      if (newRsvp === null) throw new Error("Cached RSVP mapping not found");
       return {
-        ...basePostProps,
-        rsvpStatusMap: newMap,
-      } as BasePostExternalProps;
+        ...calendarItem,
+        status: newRsvp.status,
+      } as CalendarPageItem;
     });
-    this.postPropsList = await Promise.all(newPropsPromises);
+    this.calendarPageItems = await Promise.all(newPropsPromises);
   };
 
   static getPosts = async () => {
@@ -230,43 +231,38 @@ export class UpcomingEventPostLoader {
       if (this.email === null) throw new Error("Email null");
       if (this.noMoreLeft || this.isLoading) return;
       this.isLoading = true;
-      const snap = await this.firestore.collection("rsvpMappings").where("by", "==", this.email).orderBy("startDate", "asc").orderBy(firebase.firestore.FieldPath.documentId()).startAfter(...this.lastItem).limit(this.batchSize).get();
+      const snap = await this.firestore.collection("rsvpMappings").where("by", "==", this.email).orderBy("startDate", "asc").orderBy("at").startAfter(...this.lastItem).limit(this.batchSize).get();
       const rsvpMappings = snap.docs.map((d) => d.data() as RsvpMapping);
       if (rsvpMappings.length === 0) {
         this.noMoreLeft = true;
         return;
       }
       const postSnapshot = await this.firestore.collection("posts").where("__name__", "in", rsvpMappings.map((r) => r.on)).get();
-      const gathrPosts = postSnapshot.docs.map((doc) => doc.data() as GathrPostData);
+      const gathrPosts = postSnapshot.docs.map((doc) => ({ docId: doc.id, ...doc.data() }) as GathrPostData);
       const orgIds = gathrPosts.map((p) => p.orgId);
       const profileCaches = await ProfileCache.getProfilesByIds(orgIds);
-      const postMap: Record<string, [GathrPostData, ProfileCacheItem, UserRsvpStatusMap]> = {};
-      const promises = [];
+      const postMap: Record<string, { post: GathrPostData; profileCache: ProfileCacheItem }> = {};
       for (let i = 0; i < gathrPosts.length; i++) {
-        const promise = RsvpCache.getUserRsvpStatusMap(gathrPosts[i].docId, gathrPosts[i].occurrences).then((rsvpStatusMap) => {
-          postMap[gathrPosts[i].docId] = [gathrPosts[i], profileCaches[i], rsvpStatusMap];
-        });
-        promises.push(promise);
+        postMap[gathrPosts[i].docId] = {
+          post: gathrPosts[i],
+          profileCache: profileCaches[i],
+        };
       }
-      await Promise.all(promises);
-      let postProps: BasePostExternalProps[] = rsvpMappings.map((r) => ({
-        gathrPostData: postMap[r.on][0],
-        profileCache: postMap[r.on][1],
-        rsvpStatusMap: postMap[r.on][2],
-      }));
-      postProps = [...this.postPropsList.filter((item) => typeof item !== "string"), ...postProps];
-      const interLeavedPostProps: (string | BasePostExternalProps)[] = [];
+      let calendarItems: CalendarPageItem[] = rsvpMappings.map((r) => ({ ...r, ...postMap[r.on] }));
+      calendarItems = [...this.calendarPageItems.filter((item) => typeof item !== "string"), ...calendarItems];
+      const interLeavedPostProps: (string | CalendarPageItem)[] = [];
       let lastMonth = "";
-      for (const post of postProps) {
-        const currentMonth = formatMonthYearLocal(post.gathrPostData.startDate);
+      for (const calendarItem of calendarItems) {
+        const currentMonth = formatMonthYearLocal(calendarItem.startDate);
         if (currentMonth !== lastMonth) {
           interLeavedPostProps.push(currentMonth);
           lastMonth = currentMonth;
         }
-        interLeavedPostProps.push(post);
+        interLeavedPostProps.push(calendarItem);
       }
-      this.postPropsList = interLeavedPostProps;
-      this.lastItem
+      this.calendarPageItems = interLeavedPostProps;
+      const lastMapping = rsvpMappings[rsvpMappings.length - 1];
+      this.lastItem = [lastMapping.startDate, lastMapping.at];
     } catch (error) {
       handleError(error);
     } finally {
@@ -281,9 +277,7 @@ export const createOrUpdatePost = async (
     title: string,
     description: string | null,
     mediaFileNames: { name: string, width: number, height: number }[],
-    startDate: number,
-    endDate: number,
-    location: string,
+    occurrences: GathrPostOccurrence[],
     tags: string[],
     permalink: string,
     updateMessage: string,
@@ -291,7 +285,7 @@ export const createOrUpdatePost = async (
   const functions = getFunctions();
   const createUpdatePostFunc = httpsCallable(functions, `${method}Post`);
   try {
-    const res = await createUpdatePostFunc({ mediaId, title, description, mediaFileNames, startDate, endDate, location, tags, permalink, updateMessage });
+    const res = await createUpdatePostFunc({ mediaId, title, description, mediaFileNames, occurrences, tags, permalink, updateMessage });
     return res.data as { docId: string, mediaUrls: MediaUrlItem[] };
   } catch (error) {
     handleError(error);

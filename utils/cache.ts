@@ -178,10 +178,10 @@ export class RsvpCache {
     return rsvpMappings;
   };
 
-  static getUserRsvpMapping = async (postId: string, occurrenceId: number, forceRefresh?: boolean): Promise<RsvpMapping | "none"> => {
+  static getUserRsvpMapping = async (postId: string, occurrenceId: number, forceRefresh?: boolean): Promise<RsvpMapping | null> => {
     const mappings = await this.getUserRsvpMappings(postId, forceRefresh);
     const occurrenceMappings = mappings.filter((r) => r.occurrenceId === occurrenceId);
-    if (occurrenceMappings.length === 0) return "none";
+    if (occurrenceMappings.length === 0) return null;
     if (occurrenceMappings.length > 1) throw new Error(`Inconsistent RSVP mapping length ${occurrenceMappings.length}`);
     return occurrenceMappings[0];
   };
@@ -199,7 +199,7 @@ export class RsvpCache {
       return;
     }
     const mapping = await this.getUserRsvpMapping(postId, occurrenceId);
-    if (mapping !== "none") {
+    if (mapping !== null) {
       mapping.status = newStatus;
     } else {
       this.rsvps[postId][1].push({
