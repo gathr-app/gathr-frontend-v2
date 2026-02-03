@@ -395,7 +395,7 @@ export const requestReviewWithKey = async (key: string) => {
 export const handlePushBackgroundOperation = async (message: FirebaseMessagingTypes.RemoteMessage) => {
   const data = message.data as Record<string, string> | undefined;
   if (!data) return;
-  if (["respondCreate", "respondUpdate", "respondDelete"].includes(data.mode)) {
+  if (["postCreate", "postUpdate", "postDelete"].includes(data.mode)) {
     const permission = await getCalendarPermissionsAsync();
     if (!permission.granted) return;
     await applyCalendarDiff(data.docId, data.oldTitle, data.title, JSON.parse(data.diff));

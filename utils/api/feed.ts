@@ -92,7 +92,7 @@ export class GathrPostLoader {
       const newMap = await RsvpCache.getUserRsvpStatusMap(basePostProps.gathrPostData.docId, basePostProps.gathrPostData.occurrences);
       return {
         ...basePostProps,
-        rsvpStatus: newMap,
+        rsvpStatusMap: newMap,
       } as BasePostExternalProps;
     });
     this.postPropsList = await Promise.all(newPropsPromises);
@@ -217,7 +217,7 @@ export class UpcomingEventPostLoader {
     const newPropsPromises = this.calendarPageItems.map(async (calendarItem) => {
       if (typeof calendarItem === "string") return calendarItem;
       const newRsvp = await RsvpCache.getUserRsvpMapping(calendarItem.on, calendarItem.occurrenceId);
-      if (newRsvp === null) throw new Error("Cached RSVP mapping not found");
+      if (newRsvp === null) return calendarItem;
       return {
         ...calendarItem,
         status: newRsvp.status,

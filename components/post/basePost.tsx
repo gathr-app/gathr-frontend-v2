@@ -6,14 +6,15 @@ import { Image, ImageSource } from "expo-image";
 import * as Haptics from "expo-haptics";
 import { AnimationFunction, limitTranslateBySwipeDirection } from "react-native-notifier";
 
-import { RsvpStatus, BasePostProps, ProfileCacheItem, UserRsvpStatusMap } from "@/utils/interfaces";
+import { RsvpStatus, BasePostProps, ProfileCacheItem, UserRsvpStatusMap, GathrPostOccurrence } from "@/utils/interfaces";
 import { useGlobalContext } from "@/app/_layout";
 import { FeedImageOrVideo } from "../dynamicImage";
 import Carousel from "../Carousel";
 import { addEvent } from "@/utils/api/user";
 import { RsvpCache } from "@/utils/cache";
 import ContextMenu from "react-native-context-menu-view";
-import { aspectRatioFromMediaItem, createCalendarEventIfNotExists, deleteCalendarEventIfExists, EventEmitHandler, formatDateLocal, LINK_REGEX, requestAllBasePermissions } from "@/utils/helpers";
+import { aspectRatioFromMediaItem, createCalendarEventIfNotExists, deleteCalendarEventIfExists, EventEmitHandler, formatDateLocal, LINK_REGEX } from "@/utils/helpers";
+import PostRsvpButton from "../postRsvpButton";
 import { deleteEventAsync, Event } from "expo-calendar";
 import { tutorialOverlayRef } from "../tutorialOverlay";
 import { BlurView } from "expo-blur";
@@ -101,35 +102,6 @@ export const slideWithOpacity: AnimationFunction = ({ // override default animat
   };
 };
 
-// [status, display text] mapping
-export const rsvpStatusText: Record<RsvpStatus, [string, string, string]> = {
-  accepted: [
-    "Attending",
-    colors.appPrimary,
-    "event-available"
-  ],
-  declined: [
-    "Not Attending",
-    colors.appPrimary,
-    "event-busy",
-  ],
-  tentative: [
-    "Maybe Attending",
-    colors.appPrimary,
-    "today"
-  ],
-  notResponded: [
-    "RSVP",
-    colors.appPrimary,
-    "calendar-month"
-  ],
-  notInvited: [
-    "Add Event",
-    colors.appPrimary,
-    "calendar-month"
-  ],
-};
-
 const CollapsibleBioContent = React.memo(({ profileCache }: { profileCache: ProfileCacheItem }) => (
   <BlurView
     intensity={Platform.OS === "android" ? 0 : undefined}
@@ -167,9 +139,10 @@ const openLink = (text: string) => {
   }
 }
 
-const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, profileCache, gathrPostData, rsvpStatusMap }) => {
+const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, profileCache, gathrPostData, rsvpStatusMap, openRsvpSheet }) => {
 
-  const targetOccurrenceId = 9; // TODO: multiple occurrences
+  const hasSingleOccurrence = gathrPostData.occurrences.length === 1;
+  const singleOccurrence = hasSingleOccurrence ? gathrPostData.occurrences[0] : null;
 
   const [isDescriptionShown, setIsDescriptionShown] = useState(false);
   const [carouselIdx, setCarouselIdx] = useState(0);
@@ -189,7 +162,7 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, pro
   const carouselContainerRef = useRef<View>(null);
   const imgSourcesRef = useRef<(ImageSource | null)[]>([]);
   const router = useRouter();
-  const isExpired = useRef(Date.now() > gathrPostData.endDate); // TODO: handle multiple occurrences
+  const isExpired = useRef(hasSingleOccurrence ? Date.now() > singleOccurrence!.endDate : false);
   const pathname = usePathname();
   const [linkTexts, linkIndices] = useMemo(() => {
     if (gathrPostData.description === null) return [[], []];
@@ -243,30 +216,38 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, pro
     setRsvpStatusMapState(rsvpStatusMap)
   }, [rsvpStatusMap]);
 
-  const eventAddHelper = async (newRsvpStatus: RsvpStatus) => {
-    if (isExpired.current) return;
-    const oldRsvpStatus = rsvpStatusMapState[targetOccurrenceId];
+  const eventAddHelper = async (occurrence: GathrPostOccurrence, newRsvpStatus: RsvpStatus) => {
+    const occurrenceExpired = Date.now() > occurrence.endDate;
+    if (occurrenceExpired) return;
+    const oldRsvpStatus = rsvpStatusMapState[occurrence.occurrenceId];
     if (oldRsvpStatus === newRsvpStatus) return;
     const oldRsvpStatusMap = {...rsvpStatusMapState};
     const newRsvpStatusMap = {...rsvpStatusMapState};
-    newRsvpStatusMap[targetOccurrenceId] = newRsvpStatus;
+    newRsvpStatusMap[occurrence.occurrenceId] = newRsvpStatus;
     setRsvpStatusMapState(newRsvpStatusMap);
-    await RsvpCache.setRsvpCacheForSelf(gathrPostData.docId, targetOccurrenceId, gathrPostData.startDate, newRsvpStatus);
+    await RsvpCache.setRsvpCacheForSelf(gathrPostData.docId, occurrence.occurrenceId, occurrence.startDate, newRsvpStatus);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
     if (newRsvpStatus === "accepted" && oldRsvpStatus === "notInvited" && !profileCache.isMember) {
       setTimeout(() => {
         EventEmitHandler.emit("promptJoinOrgToast", gathrPostData.orgId, profileCache.shortName);
       }, 500);
     }
-    const isSuccess = await addEvent(gathrPostData.docId, targetOccurrenceId, newRsvpStatus);
+    const isSuccess = await addEvent(gathrPostData.docId, occurrence.occurrenceId, newRsvpStatus);
     if (isSuccess) {
+      const calendarPostData = {
+        docId: gathrPostData.docId,
+        startDate: occurrence.startDate,
+        endDate: occurrence.endDate,
+        title: gathrPostData.title,
+        location: occurrence.location,
+      };
       if (newRsvpStatus === "accepted" || newRsvpStatus === "tentative") {
-        await createCalendarEventIfNotExists(gathrPostData);
+        await createCalendarEventIfNotExists(calendarPostData);
       } else if (newRsvpStatus === "declined") {
-        await deleteCalendarEventIfExists(gathrPostData);
+        await deleteCalendarEventIfExists(calendarPostData);
       }
     } else { // fallback if failed
-      await RsvpCache.setRsvpCacheForSelf(gathrPostData.docId, targetOccurrenceId, gathrPostData.startDate, oldRsvpStatus);
+      await RsvpCache.setRsvpCacheForSelf(gathrPostData.docId, occurrence.occurrenceId, occurrence.startDate, oldRsvpStatus);
       setRsvpStatusMapState(oldRsvpStatusMap);
     }
   };
@@ -417,52 +398,36 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, pro
           </View>
         }
         <View className="absolute bottom-0 flex-row justify-between w-full" pointerEvents="box-none">
-          <ContextMenu
-            disabled={rsvpStatusMapState[targetOccurrenceId] === "notInvited" || isExpired.current}
-            dropdownMenuMode
-            actions={rsvpStatusMapState[targetOccurrenceId] === "notInvited" ? [
-              {title: "Attending"},
-              {title: "Maybe"},
-            ] : [
-              {title: "Attending"},
-              {title: "Maybe"},
-              {title: "Not Attending"},
-            ]}
-            onPress={(e) => {
-              const idx = e.nativeEvent.index;
-              requestAllBasePermissions(true).then((granted) => {
-                if (granted) {
-                  eventAddHelper(
-                    (["accepted", "tentative", "declined"] as RsvpStatus[])[idx]
-                  );
-                }
-              });
-            }}
-          >
+          {hasSingleOccurrence && singleOccurrence ? (
+            <PostRsvpButton
+              status={rsvpStatusMapState[singleOccurrence.occurrenceId]}
+              isExpired={isExpired.current}
+              onStatusChange={(newStatus) => eventAddHelper(singleOccurrence, newStatus)}
+              variant="blur"
+            />
+          ) : (
             <TouchableOpacity
               className="p-2"
-              disabled={rsvpStatusMapState[targetOccurrenceId] !== "notInvited" || isExpired.current}
               onPress={() => {
-                requestAllBasePermissions(true).then((granted) => {
-                  if (granted) {
-                    eventAddHelper("accepted");
-                  }
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                openRsvpSheet({
+                  gathrPostData,
+                  profileCache,
+                  rsvpStatusMap: rsvpStatusMapState,
+                  onStatusChange: setRsvpStatusMapState,
                 });
               }}
             >
               <BlurViewAdapted outerContainerClassName="mr-3 mt-3" innerContainerClassName="flex-row items-center p-1">
                 <MaterialIcons
-                  color={isExpired.current ? colors.appSecondary : rsvpStatusText[rsvpStatusMapState[targetOccurrenceId]][1]}
-                  name={isExpired.current ? "event-busy" : rsvpStatusText[rsvpStatusMapState[targetOccurrenceId]][2] as keyof typeof MaterialIcons.glyphMap}
+                  color={colors.appPrimary}
+                  name="calendar-month"
                   size={25}
                 />
-                {isExpired.current ?
-                  <Text className="text-appSecondary mx-1 font-semibold">Expired</Text> :
-                  <Text style={{color: rsvpStatusText[rsvpStatusMapState[targetOccurrenceId]][1]}} className="mx-1 font-semibold">{rsvpStatusText[rsvpStatusMapState[targetOccurrenceId]][0]}</Text>
-                }
+                <Text className="text-appPrimary mx-1 font-semibold">View Dates</Text>
               </BlurViewAdapted>
             </TouchableOpacity>
-          </ContextMenu>
+          )}
           {gathrPostData.description !== null &&
             <TouchableOpacity
               className="p-2"

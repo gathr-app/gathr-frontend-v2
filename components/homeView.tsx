@@ -24,6 +24,8 @@ import { GestureDetector } from "react-native-gesture-handler";
 import colors from "@/colors";
 import Reanimated, { LinearTransition } from "react-native-reanimated";
 import { JoinOrgNotification, JoinOrgNotificationRef } from "./joinOrgToast";
+import { useRsvpSheet, RsvpSheetOpenProps } from "./rsvpSheet";
+import { FullWindowOverlay } from "react-native-screens";
 
 // TAGS = INTERESTS (we're too far into development to rename everything)
 // options for the filter dropdown
@@ -36,6 +38,7 @@ const filterOptions: FeedFilterChoice[] = ["All", "Your Orgs", "Your Interests"]
 const animationDuration = 300; // animation duration for image zoom
 
 const HomeView: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHomePage = true, ...orgProps }) => {
+  const { openRsvpSheet, RsvpSheetComponent } = useRsvpSheet();
   const [zoomImageData, setZoomImageData] = useState<ZoomImageProps | null>(null); // zoom images are absolutely postioned on the actual post image, so we need to store the dimensions, location, and image itself
   const [filterTypeState, setFilterTypeState] = useState<FeedFilterChoice>(filterType); // filter types as described above, but _org and _interest require a filter key
   const [filterKeyState, setFilterKeyState] = useState<string>(filterKey); // for type _org and _interest, the string that represents the respective org or interest we filter by
@@ -245,8 +248,9 @@ const HomeView: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHo
       idx={index}
       zoomIdx={zoomImageData?.idx ?? null}
       setZoomImageData={setZoomImageData}
+      openRsvpSheet={openRsvpSheet}
     />
-  ), [zoomImageData, setZoomImageData])
+  ), [zoomImageData, setZoomImageData, openRsvpSheet])
 
   return (
     <>
@@ -513,6 +517,7 @@ const HomeView: React.FC<OrgProps> = ({ filterType = "All", filterKey = "", isHo
         </>
       )}
       <JoinOrgNotification ref={joinOrgToastRef} />
+      <RsvpSheetComponent />
     </>
   );
 };

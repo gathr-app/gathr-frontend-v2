@@ -116,7 +116,7 @@ const SearchFocused: React.FC<{ isFocused: boolean, setIsFocused: React.Dispatch
             filterKey: item.orgId,
             shortName: item.profileCache.shortName,
             description: item.profileCache.bio,
-            pfpUrl: encodeURI(item.profileCache.profilePicUrl),
+            pfpUrl: item.profileCache.profilePicUrl,
             memberCount: item.profileCache.memberCount,
           };
           router.push("/search/orgPage");

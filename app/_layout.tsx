@@ -16,6 +16,9 @@ import { CommonActions, DarkTheme, ThemeProvider } from "@react-navigation/nativ
 import * as SystemUI from "expo-system-ui";
 // import * as NavigationBar from "expo-navigation-bar";
 import { setAudioModeAsync } from "expo-audio";
+import { BottomSheetModal,
+  BottomSheetView,
+  BottomSheetModalProvider } from "@gorhom/bottom-sheet";
 
 import { goToBasePost } from "@/utils/api/feed";
 import { uploadFcm } from "@/utils/api/user";
@@ -272,7 +275,7 @@ const RootLayout: React.FC = () => {
       if (data.mode === "create" && typeof data.igMediaId === "string") {
         GlobalData.notifPressCode = data.igMediaId;
         resetToScreen("create");
-      } else if (data.mode === "respondCreate" || data.mode === "respondUpdate" || data.mode === "respondGenericUpdate") {
+      } else if (data.mode === "postCreate" || data.mode === "postUpdate" || data.mode === "postGenericUpdate") {
         resetToScreen("home");
         goToBasePost(data.docId as string, user.email);
       } else {
@@ -304,6 +307,7 @@ const RootLayout: React.FC = () => {
         }
       }}>
         <GestureHandlerRootView>{/* React Native Gesture Handler */}
+          <BottomSheetModalProvider>
           <GlobalContext.Provider
             value={{
               isLoggedIn,
@@ -338,6 +342,7 @@ const RootLayout: React.FC = () => {
             <TutorialOverlay />
             <NotifierRoot duplicateBehavior="proceed" useRNScreensOverlay />{/* React Native Notifier. useRNScreensOverlay allows notif to appear over iOS modal */}
           </GlobalContext.Provider>
+          </BottomSheetModalProvider>
         </GestureHandlerRootView>
       </ThemeProvider>
     </>

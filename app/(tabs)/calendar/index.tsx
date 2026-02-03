@@ -15,7 +15,7 @@ import { FixedSafeAreaView } from "@/components/fixedSafeAreaView";
 import { Spinner } from "@/components/progress";
 import { UpcomingEventPostLoader } from "@/utils/api/feed";
 import { addEvent } from "@/utils/api/user";
-import { RsvpCache } from "@/utils/cache";
+import { ProfileCache, RsvpCache } from "@/utils/cache";
 import { createCalendarEventIfNotExists, deleteCalendarEventIfExists, findCalendarEvent, formatDateRangeLocal } from "@/utils/helpers";
 import { RsvpStatus, CalendarPageItem } from "@/utils/interfaces";
 import { GlobalData } from "@/utils/globalData";
@@ -63,7 +63,9 @@ const Calendar = () => {
       setCalendarPageItems(oldCalendarItems); // and then set it to the state
     } else { // after api call success safely add/delete event if needed
       const { on: docId, startDate, post } = newItem;
-      const { endDate, title, location } = post;
+      const { title, occurrences } = post;
+      const targetOcc = occurrences.find((o) => o.occurrenceId === newItem.occurrenceId)!;
+      const { endDate, location } = targetOcc;
       if (rsvpStatus === "accepted" || rsvpStatus === "tentative") {
         await createCalendarEventIfNotExists({ docId, startDate, endDate, title, location })
       } else if (rsvpStatus === "declined") {
@@ -113,11 +115,16 @@ const Calendar = () => {
         showsVerticalScrollIndicator={false}
         data={calendarPageItems ?? []}
         keyExtractor={(_, index) => index.toString()}
-        renderItem={({ item, index }) =>
-          typeof item === "string" ?
-            <View>
-              <Text className="text-appSecondary font-bold mt-2 mb-4">{item}</Text>
-            </View> :
+        renderItem={({ item, index }) => {
+          if (typeof item === "string") {
+            return (
+              <View>
+                <Text className="text-appSecondary font-bold mt-2 mb-4">{item}</Text>
+              </View>
+            );
+          }
+          const targetOcc = item.post.occurrences.find((o) => o.occurrenceId === item.occurrenceId)!;
+          return (
             <View className={`overflow-hidden ${item.status === "declined" ? "h-0" : "h-auto"}`}>{/* TODO: handle multiple rsvps */}
               <View className="flex-row">
                 <Image
@@ -130,7 +137,7 @@ const Calendar = () => {
                     RsvpCache.getUserRsvpStatusMap(item.on, item.post.occurrences).then((statusMap) => {
                       GlobalData.orgProps = {
                         filterType: "_org",
-                        filterKey: item.on,
+                        filterKey: item.post.orgId,
                         shortName: item.profileCache.shortName,
                         description: item.profileCache.bio,
                         pfpUrl: item.profileCache.profilePicUrl,
@@ -149,7 +156,7 @@ const Calendar = () => {
                         <Text className="text-appPrimary text-lg font-semibold text-wrap">{item.post.title}</Text>
                       </View>
                       <TouchableOpacity className="flex-row pr-2 pl-1 py-1" onPress={async () => {
-                        const evt = await findCalendarEvent(item.startDate, item.post.endDate, item.post.title, item.post.location);
+                        const evt = await findCalendarEvent(item.startDate, targetOcc.endDate, item.post.title, targetOcc.location);
                         if (evt === null) return;
                         const { action } = await openEventInCalendarAsync({ id: evt.id });
                         if (action === "deleted" && now.current.getTime() < item.startDate) {
@@ -182,8 +189,8 @@ const Calendar = () => {
                         />
                       </TouchableOpacity>
                     </View>
-                    <Text className="text-appSecondary italic font-light">{item.post.location}</Text>
-                    <Text className="text-appSecondary font-light mb-2">{formatDateRangeLocal(item.startDate, item.post.endDate)}</Text>
+                    <Text className="text-appSecondary italic font-light">{targetOcc.location}</Text>
+                    <Text className="text-appSecondary font-light mb-2">{formatDateRangeLocal(item.startDate, targetOcc.endDate)}</Text>
                   </TouchableOpacity>
                   <View className="flex-row gap-2 mb-4 h-7">{/* Allow user to change their RSVP status */}
                     {rsvpStatuses.map(([rsvpStatus, rsvpButtonText], idx) =>
@@ -199,7 +206,8 @@ const Calendar = () => {
               </View>
               <View className="h-[1] bg-appSecondary/20 mb-2" />
             </View>
-        }
+          );
+        }}
         ListEmptyComponent={
           calendarPageItems?.length === 0 ?
             <Text className="text-appPrimary italic font-light mx-auto my-8">No upcoming events</Text> :

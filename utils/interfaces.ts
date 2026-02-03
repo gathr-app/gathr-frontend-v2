@@ -124,6 +124,14 @@ export interface BasePostInternalProps {
   idx: number;
   zoomIdx: number | null;
   setZoomImageData: React.Dispatch<React.SetStateAction<ZoomImageProps | null>>;
+  openRsvpSheet: (props: RsvpSheetOpenProps) => void;
+}
+
+export interface RsvpSheetOpenProps {
+  gathrPostData: GathrPostData;
+  profileCache: ProfileCacheItem;
+  rsvpStatusMap: UserRsvpStatusMap;
+  onStatusChange: (newStatusMap: UserRsvpStatusMap) => void;
 }
 
 export interface BasePostExternalProps {
