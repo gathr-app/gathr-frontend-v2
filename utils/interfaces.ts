@@ -125,6 +125,7 @@ export interface BasePostInternalProps {
   zoomIdx: number | null;
   setZoomImageData: React.Dispatch<React.SetStateAction<ZoomImageProps | null>>;
   openRsvpSheet: (props: RsvpSheetOpenProps) => void;
+  isRsvpSheetPresented: boolean;
 }
 
 export interface RsvpSheetOpenProps {

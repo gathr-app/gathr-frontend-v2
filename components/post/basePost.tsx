@@ -139,7 +139,7 @@ const openLink = (text: string) => {
   }
 }
 
-const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, profileCache, gathrPostData, rsvpStatusMap, openRsvpSheet }) => {
+const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, profileCache, gathrPostData, rsvpStatusMap, openRsvpSheet, isRsvpSheetPresented }) => {
 
   const hasSingleOccurrence = gathrPostData.occurrences.length === 1;
   const singleOccurrence = hasSingleOccurrence ? gathrPostData.occurrences[0] : null;
@@ -408,6 +408,7 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, pro
           ) : (
             <TouchableOpacity
               className="p-2"
+              disabled={isRsvpSheetPresented}
               onPress={() => {
                 Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                 openRsvpSheet({

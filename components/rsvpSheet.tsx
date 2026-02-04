@@ -21,7 +21,7 @@ interface RsvpSheetRef {
   close: () => void;
 }
 
-const RsvpSheet: React.FC<{ ref: React.RefObject<RsvpSheetRef | null> }> = ({ ref }) => {
+const RsvpSheet: React.FC<{ ref: React.RefObject<RsvpSheetRef | null>, onPresentedChange?: (isPresented: boolean) => void }> = ({ ref, onPresentedChange }) => {
   const bottomSheetRef = useRef<BottomSheetModal>(null);
   const [sheetProps, setSheetProps] = useState<RsvpSheetOpenProps | null>(null);
   const [localStatusMap, setLocalStatusMap] = useState<UserRsvpStatusMap>({});
@@ -37,10 +37,11 @@ const RsvpSheet: React.FC<{ ref: React.RefObject<RsvpSheetRef | null> }> = ({ re
   }, []);
 
   const handleSheetChanges = useCallback((index: number) => {
+    onPresentedChange?.(index >= 0);
     if (index === -1) {
       setSheetProps(null);
     }
-  }, []);
+  }, [onPresentedChange]);
 
   const renderBackdrop = useCallback(
     (props: any) => (
@@ -139,11 +140,11 @@ const RsvpSheet: React.FC<{ ref: React.RefObject<RsvpSheetRef | null> }> = ({ re
                 key={occurrence.occurrenceId}
                 className={`flex-row items-center justify-between py-2 ${idx !== occurrences.length - 1 ? "border-b border-appSecondary/20" : ""}`}
               >
-                <View className="flex-1 mr-3">
-                  <Text className="text-appPrimary text-sm max-w-[66%]">
+                <View className="flex-1">
+                  <Text className="text-appPrimary text-sm max-w-[60%]">
                     {formatDateRangeLocal(occurrence.startDate, occurrence.endDate)}
                   </Text>
-                  <Text className="text-appSecondary text-xs mt-1">
+                  <Text className="text-appSecondary text-xs">
                     {occurrence.location}
                   </Text>
                 </View>
@@ -164,14 +165,15 @@ const RsvpSheet: React.FC<{ ref: React.RefObject<RsvpSheetRef | null> }> = ({ re
 
 export const useRsvpSheet = () => {
   const ref = useRef<RsvpSheetRef>(null);
+  const [isRsvpSheetPresented, setIsRsvpSheetPresented] = useState(false);
   const openRsvpSheet = useCallback((props: RsvpSheetOpenProps) => {
     ref.current?.open(props);
   }, []);
   const closeRsvpSheet = useCallback(() => {
     ref.current?.close();
   }, []);
-  const RsvpSheetComponent = useCallback(() => <RsvpSheet ref={ref} />, []);
-  return { openRsvpSheet, closeRsvpSheet, RsvpSheetComponent };
+  const RsvpSheetComponent = useCallback(() => <RsvpSheet ref={ref} onPresentedChange={setIsRsvpSheetPresented} />, []);
+  return { openRsvpSheet, closeRsvpSheet, isRsvpSheetPresented, RsvpSheetComponent };
 };
 
 export default RsvpSheet;
