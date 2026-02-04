@@ -13,7 +13,7 @@ import Carousel from "../Carousel";
 import { addEvent } from "@/utils/api/user";
 import { RsvpCache } from "@/utils/cache";
 import ContextMenu from "react-native-context-menu-view";
-import { aspectRatioFromMediaItem, createCalendarEventIfNotExists, deleteCalendarEventIfExists, EventEmitHandler, formatDateLocal, LINK_REGEX } from "@/utils/helpers";
+import { aspectRatioFromMediaItem, createCalendarEventIfNotExists, deleteCalendarEventIfExists, EventEmitHandler, formatDateLocal, formatDateRangeLocal, LINK_REGEX } from "@/utils/helpers";
 import PostRsvpButton from "../postRsvpButton";
 import { deleteEventAsync, Event } from "expo-calendar";
 import { tutorialOverlayRef } from "../tutorialOverlay";
@@ -141,8 +141,7 @@ const openLink = (text: string) => {
 
 const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, profileCache, gathrPostData, rsvpStatusMap, openRsvpSheet, isRsvpSheetPresented }) => {
 
-  const hasSingleOccurrence = gathrPostData.occurrences.length === 1;
-  const singleOccurrence = hasSingleOccurrence ? gathrPostData.occurrences[0] : null;
+  const singleOccurrence = gathrPostData.occurrences.length === 1 ? gathrPostData.occurrences[0] : null;
 
   const [isDescriptionShown, setIsDescriptionShown] = useState(false);
   const [carouselIdx, setCarouselIdx] = useState(0);
@@ -162,7 +161,7 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, pro
   const carouselContainerRef = useRef<View>(null);
   const imgSourcesRef = useRef<(ImageSource | null)[]>([]);
   const router = useRouter();
-  const isExpired = useRef(hasSingleOccurrence ? Date.now() > singleOccurrence!.endDate : false);
+  const isSingleOccExpired = useRef(Date.now() > gathrPostData.endDate);
   const pathname = usePathname();
   const [linkTexts, linkIndices] = useMemo(() => {
     if (gathrPostData.description === null) return [[], []];
@@ -232,6 +231,7 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, pro
         EventEmitHandler.emit("promptJoinOrgToast", gathrPostData.orgId, profileCache.shortName);
       }, 500);
     }
+    console.log(gathrPostData.docId, occurrence.occurrenceId)
     const isSuccess = await addEvent(gathrPostData.docId, occurrence.occurrenceId, newRsvpStatus);
     if (isSuccess) {
       const calendarPostData = {
@@ -398,10 +398,10 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, pro
           </View>
         }
         <View className="absolute bottom-0 flex-row justify-between w-full" pointerEvents="box-none">
-          {hasSingleOccurrence && singleOccurrence ? (
+          {singleOccurrence !== null ? (
             <PostRsvpButton
               status={rsvpStatusMapState[singleOccurrence.occurrenceId]}
-              isExpired={isExpired.current}
+              isExpired={isSingleOccExpired.current}
               onStatusChange={(newStatus) => eventAddHelper(singleOccurrence, newStatus)}
               variant="blur"
             />
@@ -429,20 +429,18 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, pro
               </BlurViewAdapted>
             </TouchableOpacity>
           )}
-          {gathrPostData.description !== null &&
-            <TouchableOpacity
-              className="p-2"
-              onPress={() => { setIsDescriptionShown(!isDescriptionShown); }}
-            >
-              <BlurViewAdapted outerContainerClassName="ml-3 mt-3" innerContainerClassName="flex-row items-center p-1">
-                <MaterialIcons
-                  color={colors.appPrimary}
-                  name={isDescriptionShown ? "close" : "keyboard-arrow-down"}
-                  size={25}
-                />
-              </BlurViewAdapted>
-            </TouchableOpacity>
-          }
+          <TouchableOpacity
+            className="p-2"
+            onPress={() => { setIsDescriptionShown(!isDescriptionShown); }}
+          >
+            <BlurViewAdapted outerContainerClassName="ml-3 mt-3" innerContainerClassName="flex-row items-center p-1">
+              <MaterialIcons
+                color={colors.appPrimary}
+                name={isDescriptionShown ? "close" : "keyboard-arrow-down"}
+                size={25}
+              />
+            </BlurViewAdapted>
+          </TouchableOpacity>
         </View>
         {carouselSelectionIndication.length > 1 &&
           <View pointerEvents="none" className="absolute bottom-0 justify-center items-center w-full h-14">
@@ -461,59 +459,53 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, pro
       </View>
       {isDescriptionShown &&
         <Reanimated.View entering={CustomEntering} exiting={CustomExiting} className={`bg-appBackground2 rounded-b-md mx-2 relative pt-1`}>
-        
-          <Text className="text-appSecondary mx-2 mt-4">{formatDateLocal(gathrPostData.startDate)}</Text>
-        {/* <View className="flex-row mb-2 mx-2 items-end">
-          <MaterialIcons
-            color={colors.appSecondary}
-            name="pin-drop"
-            size={18}
-          />
-          <Text className="text-appSecondary ml-2">{gathrPostData.location}</Text>
-        </View> */}
-        {gathrPostData.description !== null &&
-          <Text className="text-appPrimary mx-2 mb-4 mt-3">
-            {linkIndices.map(({ start, end, highlight }, idx) => {
-              const slicedText = gathrPostData.description!.slice(start, end);
-              return (
-                <Text
-                  key={idx}
-                  className={highlight ? "text-appForeground" : "text-appPrimary"}
-                  onPress={highlight ? () => { openLink(slicedText); } : undefined }
-                >
-                  {slicedText}
-                </Text>
-              );
-            })}
-          </Text>
-          
-        }
-        {gathrPostData.tags.length > 0 &&
-          <View className="flex-row flex-wrap mx-2 mb-4">
-            {
-              gathrPostData.tags.map((tag, idx_) =>
-                <TouchableOpacity
-                  key={idx_}
-                  className="rounded-full bg-appForeground/70 p-1 m-[2]"
-                  onPress={() => {
-                    GlobalData.orgProps = {
-                      filterType: "_interest",
-                      filterKey: gathrPostData.tags[idx_],
-                      shortName: profileCache.shortName,
-                      description: profileCache.bio,
-                      pfpUrl: profileCache.profilePicUrl,
-                    }
-                    router.push(`/${pathname.split("/")[1]}/orgPage`);
-                  }}
-                >
-                  <Text className="text-appPrimary font-light text-xs">{tag}</Text>
-                </TouchableOpacity>
-              )
-            }
-          </View>
-
-        }
-      </Reanimated.View>
+          {singleOccurrence !== null &&
+            <>
+              <Text className="text-appSecondary mx-2 mt-3">{formatDateLocal(gathrPostData.startDate)}</Text>
+              <Text className="text-appSecondary mx-2 italic">{gathrPostData.location}</Text>
+            </>
+          }
+          {gathrPostData.description !== null &&
+            <Text className="text-appPrimary mx-2 mt-3">
+              {linkIndices.map(({ start, end, highlight }, idx) => {
+                const slicedText = gathrPostData.description!.slice(start, end);
+                return (
+                  <Text
+                    key={idx}
+                    className={highlight ? "text-appForeground" : "text-appPrimary"}
+                    onPress={highlight ? () => { openLink(slicedText); } : undefined }
+                  >
+                    {slicedText}
+                  </Text>
+                );
+              })}
+            </Text>
+          }
+          {gathrPostData.tags.length > 0 &&
+            <View className="flex-row flex-wrap mx-2 mb-4 mt-3">
+              {
+                gathrPostData.tags.map((tag, idx_) =>
+                  <TouchableOpacity
+                    key={idx_}
+                    className="rounded-full bg-appForeground/70 p-1 m-[2]"
+                    onPress={() => {
+                      GlobalData.orgProps = {
+                        filterType: "_interest",
+                        filterKey: gathrPostData.tags[idx_],
+                        shortName: profileCache.shortName,
+                        description: profileCache.bio,
+                        pfpUrl: profileCache.profilePicUrl,
+                      }
+                      router.push(`/${pathname.split("/")[1]}/orgPage`);
+                    }}
+                  >
+                    <Text className="text-appPrimary font-light text-xs">{tag}</Text>
+                  </TouchableOpacity>
+                )
+              }
+            </View>
+          }
+        </Reanimated.View>
       }
     </View>
   )
