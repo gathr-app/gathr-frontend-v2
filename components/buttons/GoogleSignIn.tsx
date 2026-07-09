@@ -1,6 +1,6 @@
 import auth from "@react-native-firebase/auth";
 import { GoogleSignin } from "@react-native-google-signin/google-signin";
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import * as Haptics from "expo-haptics";
 
 import { useGlobalContext } from "@/app/_layout";
@@ -11,7 +11,8 @@ import PossiblyDisabledButton from "./PossiblyDisabledButton";
 import { createUser } from "@/utils/api/user";
 import * as Application from "expo-application";
 import * as WebBrowser from "expo-web-browser";
-import { Platform } from "react-native";
+import { Linking, Platform, Text, TouchableOpacity, View } from "react-native";
+import { MetadataHandler } from "@/utils/api/metadata";
 
 const buttonTexts = [
   "Continue",
@@ -27,6 +28,7 @@ const domains = [
 const GoogleSignIn: React.FC<{ textIdx: number | null }> = ({ textIdx }) => {
 
   const { setIsLoggedIn, user, setUser } = useGlobalContext();
+  const [showTroubleSigningIn, setShowTroubleSigningIn] = useState(false);
 
   useEffect(() => {
     if (auth().currentUser && user.email) { // wait for user state update to reflect
@@ -36,12 +38,22 @@ const GoogleSignIn: React.FC<{ textIdx: number | null }> = ({ textIdx }) => {
 
   const onGoogleButtonPress: (setIsLoggedIn: React.Dispatch<React.SetStateAction<IsLoggedIn>>, setUser: React.Dispatch<React.SetStateAction<UserProps>>) => Promise<void> = async (setIsLoggedIn, setUser) => {
     try {
+      setShowTroubleSigningIn(false);
       const domain = domains[textIdx!];
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
       if (domain === "gmail.com") {
         await auth().signInWithEmailAndPassword("gathrappstore@gmail.com", "verification"); // for app store review
       } else {
-        const clientId = Application.applicationId?.includes("dev") ? "505858820465-b152etrn1eakjb6o30def5rtvugj7m2n.apps.googleusercontent.com" : "4680074343-bktueod0dij0j520at9k2ho8hkde3q9l.apps.googleusercontent.com";
+        let clientId: string;
+        if (Application.applicationId?.includes("dev")) {
+          clientId = "505858820465-b152etrn1eakjb6o30def5rtvugj7m2n.apps.googleusercontent.com";
+        } else {
+          const prodClientId = await MetadataHandler.getMetadataItem("prodGoogleWebClientId");
+          if (prodClientId === null) {
+            throw new Error("Failed to retrieve Google web client ID");
+          }
+          clientId = prodClientId;
+        }
         if (Platform.OS === "android") {
           GoogleSignin.configure({
             hostedDomain: domain,
@@ -78,11 +90,17 @@ const GoogleSignIn: React.FC<{ textIdx: number | null }> = ({ textIdx }) => {
             `&scope=${encodeURIComponent("openid email profile")}` +
             `&hd=${encodeURIComponent(domain)}` +  // hosted domain restriction
             `&state=${state}` +
-            `&nonce=${nonce}`;
+            `&nonce=${nonce}` + 
+            '&prompt=select_account';
 
           const result = await WebBrowser.openAuthSessionAsync(authUrl);
 
-          if (result.type !== "success") return; // user cancelled or error
+          if (result.type !== "success") {
+            if (Platform.OS === "ios" && domain === "ufl.edu") {
+              setShowTroubleSigningIn(true);
+            }
+            return; // user cancelled or error
+          }
 
           const queryString = result.url.split("?")[1] ?? "";
           const params = Object.fromEntries(new URLSearchParams(queryString));
@@ -120,9 +138,25 @@ const GoogleSignIn: React.FC<{ textIdx: number | null }> = ({ textIdx }) => {
   };
 
   return (
-    <PossiblyDisabledButton className="w-4/5 h-12 mx-auto items-center justify-center" text={buttonTexts[textIdx === null ? 0 : textIdx + 1]} disabled={textIdx === null} action={async () => {
-      await onGoogleButtonPress(setIsLoggedIn, setUser);
-    }} />
+    <View className="w-4/5 mx-auto">
+      <PossiblyDisabledButton className="w-full h-12 items-center justify-center" text={buttonTexts[textIdx === null ? 0 : textIdx + 1]} disabled={textIdx === null} action={async () => {
+        await onGoogleButtonPress(setIsLoggedIn, setUser);
+      }} />
+      {showTroubleSigningIn && (
+        <TouchableOpacity
+          className="mt-2 self-center"
+          onPress={() => {
+            MetadataHandler.getMetadataItem("contactNumber").then((contactNumber) => {
+              if (contactNumber === null) return;
+              const body = encodeURIComponent("I'm having trouble signing into Gathr. Description of the issue:");
+              Linking.openURL(`sms:${contactNumber}?body=${body}`);
+            });
+          }}
+        >
+          <Text className="text-appSecondary underline italic">Trouble signing in?</Text>
+        </TouchableOpacity>
+      )}
+    </View>
   );
 };
 

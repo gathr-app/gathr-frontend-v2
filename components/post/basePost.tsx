@@ -384,7 +384,7 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, pro
             </Carousel>
           </View>
         </Pressable>
-        <Reanimated.View layout={LinearTransition.springify(400)} className={`absolute top-0 left-0 mx-1 mt-1 overflow-hidden rounded-xl`} style={bioExpanded ? bioClipTargetDimensions : initialBioClipDimensions}>
+        <Reanimated.View layout={LinearTransition.springify(400)} className={`absolute top-0 left-0 mx-1 mt-1 overflow-hidden rounded-[19]`} style={bioExpanded ? bioClipTargetDimensions : initialBioClipDimensions}>
           <View
             className="overflow-hidden android:bg-appBackground2/40"
             style={bioClipTargetDimensions}
@@ -407,7 +407,7 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, pro
           </View>
         </Reanimated.View>
         <View pointerEvents="none"
-          className="opacity-0 absolute top-0 left-0 mx-1 mt-1 border border-appPrimary/20 rounded-xl overflow-hidden android:bg-appBackground2/40"
+          className="opacity-0 absolute top-0 left-0 mx-1 mt-1 border border-appPrimary/20 rounded-[19] overflow-hidden android:bg-appBackground2/40"
           onLayout={(e) => {
             const { width, height } = e.nativeEvent.layout;
             setBioClipTargetDimensions({ width, height });
