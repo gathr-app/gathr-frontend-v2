@@ -458,7 +458,7 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, pro
         }
       </View>
       {isDescriptionShown &&
-        <Reanimated.View entering={CustomEntering} exiting={CustomExiting} className={`bg-appBackground2 rounded-b-md mx-2 relative pt-1`}>
+        <Reanimated.View entering={CustomEntering} exiting={CustomExiting} className={`bg-appBackground2 rounded-b-md mx-2 pb-4 relative pt-1`}>
           {singleOccurrence !== null &&
             <>
               <Text className="text-appSecondary mx-2 mt-3">{formatDateLocal(gathrPostData.startDate)}</Text>
@@ -482,7 +482,7 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, pro
             </Text>
           }
           {gathrPostData.tags.length > 0 &&
-            <View className="flex-row flex-wrap mx-2 mb-4 mt-3">
+            <View className="flex-row flex-wrap mx-2 mt-3">
               {
                 gathrPostData.tags.map((tag, idx_) =>
                   <TouchableOpacity

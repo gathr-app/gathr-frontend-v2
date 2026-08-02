@@ -1,7 +1,7 @@
 import { FirebaseFirestoreTypes, getFirestore } from "@react-native-firebase/firestore";
 import { RsvpCache, MemberListCache, ProfileCache, VideoCreatorThumbnailCache } from "../cache";
 import { formatDateLocal, getSemesterDates, handleError } from "../helpers";
-import { RsvpMapping, AttendancePerson, RsvpStatus, GathrPostData, ProfileCacheItem, AttendanceMapping, IgGathrPostData, MediaUploadItem, MediaUrlItem } from "../interfaces";
+import { RsvpMapping, AttendancePerson, RsvpStatus, GathrPostData, ProfileCacheItem, AttendanceMapping, IgGathrPostData, MediaUploadItem, MediaUrlItem, GathrPostOccurrence } from "../interfaces";
 import { getFunctions, httpsCallable } from "@react-native-firebase/functions";
 import auth from "@react-native-firebase/auth";
 import { getStorage } from "@react-native-firebase/storage";
@@ -141,11 +141,18 @@ export class JoinedOrgLoader {
   };
 };
 
+interface AttendanceAnalyticsIndividualHandlerDetails {
+  startDate: number;
+  endDate: number;
+  location: string;
+};
+
 class AttendanceAnalyticsIndividualHandler {
 
   firestore: FirebaseFirestoreTypes.Module;
   postId: string;
   occurrenceId: number;
+  details: AttendanceAnalyticsIndividualHandlerDetails;
   rsvpMappings: RsvpMapping[];
   additionalDataAllKeysSet: Set<string>;
   rsvpStatuses: Record<RsvpStatus, number>;
@@ -156,10 +163,11 @@ class AttendanceAnalyticsIndividualHandler {
   attendanceList: AttendancePerson[];
   isLoaded: boolean;
 
-  constructor(postId: string, occurrenceId: number, rsvpMappings: RsvpMapping[]) {
+  constructor(postId: string, occurrenceId: number, rsvpMappings: RsvpMapping[], details: AttendanceAnalyticsIndividualHandlerDetails) {
     this.firestore = getFirestore();
     this.postId = postId;
     this.occurrenceId = occurrenceId;
+    this.details = details;
     this.rsvpMappings = rsvpMappings;
     this.additionalDataAllKeysSet = new Set();
     this.rsvpStatuses = {
@@ -374,22 +382,23 @@ export class AttendanceAnalyticsHandler {
   static createOrUpdateCachedHandlers = (post: GathrPostData, rsvpMappings: RsvpMapping[]) => {
     const postId = post.docId;
     const occurrences = post.occurrences;
-    const occurrenceMap: Record<number, { startDate: number, mappings: RsvpMapping[] }> = {};
-    occurrences.forEach((o) => { occurrenceMap[o.occurrenceId] = { startDate: o.startDate, mappings: [] }; });
+    const occurrenceMap: Record<number, RsvpMapping[]> = {};
+    occurrences.forEach((o) => { occurrenceMap[o.occurrenceId] = []; });
     rsvpMappings.forEach((r) => {
       if (Object.hasOwn(occurrenceMap, r.occurrenceId)) {
-        occurrenceMap[r.occurrenceId].mappings.push(r);
+        occurrenceMap[r.occurrenceId].push(r);
       }
     });
-    const rsvpMappingByOccurrence = Object.entries(occurrenceMap).map(([occ, r]) => [Number(occ), r.startDate, r.mappings] as [number, number, RsvpMapping[]]);
-    rsvpMappingByOccurrence.sort((a, b) => a[1] - b[1]);
-    return rsvpMappingByOccurrence.map(([occurrenceId, , filteredRsvpMappings]) => {
+    const rsvpMappingByOccurrence = occurrences.map((o) => [o, occurrenceMap[o.occurrenceId]]  as [GathrPostOccurrence, RsvpMapping[]]);
+    return rsvpMappingByOccurrence.map(([{ occurrenceId, startDate, endDate, location }, filteredRsvpMappings]) => {
       const handlerKey = `${postId}-${occurrenceId}`;
+      const handlerDetails = { startDate, endDate, location };
       if (Object.hasOwn(this.handlers, handlerKey)) {
         this.handlers[handlerKey].rsvpMappings = filteredRsvpMappings;
+        this.handlers[handlerKey].details = handlerDetails;
         return this.handlers[handlerKey];
       } else {
-        const newHandler = new AttendanceAnalyticsIndividualHandler(postId, occurrenceId, filteredRsvpMappings);
+        const newHandler = new AttendanceAnalyticsIndividualHandler(postId, occurrenceId, filteredRsvpMappings, handlerDetails);
         this.handlers[handlerKey] = newHandler;
         return newHandler;
       }

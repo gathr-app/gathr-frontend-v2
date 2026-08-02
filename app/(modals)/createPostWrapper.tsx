@@ -92,7 +92,7 @@ const CreatePostWrapper = () => {
             }}
           >
             <CreateUpdatePost setIsPreviewingMedia={setIsPreviewingMedia} textInputsDisabled={isScrolling} />
-            <Analytics gathrPostData={postData.gathrPostData!} rsvpMappings={postData.rsvpMappings} />
+            <Analytics gathrPostData={gathrPostData} rsvpMappings={postData.rsvpMappings} />
             <DeletePost textInputsDisabled={isScrolling} />
           </PagerView>
         </View>

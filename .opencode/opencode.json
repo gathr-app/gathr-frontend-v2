@@ -1,0 +1,17 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "agent": {
+    "build": {
+      "mode": "primary",
+      "permission": {
+        "edit": "ask"
+      }
+    },
+    "yolo": {
+      "mode": "primary",
+      "permission": {
+        "*": "allow"
+      }
+    }
+  }
+}

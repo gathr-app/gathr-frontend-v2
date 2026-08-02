@@ -650,6 +650,13 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean, setIsPreviewingM
               router.dismissAll();
               return;
             }
+            if (startDate < new Date()) {
+              Alert.alert("Invalid Start Date", "Start Date cannot be in the past.",
+                [{ text: "Got It", style: "cancel" }],
+                { cancelable: true }
+              );
+              return;
+            }
             const selectedTags = tags.filter((_, idx) => tagSelectionState[idx]).map((t) => t[0]);
             if (selectedTags.length > 5) {
               Alert.alert("Whoa, slow down there...", "At most 5 interests can be chosen.",

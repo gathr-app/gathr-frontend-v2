@@ -10,7 +10,7 @@ import colors from "@/colors";
 import { GathrPostOccurrence, RsvpSheetOpenProps, RsvpStatus, UserRsvpStatusMap } from "@/utils/interfaces";
 import { RsvpCache } from "@/utils/cache";
 import { addEvent } from "@/utils/api/user";
-import { createCalendarEventIfNotExists, deleteCalendarEventIfExists, EventEmitHandler, formatDateRangeLocal } from "@/utils/helpers";
+import { createCalendarEventIfNotExists, deleteCalendarEventIfExists, EventEmitHandler, formatDateLocal, formatDateRangeLocal } from "@/utils/helpers";
 import PostRsvpButton from "./postRsvpButton";
 import { FixedSafeAreaView } from "./fixedSafeAreaView";
 
@@ -100,6 +100,16 @@ const RsvpSheet: React.FC<{ ref: React.RefObject<RsvpSheetRef | null>, onPresent
   }));
 
   const occurrences = sheetProps?.gathrPostData.occurrences ?? [];
+  const sortedOccurrences = [...occurrences];
+  const now = Date.now();
+  sortedOccurrences.sort((a, b) => {
+    const aExpired = now > a.endDate;
+    const bExpired = now > b.endDate;
+    if (aExpired !== bExpired) {
+      return Number(aExpired) - Number(bExpired);
+    }
+    return a.startDate - b.startDate;
+  });
 
   return (
     <BottomSheetModal
@@ -132,17 +142,17 @@ const RsvpSheet: React.FC<{ ref: React.RefObject<RsvpSheetRef | null>, onPresent
         </View>
         <View className="h-[1px] bg-appSecondary/30" />
         <FixedSafeAreaView disableTopSafeArea className="flex-1">
-          {occurrences.map((occurrence, idx) => {
-            const isExpired = Date.now() > occurrence.endDate;
+          {sortedOccurrences.map((occurrence, idx) => {
+            const isExpired = now > occurrence.endDate;
             const status = localStatusMap[occurrence.occurrenceId] ?? "notInvited";
             return (
               <View
                 key={occurrence.occurrenceId}
-                className={`flex-row items-center justify-between py-2 ${idx !== occurrences.length - 1 ? "border-b border-appSecondary/20" : ""}`}
+                className={`flex-row items-center justify-between py-4 ${idx !== occurrences.length - 1 ? "border-b border-appSecondary/20" : ""}`}
               >
                 <View className="flex-1">
-                  <Text className="text-appPrimary text-sm max-w-[60%]">
-                    {formatDateRangeLocal(occurrence.startDate, occurrence.endDate)}
+                  <Text className="text-appPrimary text-sm">
+                    {formatDateLocal(occurrence.startDate)}
                   </Text>
                   <Text className="text-appSecondary text-xs">
                     {occurrence.location}
