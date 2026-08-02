@@ -17,8 +17,8 @@ const Home = () => {
     if (GlobalData.deepLinkData === null) return;
     const deepLinkData = {...GlobalData.deepLinkData};
     GlobalData.deepLinkData = null;
-    if (deepLinkData.formId) {
-      router.push(`/checkin?formId=${deepLinkData.formId}`);
+    if (deepLinkData.postId && deepLinkData.occurrenceId) {
+      router.push(`/checkin?postId=${deepLinkData.postId}&occurrenceId=${deepLinkData.occurrenceId}`);
     } else if (deepLinkData.post) {
       goToBasePost(deepLinkData.post as string, user.email);
     } else if (deepLinkData.userId) {

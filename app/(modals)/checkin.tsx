@@ -24,7 +24,8 @@ const CheckinEvent = () => {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          formId: params.formId,
+          postId: params.postId,
+          occurrenceId: Number(params.occurrenceId),
           name: user.name,
           email: user.email,
           additionalData: {},

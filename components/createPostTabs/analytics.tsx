@@ -130,7 +130,7 @@ const Analytics: React.FC<{ gathrPostData: GathrPostData | null, rsvpMappings: R
               ]} onPress={(e) => {
                 if (e.nativeEvent.index === 0) {
                   const setClipboard = Platform.OS === "ios" ? Clipboard.setUrlAsync : Clipboard.setStringAsync;
-                  setClipboard(`https://getgathr.app/app/home?formId=${gathrPostData.docId}&occurrence=${selectedOccurrenceIndex}`);
+                  setClipboard(`https://getgathr.app/app/home?postId=${gathrPostData.docId}&occurrenceId=${gathrPostData.occurrences[selectedOccurrenceIndex].occurrenceId}`);
                   showAlert("Link copied!");
                 } else if (e.nativeEvent.index === 1) {
                   Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Rigid);
