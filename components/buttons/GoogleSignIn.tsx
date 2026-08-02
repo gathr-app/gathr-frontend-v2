@@ -46,7 +46,7 @@ const GoogleSignIn: React.FC<{ textIdx: number | null }> = ({ textIdx }) => {
       } else {
         let clientId: string;
         if (Application.applicationId?.includes("dev")) {
-          clientId = "505858820465-b152etrn1eakjb6o30def5rtvugj7m2n.apps.googleusercontent.com";
+          clientId = "505858820465-0moqnamh257mfloob740tissf9a5f6ii.apps.googleusercontent.com";
         } else {
           const prodClientId = await MetadataHandler.getMetadataItem("prodGoogleWebClientId");
           if (prodClientId === null) {

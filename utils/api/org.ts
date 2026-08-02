@@ -189,7 +189,7 @@ class AttendanceAnalyticsIndividualHandler {
     try {
       const snapshot = await this.firestore
         .collection("attendanceMappings")
-        .where("postId", "==", this.postId)
+        .where("on", "==", this.postId)
         .where("occurrenceId", "==", this.occurrenceId)
         .orderBy("at", "desc")
         .get();

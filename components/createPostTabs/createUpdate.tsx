@@ -650,7 +650,7 @@ const CreateUpdatePost: React.FC<{ textInputsDisabled: boolean, setIsPreviewingM
               router.dismissAll();
               return;
             }
-            if (startDate < new Date()) {
+            if (isCreating && startDate < new Date()) {
               Alert.alert("Invalid Start Date", "Start Date cannot be in the past.",
                 [{ text: "Got It", style: "cancel" }],
                 { cancelable: true }

@@ -23,12 +23,20 @@ const SemesterSummaryItem: React.FC<{ postData: { gathrPostData: GathrPostData, 
   }, [isFocused]);
 
   const handlers = AttendanceAnalyticsHandler.createOrUpdateCachedHandlers(postData.gathrPostData, postData.rsvpMappings);
-  const handler = handlers[0]; // TODO: multiple handlers
+  const totals = handlers.reduce(
+    (acc, handler) => ({
+      memberPresent: acc.memberPresent + handler.memberPresent,
+      memberAbsent: acc.memberAbsent + handler.memberAbsent,
+      guestPresent: acc.guestPresent + handler.guestPresent,
+      guestAbsent: acc.guestAbsent + handler.guestAbsent,
+    }),
+    { memberPresent: 0, memberAbsent: 0, guestPresent: 0, guestAbsent: 0 }
+  );
 
   const metrics = [
-    formatPercentage((handler.memberPresent + handler.guestPresent) / (handler.memberPresent + handler.guestPresent + handler.memberAbsent + handler.guestAbsent)),
-    formatPercentage(handler.memberPresent / (handler.memberPresent + handler.memberAbsent)),
-    formatPercentage(handler.memberPresent / (handler.memberPresent + handler.guestPresent)),
+    formatPercentage((totals.memberPresent + totals.guestPresent) / (totals.memberPresent + totals.guestPresent + totals.memberAbsent + totals.guestAbsent)),
+    formatPercentage(totals.memberPresent / (totals.memberPresent + totals.memberAbsent)),
+    formatPercentage(totals.memberPresent / (totals.memberPresent + totals.guestPresent)),
   ];
 
   return (
