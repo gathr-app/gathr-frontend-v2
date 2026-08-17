@@ -82,13 +82,17 @@ const Analytics: React.FC<{ gathrPostData: GathrPostData | null, rsvpMappings: R
           setIsRefreshing(true);
           AttendanceAnalyticsHandler.getHandlersFromRemote(gathrPostData).then((handlers) => {
             const handler = handlers[selectedOccurrenceIndex];
-            handler.load().then(() => {
+            handler.load(true).then(() => {
               GlobalData.writePostFlag = "attendanceRefresh";
               propagatePostUpdate("update", "docId", gathrPostData.docId, { rsvpMappings: handler.rsvpMappings });
               setIsRefreshing(false);
               setAttendanceList((curr) => ({
                 ...curr!,
                 list: handler.attendanceList,
+                accepted: handler.rsvpStatuses.accepted,
+                declined: handler.rsvpStatuses.declined,
+                tentative: handler.rsvpStatuses.tentative,
+                notResponded: handler.rsvpStatuses.notResponded,
                 memberPresent: handler.memberPresent,
                 memberAbsent: handler.memberAbsent,
                 guestPresent: handler.guestPresent,
@@ -136,7 +140,7 @@ const Analytics: React.FC<{ gathrPostData: GathrPostData | null, rsvpMappings: R
                   Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Rigid);
                   const handlers = AttendanceAnalyticsHandler.createOrUpdateCachedHandlers(gathrPostData, rsvpMappings);
                   const handler = handlers[selectedOccurrenceIndex];
-                  const csv = handler.constructCsv();
+                  const csv = handler.constructCsv({ includeStartDate: isRecurring });
                   if (csv === "") {
                     Alert.alert(
                       "",

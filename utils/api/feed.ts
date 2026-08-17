@@ -198,7 +198,7 @@ export class UpcomingEventPostLoader {
   static calendarPageItems: (string | CalendarPageItem)[] = [];
   static isLoading = false;
   static noMoreLeft = false;
-  static lastItem = [Date.now(), ""];
+  static lastItem = [new Date().setHours(0, 0, 0, 0), 0];
   static firestore = getFirestore();
   static email: string | null = null;
 
@@ -210,7 +210,7 @@ export class UpcomingEventPostLoader {
     this.calendarPageItems.length = 0;
     this.isLoading = false;
     this.noMoreLeft = false;
-    this.lastItem = [Date.now(), 0];
+    this.lastItem = [new Date().setHours(0, 0, 0, 0), 0];
   }
 
   static async propagateRsvpCache() {

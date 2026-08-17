@@ -231,7 +231,6 @@ const BasePost: React.FC<BasePostProps> = ({ idx, zoomIdx, setZoomImageData, pro
         EventEmitHandler.emit("promptJoinOrgToast", gathrPostData.orgId, profileCache.shortName);
       }, 500);
     }
-    console.log(gathrPostData.docId, occurrence.occurrenceId)
     const isSuccess = await addEvent(gathrPostData.docId, occurrence.occurrenceId, newRsvpStatus);
     if (isSuccess) {
       const calendarPostData = {

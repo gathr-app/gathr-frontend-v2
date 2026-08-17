@@ -113,7 +113,8 @@ const Create = () => {
               text: "Once more members join, view/contact them here",
               textY: py + 70
             },
-          ])
+          ]);
+          unsub();
         });
       });
     });

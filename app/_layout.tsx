@@ -277,7 +277,7 @@ const RootLayout: React.FC = () => {
         resetToScreen("create");
       } else if (data.mode === "postCreate" || data.mode === "postUpdate" || data.mode === "postGenericUpdate") {
         resetToScreen("home");
-        goToBasePost(data.docId as string, user.email);
+        goToBasePost(data.docId as string);
       } else {
         withNavigationAnimation(() => { router.replace("home"); });
       }

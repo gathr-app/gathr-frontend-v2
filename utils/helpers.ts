@@ -145,6 +145,22 @@ export const formatTimeLocal = (date: Date | number) => {
   }).format(date);
 };
 
+export const formatDateIsoLocal = (date: Date | number) => {
+  const userTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const dateObj = typeof date === "number" ? new Date(date) : date;
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: userTimeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).formatToParts(dateObj);
+  const getPart = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
+  return `${getPart("year")}-${getPart("month")}-${getPart("day")}T${getPart("hour")}:${getPart("minute")}`;
+};
+
 export class RelevantCalendarId {
   private static calendarId: string | null = null;
   private static inFlight: Promise<string> | null = null;

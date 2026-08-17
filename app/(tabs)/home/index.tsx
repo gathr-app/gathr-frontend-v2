@@ -20,7 +20,7 @@ const Home = () => {
     if (deepLinkData.postId && deepLinkData.occurrenceId) {
       router.push(`/checkin?postId=${deepLinkData.postId}&occurrenceId=${deepLinkData.occurrenceId}`);
     } else if (deepLinkData.post) {
-      goToBasePost(deepLinkData.post as string, user.email);
+      goToBasePost(deepLinkData.post as string);
     } else if (deepLinkData.userId) {
       ProfileCache.getProfileById(deepLinkData.userId as string).then((cacheItem) => {
         GlobalData.orgProps = {

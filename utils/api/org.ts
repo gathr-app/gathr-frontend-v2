@@ -1,6 +1,6 @@
 import { FirebaseFirestoreTypes, getFirestore } from "@react-native-firebase/firestore";
 import { RsvpCache, MemberListCache, ProfileCache, VideoCreatorThumbnailCache } from "../cache";
-import { formatDateLocal, getSemesterDates, handleError } from "../helpers";
+import { formatDateLocal, formatDateIsoLocal, getSemesterDates, handleError } from "../helpers";
 import { RsvpMapping, AttendancePerson, RsvpStatus, GathrPostData, ProfileCacheItem, AttendanceMapping, IgGathrPostData, MediaUploadItem, MediaUrlItem, GathrPostOccurrence } from "../interfaces";
 import { getFunctions, httpsCallable } from "@react-native-firebase/functions";
 import auth from "@react-native-firebase/auth";
@@ -326,10 +326,11 @@ class AttendanceAnalyticsIndividualHandler {
     this.isLoaded = true;
   };
 
-  constructCsv = (overrideData?: {
-    additionalDataAllKeysFullList: string[];
-    title: string;
-    header: boolean;
+  constructCsv = (options?: {
+    additionalDataAllKeysFullList?: string[];
+    title?: string;
+    header?: boolean;
+    includeStartDate?: boolean;
   }): string => {
     const escapeCsvValue = (value: unknown) => `"${String(value).replace(/"/g, '""')}"`;
     const rsvpTextMappings = {
@@ -339,14 +340,15 @@ class AttendanceAnalyticsIndividualHandler {
       notResponded: "Not Responded",
       notInvited: "No RSVP",
     };
-    const additionalDataAllKeysList = overrideData ? overrideData.additionalDataAllKeysFullList : Array.from(this.additionalDataAllKeysSet);
+    const additionalDataAllKeysList = options?.additionalDataAllKeysFullList ?? Array.from(this.additionalDataAllKeysSet);
+    const includeStartDate = options?.includeStartDate ?? false;
     const formatAdditionalDataItem = (item: Record<string, string | string[]>): string => {
       if (!additionalDataAllKeysList) return "";
       return "," + additionalDataAllKeysList.map((key) => escapeCsvValue(item[key] ?? "N/A")).join();
     };
-    let csvContent = overrideData?.header === false ? "" : `${overrideData ? "Event," : ""}Email,Name,RSVP,Member Status,Showed Up,Show-Up Time${additionalDataAllKeysList ? "," + additionalDataAllKeysList.join() : ""}\n`;
+    let csvContent = options?.header === false ? "" : `${options?.title ? "Event," : ""}${includeStartDate ? "Start Date," : ""}Email,Name,RSVP,Member Status,Showed Up,Show-Up Time${additionalDataAllKeysList ? "," + additionalDataAllKeysList.join() : ""}\n`;
     this.attendanceList.forEach((attendancePerson) => {
-      csvContent += `${overrideData ? `${escapeCsvValue(overrideData.title)},` : ""}${attendancePerson.email},${escapeCsvValue(attendancePerson.name)},${rsvpTextMappings[attendancePerson.rsvpStatus]},${attendancePerson.isMember ? "Member" : "Guest"},Yes,"${attendancePerson.showedUpTime ? formatDateLocal(attendancePerson.showedUpTime) : "N/A"}"${formatAdditionalDataItem(attendancePerson.additionalData)}\n`;
+      csvContent += `${options?.title ? `${escapeCsvValue(options.title)},` : ""}${includeStartDate ? `${escapeCsvValue(formatDateIsoLocal(this.details.startDate))},` : ""}${attendancePerson.email},${escapeCsvValue(attendancePerson.name)},${rsvpTextMappings[attendancePerson.rsvpStatus]},${attendancePerson.isMember ? "Member" : "Guest"},${attendancePerson.showedUp ? "Yes" : "No"},"${attendancePerson.showedUpTime ? formatDateLocal(attendancePerson.showedUpTime) : "N/A"}"${formatAdditionalDataItem(attendancePerson.additionalData)}\n`;
     });
     return csvContent;
   };
@@ -474,11 +476,12 @@ export class AttendanceAnalyticsHandler {
       })
     });
     const additionalDataAllKeysFullList = Array.from(additionalDataAllKeysFullSet);
+    const includeStartDate = titlesAndHandlers.some(({ handlers }) => handlers.length > 1);
     let csvContent = "";
     let header = true;
     titlesAndHandlers.forEach(({ title, handlers }) => {
       handlers.forEach((handler) => {
-        csvContent += handler.constructCsv({ additionalDataAllKeysFullList, title, header });
+        csvContent += handler.constructCsv({ additionalDataAllKeysFullList, title, header, includeStartDate });
         header = false;
       });
     });
